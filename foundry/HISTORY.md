@@ -1,0 +1,130 @@
+# History
+
+Dated record of what changed in this foundry, why, and what the evidence was.
+Append-only. Every run id named here has a JSON and a Markdown file in
+`results/`, and a row in `results/ledger.md`.
+
+---
+
+## 2026-11-27 · v0.1 — the foundry is built
+
+**Built.** The architecture specification (`ARCHITECTURE.md`), the forward pass
+(`src/model.mjs`), the four organs, the weight synthesiser, the accounting
+module, the benchmark suite, two GPU kernel designs, and three test files. Zero
+dependencies; `node` and nothing else.
+
+**Measured (run01–run03).** Induction at chance, retrieval working, depth exact,
+MoE exact. Two of those four were the model's, and two were the *task's* — which
+took the rest of the day to separate.
+
+### Corrections, in the order they were found
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | A neutral block was built without a norm gain | `TypeError` on the first variant of the ablation | neutral blocks carry an identity gain | run01 fails, run02 runs |
+| 2 | The induction task used i.i.d. letters, so its *rule* was at chance | rule oracle 9.9% ≈ chance 10%: the data, not the model, was noise | a deterministic automaton, with the rule oracle reported beside every accuracy | run05, rule oracle 100% |
+| 3 | The automaton used an arbitrary function, which lands on a fixed point and repeats one token for ever | a third of positions were free (P(next = current) = 0.307) | a derangement: no fixed points, one long cycle | run05, 0% free positions |
+| 4 | Partial RoPE rotated the token register, so content could not match across positions | retrieval 85/75/85/95 where the same circuit without rotation was 100% | `rotaryDim = 0` for constructed models, and the cost measured as its own experiment | run05, D5 |
+| 5 | The gate was additive, so a repeated bigram swamped the last write | the frequency trap answered the *frequent* bigram at k ≥ 4 | the delta rule, with `β` on the weights rather than the config | run05, trap 0% → 100% |
+| 6 | The trap read its prediction at the wrong position (the answer, not the trigger) | 100%/100% on a task designed to separate the two memories — a result too good to be true | predict at the trigger token | run05 |
+| 7 | Values were unnormalised, so an organ's voice scaled with its neighbours | the same weight produced answers of 27.5, 30.1 and 44.3 | v-norm at the interface | D6 |
+| 8 | A 92,772-parameter model was described as if all of it were doing work | 99.1% of the weights were zero by construction (824 / 92,772 — the entry said 98.9% until v0.2's audit) | report held *and* non-zero in every table | run11, 824 / 92,772 |
+
+**Result (run11, `nano`).** Induction 100% (chance 3.8%, rule oracle 100%),
+retrieval 100% to 24 tokens (window of 8: 40%), depth exact at 100% with max
+error 0.000, dispatch pure at 100% for 40% of dense FLOPs, cached decode identical
+to prefill (0.00e+0). Suite cost 1.02 × 10¹⁰ FLOP, 0 GPU seconds.
+
+**Tests.** 17 passing: eight invariants (online softmax equals naive, cached
+decode equals prefill, causality, equal-parameter ablation, latent KV at full
+rank, finiteness, the register-map width check, the budget), seven circuit floors,
+two kernel-algorithm checks.
+
+**Recorded.** `results/2026-11-27-run01..run13.{json,md}` and `results/ledger.md`.
+The superseded runs are kept: run03 has the broken task in it, and a history that
+deleted its wrong results would be a worse history.
+
+---
+
+## 2026-11-27 · v0.2 — the pair arbitrates, and the code loses weight
+
+**Built.** A fused retrieval organ (`src/organs/hybrid.mjs`) that holds the window
+organ and the linear organ in one block, runs them on the same normalised input,
+and **arbitrates** between their votes per position instead of adding them. The
+motif became three stages (`shift → pair → mixture`), the architecture document's
+contradiction about where the shift sits was fixed, and a sixth benchmark task was
+added whose only purpose is to make the two organs disagree.
+
+**Cleaned.** A read of the whole tree with fresh eyes removed 13 exported helpers
+nothing called (`matGet`, `blockMap`, `spectrum`, `argmax`, `projectAll`,
+`randomUnit`, `identityConv`, `decayingDepthLinear`, `moeActiveFlopsPerToken`,
+`presetReport`, `filled`, `matSet`, `scaleMatrix`), the duplicate `kernel` field in
+the conv weights (which was also being counted twice by the parameter ledger), the
+unreachable `ffn` organ, and three config fields the forward pass read but nothing
+set (`tied`, `logitGain`, `softcap`). The spectral initialiser's four special cases
+became one recursive pass. Run numbering was also fixed: it counted files rather
+than the highest id, so every run since run24 stepped by two (26, 28, 30…).
+
+### Corrections, in the order they were found
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 9 | The cache was charged per token for organs that are not per token: the conv history (768 B × 8,192) and, once fused, the O(1) linear state (302 MiB) | cache at 8k read 6.04 MiB and *grew* to 24.04 MiB at 32k, which is what a Transformer does and not what this design does | scale each organ's cache by what it spans | run34, 43 KB flat; D14 |
+| 10 | The queued collision task measured agreement, not conflict | with the copies outside the window and the last write inside, the window sees exactly the write the delta memory keeps | copy the key *inside* the window, so the window's vote is a plurality and the memory's is the last write | run34, disagreement 0% → 100%; D13 |
+| 11 | "Equal parameters" was not equal: norms were uncounted in the total and counted twice in one layout's non-zero figure; scalars were counted as weights | the two layouts read 1,016 and 823 non-zero weights | count norm arrays wherever they live, and only arrays | run34, 1,108 and 1,108; D14 |
+| 12 | The motif drew the shift third and the prose called it first | the constructed circuits put it first, so nothing failed and the contradiction survived — until the motif and the code had to agree | the motif is the code's order | ARCHITECTURE.md §1, SURGERY.md §2.4 |
+| 13 | `docs/KERNELS.md` still quoted the v0.1 throughput (4,381 / 1,822 / 466 tokens/s) after the motif changed | a sweep of every comma-grouped number in the docs against the results JSON | re-point the figures at the run, and say that wall clock is the one column that does not reproduce | run41, 5,958 / 2,400 / 640 |
+| 14 | The size table quoted three presets' parameters and caches and **no results file held them** | the same sweep: the figures were computed once in a shell | a `presetStudy` in the suite records them on every run, and `--sizes` prints them | run41, `sizes.presets` |
+
+**Audited (layer counts).** `layers` is read by one thing: the motif model. With
+a three-stage motif, depths 4 and 10 end mid-motif, so the presets were changed to
+1, 2 and 3 motifs (3, 6, 9 blocks) and the guard makes any other depth a loud
+error instead of a silent dangling organ. Measured rather than argued: four layers
+build `conv → pair → moe → conv`, 388,936 parameters, second conv with no reader.
+
+**Result (run41, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
+pairs' distance, depth exact at 100% with max error 0.000, dispatch pure at 100%
+for 40% of dense FLOPs, cached decode identical to prefill (0.00e+0), and on the
+collision task 100% disagreement with the policy at 100% and the sum at 100% *only*
+while its gain ratio stays under 2 (0% at 2 and 4, where the policy stays at 100%).
+The sum keeps 56.5% of its vote mass on the answer it gives; the policy keeps
+82.6%. Suite cost 1.20 × 10¹⁰ FLOP in 58 measurements, 0 GPU seconds.
+
+**Tests.** 23 passing: ten invariants (online softmax, cached decode, cached
+decode through the fused pair, causality, equal-parameter ablation, latent KV at
+full rank, cache flatness, finiteness, the register-map width check, the budget),
+eleven circuit floors, two kernel-algorithm checks. The ablation's equal-parameter
+check now compares the fused layout with the two-block one as well.
+
+**Recorded.** `results/2026-11-27-run26..run41.{json,md}`. Runs 26, 28 and 30 are
+kept although two of them hold the cache bug and one an unequal parameter table:
+they are the runs in which the errors were visible.
+
+---
+
+## Queued for the next pass
+
+Ordered by what would change a decision, not by what is easy.
+
+1. ~~**A collision task.**~~ Done in v0.2, and the version queued here was wrong:
+   with the second occurrence *inside* the window the two organs agree, so the
+   task measured nothing. The shipped task puts every occurrence inside the
+   window. `docs/BENCHMARKS.md` task 6.
+2. **A capacity-aware dispatch study.** Impose a capacity factor and report the
+   tokens that would be dropped, instead of only the imbalance. This is the
+   number `systems-lab/moe.ts` computes for a trained router and this foundry
+   currently omits.
+3. **Latent KV at a rank chosen for the register, not for the width.** The
+   current code disables compression for constructed models; a rank-31 code that
+   preserves a 31-way one-hot is possible and would make the memory claim real.
+4. **A micro-benchmark of the linear organ's state update** against the window at
+   equal accuracy, to put a number on "O(1) state" beyond the cache column.
+5. **A second vocabulary size**, to check that the register map's overlap with the
+   head width is not doing hidden work at V = 31.
+6. **The CUDA kernel, compiled** — deliberately out of scope until a machine with
+   an accelerator is in the budget. The reference and its tests are the parts that
+   can be done honestly here.
+7. **A second arbitration signal.** The policy compares peak *shares*, which
+   cannot see a confidently wrong organ. A signal that could — the age of each
+   organ's evidence, say — would need the linear organ to carry a write time, and
+   that is a state change, not a rule change.

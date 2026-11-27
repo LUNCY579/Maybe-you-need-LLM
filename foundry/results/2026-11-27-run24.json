@@ -1,0 +1,857 @@
+{
+  "generatedAt": "2026-11-27T01:21:06.459Z",
+  "preset": "nano",
+  "induction": {
+    "preset": "nano",
+    "sequences": 24,
+    "length": 96,
+    "rows": [
+      {
+        "label": "neutral · no circuit",
+        "organs": [],
+        "params": 92772,
+        "activeParams": 292,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.4666471
+      },
+      {
+        "label": "shift only",
+        "organs": [
+          "conv"
+        ],
+        "params": 92772,
+        "activeParams": 450,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.4271458
+      },
+      {
+        "label": "linear, no shift",
+        "organs": [
+          "linear"
+        ],
+        "params": 92772,
+        "activeParams": 418,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.4563513
+      },
+      {
+        "label": "shift + linear (gated, additive)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "params": 92772,
+        "activeParams": 575,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.3815804
+      },
+      {
+        "label": "shift + linear (delta rule)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "params": 92772,
+        "activeParams": 576,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.4224918
+      },
+      {
+        "label": "shift + window",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "params": 92772,
+        "activeParams": 698,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.4229767
+      },
+      {
+        "label": "MOSAIC hybrid (delta + window)",
+        "organs": [
+          "conv",
+          "linear",
+          "window"
+        ],
+        "params": 92772,
+        "activeParams": 824,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.4499632
+      }
+    ],
+    "traps": [
+      {
+        "repeats": 1,
+        "additive": 1,
+        "delta": 1
+      },
+      {
+        "repeats": 2,
+        "additive": 1,
+        "delta": 1
+      },
+      {
+        "repeats": 4,
+        "additive": 0,
+        "delta": 1
+      },
+      {
+        "repeats": 8,
+        "additive": 0,
+        "delta": 1
+      }
+    ]
+  },
+  "retrieval": {
+    "preset": "nano",
+    "chance": 0.07692307692307693,
+    "rows": [
+      {
+        "label": "linear, delta rule (W n/a)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "overrides": {},
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 25
+          }
+        ],
+        "params": 92772
+      },
+      {
+        "label": "window only (W=8)",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "overrides": {
+          "window": 8
+        },
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 0.5,
+            "mrr": 0.5555555555555556,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 0.45,
+            "mrr": 0.5111111111111111,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 0.4,
+            "mrr": 0.4666666666666666,
+            "tokens": 25
+          }
+        ],
+        "params": 92772
+      },
+      {
+        "label": "window only (W=24)",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "overrides": {
+          "window": 24
+        },
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 25
+          }
+        ],
+        "params": 92772
+      },
+      {
+        "label": "window only (W=24) + RoPE(4)",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "overrides": {
+          "window": 24,
+          "rotaryDim": 4
+        },
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 0.85,
+            "mrr": 0.8750000000000002,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 0.75,
+            "mrr": 0.7708333333333334,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 0.85,
+            "mrr": 0.8583333333333332,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 0.95,
+            "mrr": 0.9521739130434783,
+            "tokens": 25
+          }
+        ],
+        "params": 92772
+      },
+      {
+        "label": "MOSAIC hybrid (W=24)",
+        "organs": [
+          "conv",
+          "linear",
+          "window"
+        ],
+        "overrides": {},
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 25
+          }
+        ],
+        "params": 92772
+      }
+    ]
+  },
+  "depth": {
+    "preset": "nano",
+    "sequences": 8,
+    "length": 128,
+    "rows": [
+      {
+        "label": "accumulator (γ = 1 − 2e−9)",
+        "exactRate": 1,
+        "maxError": 0.000003945047755138376,
+        "byDepth": [
+          {
+            "bucket": "1–8",
+            "n": 497,
+            "exact": 1
+          },
+          {
+            "bucket": "9–24",
+            "n": 475,
+            "exact": 1
+          },
+          {
+            "bucket": "25+",
+            "n": 52,
+            "exact": 1
+          }
+        ],
+        "analyticWindowAccuracy": 0.2158203125,
+        "params": 68065
+      },
+      {
+        "label": "forgetting (γ = 0.98)",
+        "exactRate": 0.1259765625,
+        "maxError": 19.374149302678404,
+        "byDepth": [
+          {
+            "bucket": "1–8",
+            "n": 497,
+            "exact": 0.2595573440643863
+          },
+          {
+            "bucket": "9–24",
+            "n": 475,
+            "exact": 0
+          },
+          {
+            "bucket": "25+",
+            "n": 52,
+            "exact": 0
+          }
+        ],
+        "analyticWindowAccuracy": 0.2158203125,
+        "params": 68065
+      },
+      {
+        "label": "neutral · no accumulator",
+        "exactRate": 0.0283203125,
+        "maxError": 31,
+        "byDepth": [
+          {
+            "bucket": "1–8",
+            "n": 497,
+            "exact": 0.05835010060362173
+          },
+          {
+            "bucket": "9–24",
+            "n": 475,
+            "exact": 0
+          },
+          {
+            "bucket": "25+",
+            "n": 52,
+            "exact": 0
+          }
+        ],
+        "analyticWindowAccuracy": 0.2158203125,
+        "params": 68065
+      }
+    ]
+  },
+  "moe": {
+    "preset": "nano",
+    "experts": 4,
+    "topK": 1,
+    "classes": [
+      "aeiou",
+      "bcdfghjk",
+      "lmnpqrst",
+      "vwxyz()"
+    ],
+    "sequences": 12,
+    "tokens": 768,
+    "purity": 1,
+    "load": [
+      0.203125,
+      0.2955729166666667,
+      0.30859375,
+      0.19270833333333334
+    ],
+    "imbalance": 1.6013513513513513,
+    "gateSumError": 0,
+    "activeFlopsFraction": 0.4,
+    "denseFlopsPerToken": 227904,
+    "params": 289156
+  },
+  "sweep": {
+    "rows": [
+      {
+        "preset": "nano",
+        "dModel": 96,
+        "blocks": 3,
+        "params": 92772,
+        "activeParams": 824,
+        "accuracy": 1,
+        "seconds": 0.2967373,
+        "flops": 260554752,
+        "tokensPerSecond": 3882.221749675555
+      },
+      {
+        "preset": "micro",
+        "dModel": 160,
+        "blocks": 3,
+        "params": 246758,
+        "activeParams": 1142,
+        "accuracy": 1,
+        "seconds": 0.6706076,
+        "flops": 696729600,
+        "tokensPerSecond": 1717.8451302967637
+      },
+      {
+        "preset": "milli",
+        "dModel": 320,
+        "blocks": 3,
+        "params": 974795,
+        "activeParams": 2031,
+        "accuracy": 1,
+        "seconds": 2.6241378,
+        "flops": 2750054400,
+        "tokensPerSecond": 439.00133598166985
+      }
+    ],
+    "sequences": 12,
+    "length": 96
+  },
+  "sizes": {
+    "rows": [
+      {
+        "name": "MOSAIC-0.5B",
+        "target": 500000000,
+        "params": 492830720,
+        "activeParamsPerToken": 238026752,
+        "flopsPerToken": 519180288,
+        "cacheAtContext": 26738688,
+        "cachePerToken": 512,
+        "intensity": 19.416819852941178,
+        "layers": 24,
+        "dFf": 2304,
+        "context": 32768,
+        "vocab": 49152,
+        "perLayer": {
+          "params": {
+            "linear": 31463424,
+            "window": 16121856,
+            "conv": 12607488,
+            "moe": 382255104
+          },
+          "flops": {
+            "linear": 100663296,
+            "window": 37748736,
+            "conv": 25202688,
+            "moe": 254902272
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-1.7B",
+        "target": 1700000000,
+        "params": 1724669952,
+        "activeParamsPerToken": 743202816,
+        "flopsPerToken": 1659166720,
+        "cacheAtContext": 106954752,
+        "cachePerToken": 1024,
+        "intensity": 15.51279105392157,
+        "layers": 24,
+        "dFf": 3328,
+        "context": 32768,
+        "vocab": 65536,
+        "perLayer": {
+          "params": {
+            "linear": 125841408,
+            "window": 64487424,
+            "conv": 50380800,
+            "moe": 1349640192
+          },
+          "flops": {
+            "linear": 402653184,
+            "window": 150994944,
+            "conv": 100737024,
+            "moe": 736346112
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-4B",
+        "target": 4000000000,
+        "params": 4037493760,
+        "activeParamsPerToken": 1583825920,
+        "flopsPerToken": 3518504960,
+        "cacheAtContext": 220200960,
+        "cachePerToken": 1280,
+        "intensity": 15.978608630952381,
+        "layers": 32,
+        "dFf": 4992,
+        "context": 65536,
+        "vocab": 65536,
+        "perLayer": {
+          "params": {
+            "linear": 262164480,
+            "window": 128450560,
+            "conv": 104939520,
+            "moe": 3373998080
+          },
+          "flops": {
+            "linear": 838860800,
+            "window": 293601280,
+            "conv": 209838080,
+            "moe": 1840660480
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-9B",
+        "target": 9000000000,
+        "params": 9094447104,
+        "activeParamsPerToken": 4187111424,
+        "flopsPerToken": 9526820864,
+        "cacheAtContext": 713031680,
+        "cachePerToken": 2048,
+        "intensity": 13.36100643382353,
+        "layers": 40,
+        "dFf": 3328,
+        "context": 131072,
+        "vocab": 131072,
+        "perLayer": {
+          "params": {
+            "linear": 838901760,
+            "window": 429916160,
+            "conv": 335708160,
+            "moe": 6952714240
+          },
+          "flops": {
+            "linear": 2684354560,
+            "window": 1006632960,
+            "conv": 671334400,
+            "moe": 4090757120
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-27B",
+        "target": 27000000000,
+        "params": 27069767680,
+        "activeParamsPerToken": 10884997120,
+        "flopsPerToken": 24227450880,
+        "cacheAtContext": 1541406720,
+        "cachePerToken": 2560,
+        "intensity": 15.717753507653061,
+        "layers": 56,
+        "dFf": 6272,
+        "context": 262144,
+        "vocab": 131072,
+        "perLayer": {
+          "params": {
+            "linear": 1835079680,
+            "window": 899153920,
+            "conv": 734289920,
+            "moe": 22929571840
+          },
+          "flops": {
+            "linear": 5872025600,
+            "window": 2055208960,
+            "conv": 1468436480,
+            "moe": 13489602560
+          }
+        },
+        "accounted": true
+      }
+    ]
+  },
+  "systems": {
+    "decodeEquivalence": {
+      "maxLogitDiff": 0,
+      "maxResidualDiff": 0,
+      "tokens": 48
+    },
+    "cache": {
+      "at8k": {
+        "bytes": 6334464,
+        "intensity": 0.05499739921443989,
+        "flopsPerToken": 429696
+      },
+      "at32k": {
+        "bytes": 25208832,
+        "intensity": 0.016101086235777554,
+        "flopsPerToken": 429696
+      },
+      "balance": {
+        "laptop cpu, 8 cores, fp32": 2.5,
+        "h100 sxm, fp16 tensor": 295.5223880597015
+      },
+      "motifParams": 369640,
+      "motifByOrgan": {
+        "linear": 36961,
+        "window": 24707,
+        "conv": 18816,
+        "moe": 276868
+      }
+    },
+    "signal": [
+      {
+        "depth": 0,
+        "rms": 0.14230118176907286
+      },
+      {
+        "depth": 1,
+        "rms": 0.14318540369577556
+      },
+      {
+        "depth": 2,
+        "rms": 0.14318540369577556
+      },
+      {
+        "depth": 3,
+        "rms": 0.14318540369577556
+      },
+      {
+        "depth": 4,
+        "rms": 0.14318540369577556
+      }
+    ],
+    "params": {
+      "total": 92772,
+      "active": 824,
+      "groups": {
+        "embedding (tied head)": 2976,
+        "final norm": 96,
+        "readout": 9216,
+        "conv · block 0 (shift)": 18816,
+        "linear · block 1 (induce)": 36961,
+        "window · block 2 (induce)": 24707
+      },
+      "byOrgan": {
+        "conv": 18816,
+        "linear": 36961,
+        "window": 24707
+      }
+    },
+    "budget": {
+      "flops": 10157783808,
+      "measurements": 42,
+      "refusals": [],
+      "rssMb": 73,
+      "budget": {
+        "gpuSeconds": 0,
+        "maxFlopsPerForward": 6000000000,
+        "maxFlopsPerRun": 40000000000,
+        "maxSecondsPerMeasurement": 120,
+        "maxRssMb": 1200
+      }
+    }
+  },
+  "budget": {
+    "flops": 10157783808,
+    "measurements": 42,
+    "refusals": [],
+    "rssMb": 73,
+    "budget": {
+      "gpuSeconds": 0,
+      "maxFlopsPerForward": 6000000000,
+      "maxFlopsPerRun": 40000000000,
+      "maxSecondsPerMeasurement": 120,
+      "maxRssMb": 1200
+    }
+  }
+}

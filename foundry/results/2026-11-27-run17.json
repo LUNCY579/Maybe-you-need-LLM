@@ -1,0 +1,156 @@
+{
+  "preset": "accounting",
+  "generatedAt": "2026-11-27T01:20:18.954Z",
+  "sizes": {
+    "rows": [
+      {
+        "name": "MOSAIC-0.5B",
+        "target": 500000000,
+        "params": 492830720,
+        "activeParamsPerToken": 238026752,
+        "flopsPerToken": 519180288,
+        "cacheAtContext": 26738688,
+        "cachePerToken": 512,
+        "intensity": 19.416819852941178,
+        "layers": 24,
+        "dFf": 2304,
+        "context": 32768,
+        "vocab": 49152,
+        "perLayer": {
+          "params": {
+            "linear": 31463424,
+            "window": 16121856,
+            "conv": 12607488,
+            "moe": 382255104
+          },
+          "flops": {
+            "linear": 100663296,
+            "window": 37748736,
+            "conv": 25202688,
+            "moe": 254902272
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-1.7B",
+        "target": 1700000000,
+        "params": 1724669952,
+        "activeParamsPerToken": 743202816,
+        "flopsPerToken": 1659166720,
+        "cacheAtContext": 106954752,
+        "cachePerToken": 1024,
+        "intensity": 15.51279105392157,
+        "layers": 24,
+        "dFf": 3328,
+        "context": 32768,
+        "vocab": 65536,
+        "perLayer": {
+          "params": {
+            "linear": 125841408,
+            "window": 64487424,
+            "conv": 50380800,
+            "moe": 1349640192
+          },
+          "flops": {
+            "linear": 402653184,
+            "window": 150994944,
+            "conv": 100737024,
+            "moe": 736346112
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-4B",
+        "target": 4000000000,
+        "params": 4037493760,
+        "activeParamsPerToken": 1583825920,
+        "flopsPerToken": 3518504960,
+        "cacheAtContext": 220200960,
+        "cachePerToken": 1280,
+        "intensity": 15.978608630952381,
+        "layers": 32,
+        "dFf": 4992,
+        "context": 65536,
+        "vocab": 65536,
+        "perLayer": {
+          "params": {
+            "linear": 262164480,
+            "window": 128450560,
+            "conv": 104939520,
+            "moe": 3373998080
+          },
+          "flops": {
+            "linear": 838860800,
+            "window": 293601280,
+            "conv": 209838080,
+            "moe": 1840660480
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-9B",
+        "target": 9000000000,
+        "params": 9094447104,
+        "activeParamsPerToken": 4187111424,
+        "flopsPerToken": 9526820864,
+        "cacheAtContext": 713031680,
+        "cachePerToken": 2048,
+        "intensity": 13.36100643382353,
+        "layers": 40,
+        "dFf": 3328,
+        "context": 131072,
+        "vocab": 131072,
+        "perLayer": {
+          "params": {
+            "linear": 838901760,
+            "window": 429916160,
+            "conv": 335708160,
+            "moe": 6952714240
+          },
+          "flops": {
+            "linear": 2684354560,
+            "window": 1006632960,
+            "conv": 671334400,
+            "moe": 4090757120
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-27B",
+        "target": 27000000000,
+        "params": 27069767680,
+        "activeParamsPerToken": 10884997120,
+        "flopsPerToken": 24227450880,
+        "cacheAtContext": 1541406720,
+        "cachePerToken": 2560,
+        "intensity": 15.717753507653061,
+        "layers": 56,
+        "dFf": 6272,
+        "context": 262144,
+        "vocab": 131072,
+        "perLayer": {
+          "params": {
+            "linear": 1835079680,
+            "window": 899153920,
+            "conv": 734289920,
+            "moe": 22929571840
+          },
+          "flops": {
+            "linear": 5872025600,
+            "window": 2055208960,
+            "conv": 1468436480,
+            "moe": 13489602560
+          }
+        },
+        "accounted": true
+      }
+    ]
+  },
+  "budget": {
+    "flops": 0
+  }
+}

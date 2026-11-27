@@ -1,0 +1,469 @@
+/**
+ * The capability suite: four tasks, each one chosen because an organ is
+ * supposed to own it, and each one scored against a rule oracle as well as
+ * against chance.
+ *
+ * The distinction between "the model got it right" and "the rule the model is
+ * built to implement got it right" is the whole point of these tasks. A model
+ * whose accuracy tracks its rule oracle is a model whose circuit is working and
+ * whose rule is sometimes wrong; a model whose accuracy sits at chance has no
+ * circuit at all, however large it is. Averaging those two numbers into one
+ * would hide exactly the thing worth knowing.
+ */
+
+import { TOKEN, V, run, newCaches, scorePositions } from '../model.mjs'
+import { streamFor, shuffled } from '../rng.mjs'
+
+export const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('').map((c) => TOKEN[c])
+
+/**
+ * Sequences from a deterministic next-token function: the token after any
+ * occurrence of x is always f(x). This is the task induction is *for*, because
+ * "copy what followed the last x" is then the correct rule and not a guess —
+ * on i.i.d. letters the rule is at chance, which is a property of the data and
+ * not of the model. A small reset rate keeps the sequence from collapsing into
+ * a short cycle, and it is what makes a fraction of the rules wrong.
+ */
+export function automatonSequences({ n = 24, length = 96, alphabet = 26, seed = 1 } = {}) {
+  const rng = streamFor(seed, 17)
+  const pool = LETTERS.slice(0, alphabet)
+  const sequences = []
+  for (let i = 0; i < n; i++) {
+    // A derangement, not an arbitrary function: with an arbitrary function the
+    // walk lands on a fixed point about once per map and then repeats one token
+    // for ever, which makes a third of the positions free and the task useless.
+    let perm
+    do {
+      perm = shuffled(pool, rng)
+    } while (perm.some((token, k) => token === pool[k]))
+    const next = new Map(pool.map((token, k) => [token, perm[k]]))
+    const tokens = []
+    let current = pool[Math.floor(rng() * pool.length)]
+    for (let t = 0; t < length; t++) {
+      tokens.push(current)
+      current = next.get(current)
+    }
+    sequences.push(tokens)
+  }
+  return sequences
+}
+
+/** Random sequences over a small alphabet, so an earlier occurrence exists often. */
+export function inductionSequences({ n = 24, length = 96, alphabet = 10, seed = 1 } = {}) {
+  const rng = streamFor(seed, 11)
+  const pool = LETTERS.slice(0, alphabet)
+  const sequences = []
+  for (let i = 0; i < n; i++) {
+    const tokens = new Array(length)
+    for (let t = 0; t < length; t++) tokens[t] = pool[Math.floor(rng() * pool.length)]
+    sequences.push(tokens)
+  }
+  return sequences
+}
+
+export function distanceBucket(distance) {
+  if (distance <= 8) return '1–8'
+  if (distance <= 16) return '9–16'
+  if (distance <= 24) return '17–24'
+  if (distance <= 48) return '25–48'
+  return '49+'
+}
+
+/**
+ * Induction: predict the token that followed the most recent earlier occurrence
+ * of the current token. Bucketed by the distance to that occurrence, because
+ * the whole claim about a decaying accumulator is a claim about distance.
+ */
+export function evaluateInduction(model, sequences, alphabet = 10) {
+  const buckets = new Map()
+  const rows = []
+  for (const tokens of sequences) {
+    const { logits } = run(model, tokens)
+    for (let i = 1; i < tokens.length - 1; i++) {
+      let previous = -1
+      for (let j = i - 1; j >= 0; j--) {
+        if (tokens[j] === tokens[i]) {
+          previous = j
+          break
+        }
+      }
+      if (previous < 0 || previous + 1 >= tokens.length) continue
+      const rule = tokens[previous + 1]
+      const truth = tokens[i + 1]
+      const distance = i - previous
+      const off = i * V
+      let best = 0
+      let bestValue = -Infinity
+      for (let v = 0; v < V; v++) {
+        if (logits[off + v] > bestValue) {
+          bestValue = logits[off + v]
+          best = v
+        }
+      }
+      const bucket = distanceBucket(distance)
+      if (!buckets.has(bucket)) buckets.set(bucket, { n: 0, model: 0, rule: 0, modelRightWhenRuleRight: 0, ruleRight: 0 })
+      const b = buckets.get(bucket)
+      b.n++
+      if (best === truth) b.model++
+      if (rule === truth) b.rule++
+      if (rule === truth) {
+        b.ruleRight++
+        if (best === truth) b.modelRightWhenRuleRight++
+      }
+      rows.push({ distance, modelCorrect: best === truth, ruleCorrect: rule === truth })
+    }
+  }
+  const table = [...buckets.entries()].map(([bucket, b]) => ({
+    bucket,
+    n: b.n,
+    model: b.n ? b.model / b.n : 0,
+    rule: b.n ? b.rule / b.n : 0,
+    fidelity: b.ruleRight ? b.modelRightWhenRuleRight / b.ruleRight : 0,
+  }))
+  const totals = rows.reduce(
+    (acc, r) => ({ n: acc.n + 1, model: acc.model + (r.modelCorrect ? 1 : 0), rule: acc.rule + (r.ruleCorrect ? 1 : 0) }),
+    { n: 0, model: 0, rule: 0 },
+  )
+  return {
+    table,
+    overall: {
+      n: totals.n,
+      model: totals.n ? totals.model / totals.n : 0,
+      rule: totals.n ? totals.rule / totals.n : 0,
+      chance: 1 / alphabet,
+    },
+  }
+}
+
+/**
+ * The frequency trap: a bigram (x, y) repeated k times, then a long filler,
+ * then (x, z) once, and the question is what follows x *now*.
+ *
+ * An accumulator adds: it has seen y after x k times and z once, so it answers
+ * y. A delta-rule memory overwrites: x was last followed by z, so it answers z.
+ * This is a two-line task and it separates the two memories completely, which
+ * is why it is in the suite rather than in a footnote.
+ */
+export function trapSequences({ n = 8, repeats = 4, filler = 40, seed = 7 } = {}) {
+  const rng = streamFor(seed, 41)
+  const X = TOKEN['a']
+  const Y = TOKEN['b']
+  const Z = TOKEN['c']
+  const noise = 'defgh'.split('').map((c) => TOKEN[c])
+  const cases = []
+  for (let i = 0; i < n; i++) {
+    const tokens = []
+    for (let r = 0; r < repeats; r++) tokens.push(X, Y)
+    for (let f = 0; f < filler; f++) tokens.push(noise[Math.floor(rng() * noise.length)])
+    tokens.push(X, Z)
+    // The trigger: a fresh x whose most recent occurrence is the (x, z) pair.
+    // The prediction is made *at* this token, which is why the answer is the
+    // token that followed x last rather than the token that follows x now.
+    tokens.push(X)
+    cases.push({ tokens, answer: Z, target: Z })
+  }
+  return cases
+}
+
+export function evaluateTrap(model, cases) {
+  let correct = 0
+  let choseFrequent = 0
+  for (const { tokens, answer } of cases) {
+    const { logits } = run(model, tokens)
+    const last = tokens.length - 1
+    const score = scorePositions(logits, [last], [answer])
+    correct += score.accuracy
+    const want = scorePositions(logits, [last], [TOKEN['b']])
+    choseFrequent += want.accuracy
+  }
+  return {
+    n: cases.length,
+    accuracy: cases.length ? correct / cases.length : 0,
+    choseFrequentBigram: cases.length ? choseFrequent / cases.length : 0,
+  }
+}
+
+/**
+ * Retrieval: a list of (key, value) pairs, then the query key; the answer is the
+ * value that followed that key. Keys and values are drawn from disjoint halves
+ * of the alphabet so that a query key occurs exactly once, which makes the task
+ * unambiguous and makes the rule oracle exact.
+ */
+export function retrievalSequences({ n = 20, pairs = 6, seed = 2 } = {}) {
+  const rng = streamFor(seed, 12)
+  const sequences = []
+  const maxPairs = 12
+  const count = Math.min(pairs, maxPairs)
+  for (let i = 0; i < n; i++) {
+    const keys = shuffled(LETTERS.slice(0, 13), rng).slice(0, count)
+    const values = shuffled(LETTERS.slice(13), rng).slice(0, count)
+    const tokens = []
+    for (let p = 0; p < count; p++) tokens.push(keys[p], values[p])
+    const query = keys[Math.floor(rng() * count)]
+    tokens.push(query)
+    sequences.push({ tokens, answer: values[keys.indexOf(query)], query })
+  }
+  return sequences
+}
+
+export function evaluateRetrieval(model, cases) {
+  let correct = 0
+  let mrr = 0
+  const byPairs = new Map()
+  for (const { tokens, answer } of cases) {
+    const { logits } = run(model, tokens)
+    const last = tokens.length - 1
+    const score = scorePositions(logits, [last], [answer])
+    correct += score.accuracy
+    mrr += score.mrr
+    const key = Math.floor((tokens.length - 1) / 2)
+    if (!byPairs.has(key)) byPairs.set(key, { n: 0, correct: 0 })
+    const b = byPairs.get(key)
+    b.n++
+    b.correct += score.accuracy
+  }
+  return {
+    n: cases.length,
+    accuracy: cases.length ? correct / cases.length : 0,
+    mrr: cases.length ? mrr / cases.length : 0,
+    chance: 1 / 13,
+    byPairs: [...byPairs.entries()].sort((a, b) => a[0] - b[0]).map(([pairs, v]) => ({ pairs, accuracy: v.correct / v.n, n: v.n })),
+  }
+}
+
+/** Parens at random, with a bias so the depth wanders rather than hovering at 0. */
+export function parenSequences({ n = 8, length = 128, openBias = 0.55, seed = 3 } = {}) {
+  const rng = streamFor(seed, 13)
+  const sequences = []
+  for (let i = 0; i < n; i++) {
+    const tokens = []
+    let depth = 0
+    const depths = []
+    for (let t = 0; t < length; t++) {
+      const open = rng() < openBias || depth === 0
+      if (open) {
+        tokens.push(TOKEN['('])
+        depth++
+      } else {
+        tokens.push(TOKEN[')'])
+        depth--
+      }
+      depths.push(depth)
+    }
+    sequences.push({ tokens, depths })
+  }
+  return sequences
+}
+
+/**
+ * The depth readout: the exact integer the accumulator holds, recovered by a
+ * probe on the depth register. `analyticWindow` is computed from the sequence
+ * and not from a model: it is the fraction of positions whose depth is fully
+ * accounted for by the last `window` tokens, which is the ceiling any
+ * window-bounded organ could reach on this task.
+ */
+export function evaluateDepth(model, sequences, register, options = {}) {
+  const window = options.window ?? 24
+  let total = 0
+  let exact = 0
+  let maxError = 0
+  const byDepth = new Map()
+  const windowed = []
+  for (const { tokens, depths } of sequences) {
+    const { residual } = run(model, tokens)
+    const d = model.cfg.dModel
+    let running = 0
+    for (let t = 0; t < tokens.length; t++) {
+      const truth = depths[t]
+      const probe = residual[t * d + register.depth]
+      const guess = Math.round(probe)
+      total++
+      if (guess === truth) exact++
+      maxError = Math.max(maxError, Math.abs(probe - truth))
+      const bucket = truth <= 8 ? '1–8' : truth <= 24 ? '9–24' : '25+'
+      if (!byDepth.has(bucket)) byDepth.set(bucket, { n: 0, exact: 0 })
+      const b = byDepth.get(bucket)
+      b.n++
+      if (guess === truth) b.exact++
+
+      // The analytic counterfactual: could a window of this size have known?
+      running += tokens[t] === TOKEN['('] ? 1 : -1
+      let within = 0
+      for (let j = Math.max(0, t - window + 1); j <= t; j++) within += tokens[j] === TOKEN['('] ? 1 : -1
+      windowed.push({ within, truth: running })
+    }
+  }
+  const windowable = windowed.filter((r) => r.within === r.truth).length
+  return {
+    n: total,
+    exactRate: total ? exact / total : 0,
+    maxError,
+    byDepth: [...byDepth.entries()].map(([bucket, b]) => ({ bucket, n: b.n, exact: b.exact / b.n })),
+    analyticWindowAccuracy: windowed.length ? windowable / windowed.length : 0,
+    window,
+  }
+}
+
+/**
+ * Sparse dispatch: is the router doing what it was built to do, and what does
+ * the selectivity buy? Load imbalance and routing purity are measured on the
+ * routing report the organ returns.
+ */
+export function evaluateMoe(model, sequences, classes) {
+  const intended = new Map()
+  classes.forEach((members, expert) => {
+    for (const name of members) intended.set(TOKEN[name], expert)
+  })
+  let tokens = 0
+  let pure = 0
+  let massSum = 0
+  let observed = 0
+  const loads = []
+  for (const sequence of sequences) {
+    const { routing } = run(model, sequence)
+    const report = routing.find((r) => r.organ === 'moe')
+    if (!report) continue
+    observed++
+    loads.push(report.load)
+    massSum += report.mass.reduce((n, x) => n + x, 0)
+    for (let t = 0; t < sequence.length; t++) {
+      const want = intended.get(sequence[t])
+      if (want === undefined) continue
+      tokens++
+      const chosen = report.assignment[t * report.topK]
+      if (chosen === want) pure++
+    }
+  }
+  const averageLoad = loads.length
+    ? loads[0].map((_, e) => loads.reduce((n, row) => n + row[e], 0) / loads.length)
+    : []
+  const positive = averageLoad.filter((x) => x > 0)
+  const topK = model.cfg.moeTopK ?? 1
+  return {
+    sequences: observed,
+    tokens,
+    purity: tokens ? pure / tokens : 0,
+    load: averageLoad,
+    imbalance: positive.length ? Math.max(...positive) / Math.min(...positive) : Infinity,
+    gateSumError: observed ? Math.abs(massSum - observed * topK) : 0,
+    activeFlopsFraction: (1 + topK) / (1 + model.cfg.moeExperts),
+  }
+}
+
+/**
+ * The collision: one key, `copies` times with follower y, then once with
+ * follower z, and the question is what follows it now.
+ *
+ * With everything inside the window, the window organ sees every write and
+ * turns them into a plurality vote, while the delta memory keeps only the last
+ * one. The two organs then nominate *different* tokens at the same position,
+ * which is the only kind of data on which arbitration can be measured at all.
+ * Push the copies behind a filler longer than the window and the window sees
+ * only the last write, so the organs agree and there is nothing to arbitrate —
+ * which is why the task as originally queued (copies outside, last write
+ * inside) measures agreement, not conflict. Both layouts are reported.
+ */
+export function collisionSequences({ n = 12, copies = 6, layout = 'in-window', gap = 40, tail = 0, seed = 13 } = {}) {
+  const rng = streamFor(seed, 43)
+  const X = TOKEN['a']
+  const Y = TOKEN['b']
+  const Z = TOKEN['c']
+  const noise = 'defghijklmnopqrstuvwxyz'.split('').map((c) => TOKEN[c])
+  const cases = []
+  for (let i = 0; i < n; i++) {
+    const tokens = []
+    const filler = (k) => {
+      for (let f = 0; f < k; f++) tokens.push(noise[Math.floor(rng() * noise.length)])
+    }
+    for (let r = 0; r < copies; r++) tokens.push(X, Y)
+    if (layout === 'out-of-window') filler(gap)
+    tokens.push(X, Z)
+    filler(tail)
+    tokens.push(X)
+    cases.push({ tokens, answer: Z, frequent: Y })
+  }
+  return cases
+}
+
+/** The share of a logit row's positive mass that sits on its top token. */
+function purityAt(logits, off) {
+  let top = -Infinity
+  let total = 0
+  for (let v = 0; v < V; v++) {
+    const s = logits[off + v]
+    if (s > top) top = s
+    if (s > 0) total += s
+  }
+  return total > 0 ? top / total : 0
+}
+
+/**
+ * Score a collision, and attribute each answer to an organ.
+ *
+ * `accuracy` is the model's; `windowAccuracy` and `linearAccuracy` are the two
+ * organs' own nominations from the same forward pass, read off the block's
+ * trace. `disagreement` is the fraction of positions where those nominations
+ * differ, and the two conditional columns say who was right when they did — the
+ * numbers a policy has to beat.
+ */
+export function evaluateCollision(model, cases) {
+  let n = 0
+  let modelRight = 0
+  let winRight = 0
+  let linRight = 0
+  let disagree = 0
+  let winRightWhenDisagreed = 0
+  let linRightWhenDisagreed = 0
+  let purityWhenDisagreed = 0
+  let alphaSum = 0
+  let mode = null
+  for (const { tokens, answer } of cases) {
+    const { logits, routing } = run(model, tokens)
+    const pair = routing.find((r) => r.organ === 'hybrid')
+    if (!pair) throw new Error('the collision task needs a fused retrieval block to attribute an answer to')
+    const last = tokens.length - 1
+    const off = last * V
+    let best = -1
+    let first = -Infinity
+    let second = -Infinity
+    for (let v = 0; v < V; v++) {
+      const s = logits[off + v]
+      if (s > first) {
+        second = first
+        first = s
+        best = v
+      } else if (s > second) second = s
+    }
+    const w = pair.winNom[last]
+    const l = pair.linNom[last]
+    mode = pair.mode
+    n++
+    if (best === answer) modelRight++
+    if (w === answer) winRight++
+    if (l === answer) linRight++
+    alphaSum += pair.alpha[last]
+    if (w !== l) {
+      disagree++
+      if (w === answer) winRightWhenDisagreed++
+      if (l === answer) linRightWhenDisagreed++
+      purityWhenDisagreed += purityAt(logits, off)
+    }
+  }
+  return {
+    n,
+    accuracy: n ? modelRight / n : 0,
+    windowAccuracy: n ? winRight / n : 0,
+    linearAccuracy: n ? linRight / n : 0,
+    disagreement: n ? disagree / n : 0,
+    windowRightWhenDisagreed: disagree ? winRightWhenDisagreed / disagree : 0,
+    linearRightWhenDisagreed: disagree ? linRightWhenDisagreed / disagree : 0,
+    // How much of the model's own positive vote mass sits on the token it
+    // answered. A margin in raw logits would flatter whichever model shouts
+    // louder; this is scale-free, so the sum and the policy can be compared.
+    purityWhenDisagreed: disagree ? purityWhenDisagreed / disagree : 0,
+    // How much weight the arbitration gave the window, averaged. The sum has no
+    // such weight to report, so it reports nothing rather than a fiction.
+    meanWindowWeight: mode === 'policy' && n > 0 ? alphaSum / n : null,
+    tokens: cases[0]?.tokens.length ?? 0,
+  }
+}

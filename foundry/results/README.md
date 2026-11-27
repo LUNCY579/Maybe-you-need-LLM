@@ -1,0 +1,43 @@
+# Results
+
+One JSON and one Markdown file per run, plus `ledger.md`, which is appended to and
+never edited. Runs are numbered by the day they were made; they are never deleted,
+including the ones that are wrong.
+
+## Which runs are worth reading
+
+| Runs | Status | Why |
+| --- | --- | --- |
+| `run01`–`run02` | **superseded** | the first version of the ablation died on a missing norm gain; kept because the failure is described in `../HISTORY.md` |
+| `run03` | **superseded, wrong task** | the induction task was i.i.d., so its "rule oracle" was at chance. The numbers in it are correct measurements of a task that measures nothing |
+| `run05`–`run13` | superseded by fixes | the register/RoPE/delta-rule corrections landing one at a time; each is a valid measurement of the model as it stood that minute |
+| `run09` | superseded, `micro` | the same suite at d = 160, before the fused pair |
+| `run15` | superseded, `nano` | the suite as v0.1 shipped it |
+| `run26` | **superseded, wrong cache** | the first run with the fused pair: the cache column reads 302 MiB because the pair's O(1) state was charged per token (D14) |
+| `run28`–`run30` | **superseded, unequal table** | the cache fixed, but the ablation's two layouts reported 1,016 and 823 non-zero weights while claiming equal parameters |
+| `run34` | superseded by `run41` | the same numbers: the code between them only changed shape (the arbitration was simplified and the preset study added) |
+| `run41` | **current, `nano`** | the suite as v0.2 ships it: six tasks, the arbitration study, the corrected invoice, and the measured presets in `sizes.presets` |
+| `run39` | **current, `micro`** | the same suite at d = 160, including the arbitration study |
+| the `--sizes` / `--ablations` runs (no `.md`) | partial | a partial study writes a JSON only: no Markdown, no ledger row, because it is not a comparable run |
+
+The rule of the directory: a corrected result adds a run, and a wrong one stays
+where it is. A history that deleted its wrong measurements would be a worse
+history, and a reader who wants to know whether a number was trustworthy can see
+exactly when it changed.
+
+There is no full run at `milli`: the suite there needs 4.4 × 10¹⁰ FLOP and the
+per-run ceiling is 4 × 10¹⁰, so `src/guard.mjs` refuses it and names the number.
+The `milli` figures in `ARCHITECTURE.md` come from `sizes.presets`, which is
+accounting — it builds the motif model without a forward pass — and is recorded in
+every run.
+
+## What is in a run
+
+- `*.json` — every number the suite produced, including the budget ledger (FLOPs
+  used, refusals, RSS) and the parameters of every model, in full precision.
+- `*.md` — the same, rendered as tables, plus the preset and the GPU seconds
+  (which are always 0).
+- `ledger.md` — one row per run: preset, induction accuracy, arbitration accuracy
+  on the collision task, depth exactness, cache at 8k. It is the date-to-date
+  history in one place. Its arbitration column only exists from run26; the note
+  above the table says what the earlier rows have in it.

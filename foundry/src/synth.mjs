@@ -1,0 +1,305 @@
+/**
+ * The synthesiser: weights that are *constructed*, not trained.
+ *
+ * There is no gradient anywhere in this directory. A model is given a capability
+ * by planting a circuit in it: the organ's projections are set to the identity
+ * on a named register block, the gate is set to the decay the circuit needs, and
+ * the output projection is set to the gain that makes the organ's voice louder
+ * than the identity path. What comes out is a real forward pass whose accuracy
+ * on a task can be measured, and whose failure modes are the failure modes of
+ * the construction rather than those of an optimiser.
+ *
+ * Three circuit families are built here:
+ *
+ * **Induction.** Conv organ shifts the token identity one step to the right
+ * (so position j's key-block holds token(j-1)). A retrieval organ then has
+ *     q_i = e(token_i),  k_j = e(token_{j-1}),  v_j = e(token_j)
+ * so q_i·k_j = 1 exactly when token(j-1) = token(i), and the value carried is
+ * the token that followed that earlier occurrence — the in-context prediction.
+ * With a decaying gate the *most recent* occurrence dominates, which is the
+ * right answer; with an open gate the organ averages over every occurrence,
+ * which is what an accumulator should do and an induction head should not.
+ *
+ * **Accumulation.** A linear organ with q and k on the constant channel and a
+ * value that is +1 for '(' and -1 for ')' has a state whose diagonal entry is
+ * the exact running depth, for ever: no window, no decay, no depth ceiling.
+ *
+ * **Retrieval as a pair.** The induction circuit is planted twice — once in a
+ * window organ, once in a linear organ — inside one fused block
+ * (`organs/hybrid.mjs`), and the block arbitrates between the two votes instead
+ * of adding them. That pair is what the architecture ships; the separate
+ * two-block layout is kept because it is the thing the policy is measured
+ * against.
+ */
+
+import { matrix, logit, orthogonal } from './linalg.mjs'
+import { V, TOKEN, preset, registerFor, makeModel } from './model.mjs'
+import { neutralLinear } from './organs/linear.mjs'
+import { neutralAttention, circuitAttention } from './organs/attention.mjs'
+import { neutralConv, shiftConv } from './organs/conv.mjs'
+import { neutralMoe } from './organs/ffn.mjs'
+import { neutralHybrid } from './organs/hybrid.mjs'
+import { streamFor, randn } from './rng.mjs'
+
+/**
+ * The motif, as the stack actually lays it out: the shift first, because every
+ * retrieval key is a function of the previous token; then the retrieval pair,
+ * arbitrated; then the mixture. Three stages, four organs.
+ */
+const MOTIF = ['conv', 'hybrid', 'moe']
+
+/** An organ present in the stack with every weight at zero: it costs, it does not act. */
+export function neutralBlock(cfg, organ) {
+  const d = cfg.dModel
+  const normGain = ones(d)
+  switch (organ) {
+    case 'window':
+      return { organ, W: neutralAttention(cfg, d), normGain }
+    case 'linear':
+      return { organ, W: neutralLinear(cfg, d), normGain }
+    case 'conv':
+      return { organ, W: neutralConv(cfg, d), normGain }
+    case 'moe':
+      return { organ, W: neutralMoe(cfg, d, cfg.dFf, cfg.moeExperts), normGain }
+    case 'hybrid':
+      // No block-level gain: a fused block normalises once per organ, and those
+      // two gains live in the organ's weight tree.
+      return { organ, W: neutralHybrid(cfg, d), normGain: null }
+    default:
+      throw new Error(`no neutral builder for ${organ}`)
+  }
+}
+
+/** The token block, one row per vocabulary entry. */
+export function oneHotEmbed(d) {
+  const E = matrix(V, d)
+  for (let v = 0; v < V; v++) E.data[v * d + v] = 1
+  return E
+}
+
+/**
+ * The shift block: token(j) -> shifted(j+1). This is the organ that makes a key
+ * at position j a function of the token before it, and by doing so turns a
+ * similarity match into a prediction.
+ */
+export function shiftBlock(cfg, register) {
+  return { organ: 'conv', role: 'shift', W: shiftConv(cfg, cfg.dModel, register.token, register.shifted, V), normGain: ones(cfg.dModel) }
+}
+
+/** The induction circuit, planted in a linear organ. */
+export function inductionLinear(cfg, register, options = {}) {
+  const d = cfg.dModel
+  const W = neutralLinear(cfg, d)
+  const gain = options.gain ?? 32
+  const decay = options.decay ?? 0.97
+  for (let i = 0; i < V; i++) {
+    W.wq.data[i * d + (register.token + i)] = 1
+    W.wk.data[i * d + (register.shifted + i)] = 1
+    W.wv.data[i * d + (register.token + i)] = 1
+    W.wo.data[(register.answer + i) * d + i] = gain
+  }
+  for (let h = 0; h < W.heads; h++) W.gateBias[h] = logit(decay)
+  W.delta = options.delta ? 1 : 0
+  return { organ: 'linear', role: 'induce', W, normGain: ones(d) }
+}
+
+/** The same circuit, planted in a window of softmax attention. */
+export function inductionWindow(cfg, register, options = {}) {
+  const d = cfg.dModel
+  const W = circuitAttention(cfg, d, register, {
+    qBlock: register.token,
+    kBlock: register.shifted,
+    vBlock: register.token,
+    outBlock: register.answer,
+    gain: options.gain ?? 32,
+    sinkLogit: options.sinkLogit ?? -Infinity,
+  })
+  return { organ: 'window', role: 'induce', W, normGain: ones(d) }
+}
+
+/**
+ * The fused retrieval pair: both induction circuits planted side by side, with
+ * the arbitration policy between them. `mode` selects the combination rule —
+ * 'policy' arbitrates, 'sum' adds — so the two can be compared at identical
+ * weights, which is the only comparison that says anything about the rule.
+ *
+ * `windowGain` and `linearGain` scale one organ's vote against the other's. The
+ * sum needs those gains to be chosen; the policy's answer does not depend on
+ * them, and `suite.arbitrationStudy` measures exactly that.
+ */
+export function retrievalPair(cfg, register, options = {}) {
+  const d = cfg.dModel
+  const W = neutralHybrid(cfg, d, { mode: options.mode, beta: options.beta })
+  const gain = options.gain ?? 32
+  W.window = inductionWindow(cfg, register, { gain: gain * (options.windowGain ?? 1) }).W
+  W.linear = inductionLinear(cfg, register, {
+    decay: options.decay ?? 0.97,
+    gain: gain * (options.linearGain ?? 1),
+    delta: options.delta ?? true,
+  }).W
+  return { organ: 'hybrid', role: 'retrieve', W }
+}
+
+/**
+ * The accumulator: depth of nested parentheses as an exact integer.
+ *
+ * q and k sit on the constant channel, so the read is always the same cell of
+ * the state; the value projection is +1 for '(' and -1 for ')'. The gate bias
+ * is 20, which makes the decay 1 - 2e-9: a perfect accumulator to within the
+ * rounding of the sum, and the depth task measures that claim rather than
+ * asserting it.
+ */
+export function depthLinear(cfg, register, options = {}) {
+  const d = cfg.dModel
+  const W = neutralLinear(cfg, d)
+  const gain = options.gain ?? 1
+  W.wq.data[register.depth * d + register.bias] = 1
+  W.wk.data[register.depth * d + register.bias] = 1
+  W.wv.data[register.depth * d + TOKEN['(']] = 1
+  W.wv.data[register.depth * d + TOKEN[')']] = -1
+  W.wo.data[register.depth * d + register.depth] = gain
+  W.gateBias.fill(options.gateBias ?? 20)
+  return { organ: 'linear', role: 'accumulate', W, normGain: ones(d) }
+}
+
+function ones(n) {
+  return new Float64Array(n).fill(1)
+}
+
+function readoutAnswerToToken(d, register, gain) {
+  const R = matrix(d, d)
+  for (let i = 0; i < V; i++) R.data[i * d + (register.answer + i)] = gain
+  return R
+}
+
+/**
+ * The compiled induction model.
+ *
+ * `organs` says which organs carry a circuit; the rest are present with zero
+ * weights, so every variant in the ablation has the same parameter count and
+ * the same cache shape, and only the function differs. That is the only way an
+ * ablation table means anything.
+ *
+ * `organs: ['conv', 'hybrid']` is the architecture: the retrieval pair fused
+ * and arbitrated. `organs: ['conv', 'linear', 'window']` is the same pair in two
+ * blocks, added — the layout the policy replaces, kept so the comparison is a
+ * comparison of rules and not of weights.
+ */
+export function buildInductionModel({
+  presetName = 'nano',
+  organs = ['conv', 'linear', 'window'],
+  decay = 0.97,
+  gain = 32,
+  delta = true,
+  mode = 'policy',
+  beta,
+  windowGain = 1,
+  linearGain = 1,
+  overrides = {},
+} = {}) {
+  // rotaryDim is 0 by default for a constructed model: partial RoPE rotates the
+  // first `rotaryDim` entries of every head, and those entries are where this
+  // model's token register lives. A trained model can learn to keep content out
+  // of the rotated subspace; a constructed one has to be told. The ablation in
+  // `docs/DISCOVERIES.md` measures what turning it back on costs.
+  const cfg = { ...preset(presetName), rotaryDim: 0, ...overrides, latentRank: 0 }
+  const register = registerFor(cfg)
+  const d = cfg.dModel
+  const blocks = []
+  const has = (name) => organs.includes(name)
+  blocks.push(has('conv') ? shiftBlock(cfg, register) : neutralBlock(cfg, 'conv'))
+  if (has('hybrid')) {
+    blocks.push(retrievalPair(cfg, register, { mode, beta, decay, gain, delta, windowGain, linearGain }))
+  } else {
+    blocks.push(has('linear') ? inductionLinear(cfg, register, { decay, gain, delta }) : neutralBlock(cfg, 'linear'))
+    blocks.push(has('window') ? inductionWindow(cfg, register, { gain }) : neutralBlock(cfg, 'window'))
+  }
+  return makeModel({
+    cfg,
+    blocks,
+    embed: oneHotEmbed(d),
+    finalGain: ones(d),
+    readout: readoutAnswerToToken(d, register, gain),
+  })
+}
+
+/** The compiled accumulator model, with an optional finite memory. */
+export function buildDepthModel({ presetName = 'nano', organs = ['linear'], gateBias = 20 } = {}) {
+  const cfg = { ...preset(presetName), latentRank: 0 }
+  const register = registerFor(cfg)
+  const d = cfg.dModel
+  const blocks = [neutralBlock(cfg, 'conv')]
+  blocks.push(organs.includes('linear') ? depthLinear(cfg, register, { gateBias }) : neutralBlock(cfg, 'linear'))
+  return makeModel({ cfg, blocks, embed: oneHotEmbed(d), finalGain: ones(d), readout: matrix(d, d) })
+}
+
+/**
+ * Replace every square mixing operator in a weight tree by a product of
+ * Householder reflections at 1/sqrt(fan-in), and zero every gate bias. The point
+ * is condition number 1: a Gaussian draw leaves singular values near zero, and a
+ * randomly-initialised stack with a near-zero singular value destroys the signal
+ * it carries, which would make "the untrained model does nothing" a claim about
+ * the draw rather than about the architecture.
+ */
+function randomise(value, rng) {
+  if (!value || typeof value !== 'object') return
+  if (value.data && value.rows === value.cols) {
+    const Q = orthogonal(value.rows, rng, Math.max(2, Math.floor(value.rows / 4)))
+    const scale = 1 / Math.sqrt(value.rows)
+    for (let i = 0; i < Q.data.length; i++) value.data[i] = Q.data[i] * scale
+    return
+  }
+  if (value instanceof Float64Array) return
+  if (Array.isArray(value)) {
+    for (const item of value) randomise(item, rng)
+    return
+  }
+  for (const [key, child] of Object.entries(value)) {
+    if ((key === 'gateBias' || key === 'sinkLogit') && child instanceof Float64Array) {
+      child.fill(key === 'sinkLogit' ? -6 : 0)
+      continue
+    }
+    randomise(child, rng)
+  }
+}
+
+/**
+ * A model with no circuit at all: well-conditioned random mixing.
+ *
+ * This is the model the "untrained" figures in `docs/DISCOVERIES.md` are
+ * measured on — it is the motif stack with no capability, which is the honest
+ * baseline for "what does the architecture alone do".
+ */
+export function buildSpectralModel({ presetName = 'nano', seed = 7 } = {}) {
+  const cfg = { ...preset(presetName) }
+  if (cfg.layers % MOTIF.length !== 0) {
+    throw new Error(`${cfg.layers} layers is not a whole number of ${MOTIF.length}-stage motifs`)
+  }
+  const d = cfg.dModel
+  const rng = streamFor(seed, 99)
+  const blocks = []
+  for (let l = 0; l < cfg.layers; l++) {
+    const block = neutralBlock(cfg, MOTIF[l % MOTIF.length])
+    randomise(block.W, rng)
+    blocks.push(block)
+  }
+  const E = matrix(V, d)
+  for (let i = 0; i < E.data.length; i++) E.data[i] = randn(rng) / Math.sqrt(d)
+  return makeModel({ cfg, blocks, embed: E, finalGain: ones(d), readout: matrix(d, d) })
+}
+
+/** The router a MoE dispatch experiment is measured on: expert chosen by token class. */
+export function plantClassRouter(cfg, register, classes) {
+  const d = cfg.dModel
+  const W = neutralMoe(cfg, d, cfg.dFf, cfg.moeExperts)
+  const big = 12
+  classes.forEach((members, expert) => {
+    for (const tokenName of members) {
+      const id = TOKEN[tokenName]
+      if (id === undefined) continue
+      W.router.data[expert * d + (register.token + id)] = big
+    }
+    W.routerBias[expert] = 0
+  })
+  return W
+}

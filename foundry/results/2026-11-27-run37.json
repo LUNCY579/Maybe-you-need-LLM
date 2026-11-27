@@ -1,0 +1,356 @@
+{
+  "preset": "nano",
+  "generatedAt": "2026-11-27T04:15:39.325Z",
+  "induction": {
+    "preset": "nano",
+    "sequences": 24,
+    "length": 96,
+    "rows": [
+      {
+        "label": "neutral · no circuit",
+        "organs": [],
+        "params": 93060,
+        "activeParams": 577,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.275893
+      },
+      {
+        "label": "shift only",
+        "organs": [
+          "conv"
+        ],
+        "params": 93060,
+        "activeParams": 735,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.2482233
+      },
+      {
+        "label": "linear, no shift",
+        "organs": [
+          "linear"
+        ],
+        "params": 93060,
+        "activeParams": 702,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.2757362
+      },
+      {
+        "label": "shift + linear (gated, additive)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "params": 93060,
+        "activeParams": 860,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.2254143
+      },
+      {
+        "label": "shift + linear (delta rule)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "params": 93060,
+        "activeParams": 860,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.2512548
+      },
+      {
+        "label": "shift + window",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "params": 93060,
+        "activeParams": 983,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.2421943
+      },
+      {
+        "label": "MOSAIC pair, side by side and added",
+        "organs": [
+          "conv",
+          "linear",
+          "window"
+        ],
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.2573966
+      },
+      {
+        "label": "MOSAIC pair, fused and summed",
+        "organs": [
+          "conv",
+          "hybrid"
+        ],
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.265779
+      },
+      {
+        "label": "MOSAIC pair, fused and arbitrated",
+        "organs": [
+          "conv",
+          "hybrid"
+        ],
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.2582724
+      }
+    ],
+    "traps": [
+      {
+        "repeats": 1,
+        "additive": 1,
+        "delta": 1
+      },
+      {
+        "repeats": 2,
+        "additive": 1,
+        "delta": 1
+      },
+      {
+        "repeats": 4,
+        "additive": 0,
+        "delta": 1
+      },
+      {
+        "repeats": 8,
+        "additive": 0,
+        "delta": 1
+      }
+    ]
+  },
+  "budget": {
+    "flops": 0
+  }
+}

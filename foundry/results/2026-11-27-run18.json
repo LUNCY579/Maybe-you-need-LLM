@@ -1,0 +1,284 @@
+{
+  "preset": "nano",
+  "generatedAt": "2026-11-27T01:20:19.171Z",
+  "induction": {
+    "preset": "nano",
+    "sequences": 24,
+    "length": 96,
+    "rows": [
+      {
+        "label": "neutral · no circuit",
+        "organs": [],
+        "params": 92772,
+        "activeParams": 292,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.4678242
+      },
+      {
+        "label": "shift only",
+        "organs": [
+          "conv"
+        ],
+        "params": 92772,
+        "activeParams": 450,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.414075
+      },
+      {
+        "label": "linear, no shift",
+        "organs": [
+          "linear"
+        ],
+        "params": 92772,
+        "activeParams": 418,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.4585981
+      },
+      {
+        "label": "shift + linear (gated, additive)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "params": 92772,
+        "activeParams": 575,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.3867083
+      },
+      {
+        "label": "shift + linear (delta rule)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "params": 92772,
+        "activeParams": 576,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.4320747
+      },
+      {
+        "label": "shift + window",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "params": 92772,
+        "activeParams": 698,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.4095315
+      },
+      {
+        "label": "MOSAIC hybrid (delta + window)",
+        "organs": [
+          "conv",
+          "linear",
+          "window"
+        ],
+        "params": 92772,
+        "activeParams": 824,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.4671842
+      }
+    ],
+    "traps": [
+      {
+        "repeats": 1,
+        "additive": 1,
+        "delta": 1
+      },
+      {
+        "repeats": 2,
+        "additive": 1,
+        "delta": 1
+      },
+      {
+        "repeats": 4,
+        "additive": 0,
+        "delta": 1
+      },
+      {
+        "repeats": 8,
+        "additive": 0,
+        "delta": 1
+      }
+    ]
+  },
+  "budget": {
+    "flops": 0
+  }
+}
