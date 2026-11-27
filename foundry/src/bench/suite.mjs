@@ -126,7 +126,18 @@ export function depthStudy(presetName = 'nano') {
   return { preset: presetName, sequences: sequences.length, length: sequences[0].tokens.length, rows }
 }
 
-/** Sparse dispatch: does the router route, and what does selectivity cost? */
+/**
+ * Sparse dispatch: does the router route, and what does selectivity cost?
+ *
+ * Pinned to `nano` (top-1) and not to the run's preset: the plant gives each
+ * class one expert and leaves every other router row at zero, which under a
+ * sigmoid is probability 0.5, not 0. At top-1 the planted expert's logit of 12
+ * wins outright and that does not matter; at top-2 the second slot is a seven-
+ * way tie broken by expert index, so a top-2 run of *this* plant measures the
+ * tie-break rather than the router. A top-2 dispatch study needs a plant that
+ * gives each token two experts of its own, and until it has one the table keeps
+ * only the columns top-1 can distinguish.
+ */
 export function moeStudy(presetName = 'nano') {
   const cfg = { ...preset(presetName), latentRank: 0 }
   const register = registerFor(cfg)
@@ -136,6 +147,9 @@ export function moeStudy(presetName = 'nano') {
     ['l', 'm', 'n', 'p', 'q', 'r', 's', 't'],
     ['v', 'w', 'x', 'y', 'z', '(', ')'],
   ]
+  if (classes.length !== cfg.moeExperts) {
+    throw new Error(`the dispatch study plants one class per expert: ${classes.length} classes, ${cfg.moeExperts} experts`)
+  }
   const W = S.plantClassRouter(cfg, register, classes)
   const ones = new Float64Array(cfg.dModel).fill(1)
   const model = makeModel({
@@ -328,7 +342,7 @@ export function runAll(presetName = 'nano') {
     arbitration: arbitrationStudy(presetName),
     retrieval: retrievalStudy(presetName),
     depth: depthStudy(presetName),
-    moe: moeStudy(presetName),
+    moe: moeStudy(),
     sweep: sweepStudy(),
     sizes: sizeStudy(),
     systems: systemStudy(presetName),

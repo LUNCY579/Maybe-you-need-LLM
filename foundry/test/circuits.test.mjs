@@ -10,8 +10,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { buildInductionModel, buildDepthModel } from '../src/synth.mjs'
-import { run, V } from '../src/model.mjs'
+import { buildInductionModel, buildDepthModel, oneHotEmbed, plantClassRouter } from '../src/synth.mjs'
+import { run, V, makeModel, preset, registerFor } from '../src/model.mjs'
+import { matrix } from '../src/linalg.mjs'
 import { paramBreakdown } from '../src/accounting.mjs'
 import {
   automatonSequences,
@@ -23,6 +24,7 @@ import {
   capacityDrops,
   evaluateRetrieval,
   evaluateTrap,
+  inductionSequences,
   parenSequences,
   retrievalSequences,
   trapSequences,
@@ -138,6 +140,38 @@ test('the dispatch study reports drops, and its lossless factor really is lossle
   const biggest = one.byClass.reduce((a, b) => (a.share >= b.share ? a : b))
   const smallest = one.byClass.reduce((a, b) => (a.share < b.share ? a : b))
   assert.ok(biggest.dropped > 0 && smallest.dropped < biggest.dropped, 'the drop belongs to the overflow, not to the router')
+
+  // A bucket wider than the widest expert load cannot differ from the lossless
+  // one, so the table stops there instead of printing the same row twice.
+  assert.equal(rows[rows.length - 1].factor, study.dispatch.losslessFactor)
+  assert.ok(rows.every((r) => r.factor <= study.dispatch.losslessFactor), 'no factor above the lossless one is tabulated')
+  assert.equal(study.dispatch.factors.length, rows.length)
+  assert.equal(one.byExpert.length, study.experts, 'one drop counter per expert')
+})
+
+test('the per-expert drop counts follow the expert count, not the class list', () => {
+  const cfg = { ...preset('nano'), latentRank: 0 }
+  const register = registerFor(cfg)
+  const classes = [
+    ['a', 'e', 'i', 'o', 'u'],
+    ['b', 'c', 'd', 'f'],
+  ] // two classes, four experts: the lengths must not be assumed equal
+  const W = plantClassRouter(cfg, register, classes)
+  const ones = new Float64Array(cfg.dModel).fill(1)
+  const model = makeModel({
+    cfg,
+    blocks: [{ organ: 'moe', role: 'dispatch', W, normGain: ones }],
+    embed: oneHotEmbed(cfg.dModel),
+    finalGain: ones,
+    readout: matrix(cfg.dModel, cfg.dModel),
+  })
+  const sequences = inductionSequences({ n: 2, length: 32, alphabet: 26, seed: 5 })
+  const study = evaluateMoe(model, sequences, classes)
+  assert.equal(study.experts, cfg.moeExperts)
+  for (const row of study.dispatch.rows) {
+    assert.equal(row.byExpert.length, cfg.moeExperts, 'again: one counter per expert')
+    assert.equal(row.byExpert.reduce((a, b) => a + b, 0), row.assignmentsDropped, 'and the counters account for every drop')
+  }
 })
 
 test('a compiled model is mostly zeros, and the accounting says so', () => {

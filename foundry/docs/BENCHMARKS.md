@@ -125,11 +125,14 @@ letter classes and top-1 selection.
 
 **Measures.** Routing purity against the planted rule, load per expert, imbalance,
 gate-mass error, active-to-dense FLOP ratio, and — for capacity factors of 0.75,
-1.00, 1.25, 1.50, 2.00 and 4.00 — the tokens a GShard bucket of that size would
-drop, the gate mass they carry, and which classes they come from. The capacity
-rule is applied to the assignments the organ actually made (`capacityDrops`), not
-inside the forward pass, so the answer the model computed and the cost of a
-capacity policy are reported side by side instead of one hiding the other.
+1.00, 1.25, 1.50 and 2.00 — the tokens a GShard bucket of that size would drop,
+the per-expert drop counts, and which classes they come from. The capacity rule is
+applied to the assignments the organ actually made (`capacityDrops`), not inside
+the forward pass, so the answer the model computed and the cost of a capacity
+policy are reported side by side instead of one hiding the other. Factors above
+the smallest lossless one are not tabulated: a bucket wider than the widest
+expert load cannot differ from the lossless row, and printing it would be the same
+row twice.
 
 | Capacity factor | Bucket | Tokens dropped | Served FLOPs / dense | Drop by class |
 | --- | --- | --- | --- | --- |
@@ -138,7 +141,6 @@ capacity policy are reported side by side instead of one hiding the other.
 | 1.25 | 20 | 2.9% | 38.9% | 0.0% · 5.3% · 4.2% · 0.0% |
 | 1.50 | 24 | 0.7% | 39.7% | 0.0% · 0.9% · 1.3% · 0.0% |
 | 2.00 | 32 | 0.0% | 40.0% | 0.0% · 0.0% · 0.0% · 0.0% |
-| 4.00 | 64 | 0.0% | 40.0% | 0.0% · 0.0% · 0.0% · 0.0% |
 
 Classes, in order: `aeiou` · `bcdfghjk` · `lmnpqrst` · `vwxyz()`.
 
@@ -147,11 +149,23 @@ the buckets drop 86 of 768 tokens, and the drops are not spread evenly: the two
 classes that overflow lose 17.2% and 19.0% of their tokens while the vowels lose
 0.6%. Those small non-zero entries are per-sequence fluctuation rather than a
 property of the class: buckets fill first-come-first-served, so a sequence that
-happens to draw more than 16 vowels drops the surplus. With top-1 selection every
-gate is normalised to 1, so the gate mass dropped equals the token fraction; at a
-top-2 preset the two columns would separate. The lossless factor, 2.00, is what
+happens to draw more than 16 vowels drops the surplus. The per-expert counts are
+one per expert, sized from the expert count rather than from the class list — the
+two happen to agree here, and a table that assumed they always would is a
+table that breaks the day a preset has more experts than classes.
+
+There is no gate-mass column, and no factor above 2.00. With top-1 selection every
+gate normalises to 1, so the mass a bucket drops is the token fraction again — a
+second column repeating the first. Running the study at a top-2 preset does not
+fix that with this plant: the plant leaves the unplanted router rows at zero, and
+under a sigmoid zero is probability 0.5, not 0, so every token's second slot is a
+seven-way tie broken by expert index and the study would be measuring the
+tie-break. Separating the two columns needs a plant that gives each token two
+experts of its own; until the suite has one, it reports the column top-1 can
+distinguish. The lossless factor, 2.00, is what
 the 1.60× imbalance costs in headroom: half the capacity again is thrown away to
-serve the same 768 tokens without a drop.
+serve the same 768 tokens without a drop. Every row above it would repeat this
+one, which is why the table stops there.
 
 **What it can show.** That the dispatch mechanism is exact, what selectivity
 costs, and what a capacity policy would throw away to buy it. **What it cannot

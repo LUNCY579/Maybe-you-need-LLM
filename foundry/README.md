@@ -33,8 +33,8 @@ What it *is*:
 1. **A specification** of an architecture assembled from the organs of a dozen
    open-weight families, with each borrowing named, justified, and priced
    (`ARCHITECTURE.md`).
-2. **A forward pass** for that architecture in 2,100 lines of dependency-free
-   JavaScript (plus 1,064 for the suite and 91 for the kernel reference), with a
+2. **A forward pass** for that architecture in 2,114 lines of dependency-free
+   JavaScript (plus 1,232 for the suite and 91 for the kernel reference), with a
    documented residual-stream **register map**, cached incremental decode, and an
    accounting module that counts the parameters that actually exist (`src/`).
 3. **A synthesiser** that plants working circuits — an induction head, an

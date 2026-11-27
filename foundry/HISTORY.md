@@ -93,7 +93,17 @@ applied to the assignments the organ made, never inside the forward pass, so the
 answer the model computed still exists and the policy stays visible as a policy.
 What is not measured: what a dropped token costs the answer.
 
-**Result (run43, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
+**Cut from that table.** Two of its columns could not say anything. At top-1
+every gate normalises to 1, so the gate mass a bucket drops was the token count
+again, and the 4.00 row repeated the lossless 2.00 row to every decimal. Running
+the study at a top-2 preset was tried and does not rescue it: the class plant
+leaves the unplanted router rows at zero, which a sigmoid reads as probability
+0.5, so each token's second slot is a tie broken by expert index — a measurement
+of the tie-break, not of the router. The gate-mass column and every factor above
+the lossless one are gone, and the per-expert drop counters are now sized from
+the expert count instead of from the class list.
+
+**Result (run44, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
 pairs' distance, depth exact at 100% with max error 0.000, dispatch pure at 100%
 for 40% of dense FLOPs, cached decode identical to prefill (0.00e+0), and on the
 collision task 100% disagreement with the policy at 100% and the sum at 100% *only*
@@ -101,13 +111,13 @@ while its gain ratio stays under 2 (0% at 2 and 4, where the policy stays at 100
 The sum keeps 56.5% of its vote mass on the answer it gives; the policy keeps
 82.6%. Suite cost 1.20 × 10¹⁰ FLOP in 58 measurements, 0 GPU seconds.
 
-**Tests.** 25 passing: ten invariants (online softmax, cached decode, cached
+**Tests.** 26 passing: ten invariants (online softmax, cached decode, cached
 decode through the fused pair, causality, equal-parameter ablation, latent KV at
 full rank, cache flatness, finiteness, the register-map width check, the budget),
-thirteen circuit floors, two kernel-algorithm checks. The ablation's equal-parameter
+fourteen circuit floors, two kernel-algorithm checks. The ablation's equal-parameter
 check now compares the fused layout with the two-block one as well.
 
-**Recorded.** `results/2026-11-27-run26..run43.{json,md}`. Runs 26, 28 and 30 are
+**Recorded.** `results/2026-11-27-run26..run44.{json,md}`. Runs 26, 28 and 30 are
 kept although two of them hold the cache bug and one an unequal parameter table:
 they are the runs in which the errors were visible.
 

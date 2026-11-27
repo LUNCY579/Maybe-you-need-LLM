@@ -195,8 +195,10 @@ the router is bad.
 class; 12 sequences of 64 tokens over the full alphabet; the organ's own routing
 report. Capacity is applied afterwards to the assignments the organ made
 (`capacityDrops`): bucket = ⌈factor · tokens · top-k / experts⌉ per expert, filled
-first-come-first-served. The forward pass never drops, so the drops are counted
-against an answer that exists.
+first-come-first-served, with one counter per expert rather than one per class.
+The forward pass never drops, so the drops are counted against an answer that
+exists. Factors above the smallest lossless one are not tabulated: a bucket
+wider than the widest expert load cannot say anything the lossless row did not.
 
 | Measure | Value |
 | --- | --- |

@@ -117,6 +117,7 @@ function renderMarkdown(report, runId) {
         ['Routing purity against the planted class rule', pct(m.purity)],
         ['Load imbalance (max / min)', Number.isFinite(m.imbalance) ? m.imbalance.toFixed(2) : '∞'],
         ['Load per expert', m.load.map((x) => x.toFixed(3)).join(' · ')],
+        ['Experts · top-k', `${m.experts} · ${m.topK}`],
         ['Gate mass error (should be 0)', m.gateSumError.toExponential(2)],
         ['Active FLOPs / dense FLOPs', pct(m.activeFlopsFraction)],
         ['Smallest capacity factor that drops nothing', m.dispatch.losslessFactor.toFixed(2)],
@@ -129,12 +130,11 @@ function renderMarkdown(report, runId) {
   const cap = m.dispatch
   parts.push(
     table(
-      ['Factor', 'Bucket', 'Tokens dropped', 'Gate mass dropped', 'Served FLOPs / dense', 'Drop by class'],
+      ['Factor', 'Bucket', 'Tokens dropped', 'Served FLOPs / dense', 'Drop by class'],
       cap.rows.map((r) => [
         r.factor.toFixed(2),
         String(r.bucket),
         pct(r.tokenDropRate),
-        pct(r.massDropRate),
         pct(r.denseFlopsFraction),
         r.byClass.map((c) => pct(c.dropped)).join(' · '),
       ]),
@@ -145,10 +145,12 @@ function renderMarkdown(report, runId) {
   parts.push(`Classes, in order: ${cap.rows[0].byClass.map((c) => c.members).join(' · ')}.`)
   parts.push('')
   parts.push(
-    `At the usual factor of 1.00 the buckets drop ${atOne.tokensDropped} of ${m.tokens} tokens ` +
+    `At the usual factor of 1.00 the buckets drop ${atOne.tokensDropped} of ${m.routedTokens} tokens ` +
       `(${pct(atOne.tokenDropRate)}), and the smallest factor that drops none is ${cap.losslessFactor.toFixed(2)}. ` +
-      `The drop is not noise: with top-1 selection the gates normalise to 1, so the gate mass dropped equals the ` +
-      `token fraction, and the per-class column shows which classes pay.`,
+      `The drop is not noise: the per-class column shows which classes pay. There is no gate-mass column, and ` +
+      `no factor above ${cap.losslessFactor.toFixed(2)}: with top-${m.topK} selection every gate normalises to 1, ` +
+      `so the mass a bucket drops is the token fraction again, and a wider bucket cannot drop anything the ` +
+      `lossless row has not already shown.`,
   )
   parts.push('')
   parts.push('## Systems')

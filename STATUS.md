@@ -42,7 +42,7 @@ standalone) and the work below does not touch a single file it covers.
 | Item | State | Evidence |
 | --- | --- | --- |
 | Architecture specification (MOSAIC: 4 organs in a 3-stage motif, register map, arbitration policy, ladder) | done | `foundry/ARCHITECTURE.md` |
-| Forward pass, cached decode, accounting | done, tested | `foundry/src/`, 23 tests |
+| Forward pass, cached decode, accounting | done, tested | `foundry/src/`, 26 tests |
 | Weight synthesiser (induction, accumulator, class router, spectral init) | done, measured | `foundry/src/synth.mjs` |
 | **Arbitration between the window and the linear organ** (a policy, not a sum) | done, measured | `foundry/src/organs/hybrid.mjs`; ARCHITECTURE ยง5; DISCOVERIES D13 |
 | Benchmark suite (6 tasks with rule oracles, ablation, arbitration study, 3-width sweep, ladder) | done, measured | `foundry/docs/BENCHMARKS.md`, `foundry/results/` |
@@ -52,7 +52,7 @@ standalone) and the work below does not touch a single file it covers.
 | Dated discoveries (14) | done | `foundry/docs/DISCOVERIES.md` |
 | History and append-only run ledger | done | `foundry/HISTORY.md`, `foundry/results/ledger.md` |
 
-**Headline measurements** (preset `nano`, run `2026-11-27-run43`):
+**Headline measurements** (preset `nano`, run `2026-11-27-run44`):
 
 | Measure | Result |
 | --- | --- |
@@ -83,7 +83,7 @@ capacity study, which shipped and made the MoE claim sharper instead of weaker โ
 11.2% of tokens dropped at a factor of 1.00, lossless only at 2.00. What remains
 that would change a conclusion rather than polish one:
 
-1. a **capacity-aware** dispatch study, so the MoE's cost is complete;
+1. a **latent KV rank chosen for the register** (rank 31 preserves a 31-way one-hot), so the memory claim is measured rather than disabled;
 2. a **second arbitration signal**, since a comparison of vote shares cannot see
    an organ that is confidently wrong (measured: the sum at window gain 4).
 

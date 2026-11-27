@@ -316,7 +316,9 @@ export function evaluateDepth(model, sequences, register, options = {}) {
  * A dropped assignment loses its gate's contribution; a token whose every
  * assignment is dropped loses the routed path entirely and keeps only the shared
  * expert. Both counts matter: the first is the FLOP saving, the second is the
- * damage.
+ * damage. At the top-1 selection this study runs, every gate is normalised to 1
+ * and the two are the same number, so the study reports only the token count;
+ * `massDropped` is kept here because it is what separates them once top-k > 1.
  */
 export function capacityDrops(assignments, gates, tokens, experts, topK, factor) {
   const capacity = Math.ceil((factor * tokens * topK) / experts)
@@ -352,7 +354,12 @@ export function capacityDrops(assignments, gates, tokens, experts, topK, factor)
   }
 }
 
-/** The capacity factors the dispatch study reports. 1.0 is the local one. */
+/**
+ * The capacity factors the dispatch study tries. 1.0 is the local one; the
+ * study reports every factor up to the smallest lossless one and nothing above
+ * it, because a bucket wider than the widest expert load cannot drop anything
+ * and a row that repeats the lossless row to every decimal is not a measurement.
+ */
 export const CAPACITY_FACTORS = [0.75, 1, 1.25, 1.5, 2, 4]
 
 /**
@@ -367,10 +374,15 @@ export function evaluateMoe(model, sequences, classes) {
   })
   const classTokens = new Float64Array(classes.length)
   const classDropped = new Map(CAPACITY_FACTORS.map((f) => [f, new Float64Array(classes.length)]))
-  const capacity = new Map(
-    CAPACITY_FACTORS.map((f) => [f, { assignmentsDropped: 0, tokensDropped: 0, massDropped: 0, massTotal: 0, byExpert: new Int32Array(classes.length), capacity: 0 }]),
-  )
+  // The drop accumulators are sized from the routing report — one counter per
+  // *expert* — and not from the class list. The study plants one class per
+  // expert so the two lengths agree, but a per-expert count held in an array
+  // sized by a list of classes is a coincidence with a bound, not a shape.
+  let capacity = null
+  let experts = 0
+  let topK = 0
   let tokens = 0
+  let routed = 0
   let pure = 0
   let massSum = 0
   let observed = 0
@@ -379,7 +391,18 @@ export function evaluateMoe(model, sequences, classes) {
     const { routing } = run(model, sequence)
     const report = routing.find((r) => r.organ === 'moe')
     if (!report) continue
+    if (!capacity) {
+      experts = report.experts
+      topK = report.topK
+      capacity = new Map(
+        CAPACITY_FACTORS.map((f) => [
+          f,
+          { assignmentsDropped: 0, tokensDropped: 0, byExpert: new Int32Array(experts), capacity: 0 },
+        ]),
+      )
+    }
     observed++
+    routed += sequence.length
     loads.push(report.load)
     massSum += report.mass.reduce((n, x) => n + x, 0)
     for (let t = 0; t < sequence.length; t++) {
@@ -395,8 +418,6 @@ export function evaluateMoe(model, sequences, classes) {
       const acc = capacity.get(factor)
       acc.assignmentsDropped += row.assignmentsDropped
       acc.tokensDropped += row.tokensDropped
-      acc.massDropped += row.massDropped
-      acc.massTotal += row.massTotal
       acc.capacity = row.capacity
       row.byExpert.forEach((n, e) => (acc.byExpert[e] += n))
       // Which classes lose their tokens — the composition of the drop, not just
@@ -411,21 +432,20 @@ export function evaluateMoe(model, sequences, classes) {
     ? loads[0].map((_, e) => loads.reduce((n, row) => n + row[e], 0) / loads.length)
     : []
   const positive = averageLoad.filter((x) => x > 0)
-  const topK = model.cfg.moeTopK ?? 1
   const dispatched = CAPACITY_FACTORS.map((factor) => {
     const acc = capacity.get(factor)
+    const served = routed ? 1 - acc.assignmentsDropped / (routed * topK) : 0
     return {
       factor,
       bucket: acc.capacity,
       assignmentsDropped: acc.assignmentsDropped,
-      assignedFraction: tokens ? 1 - acc.assignmentsDropped / (tokens * topK) : 0,
+      assignedFraction: served,
       tokensDropped: acc.tokensDropped,
-      tokenDropRate: tokens ? acc.tokensDropped / tokens : 0,
-      massDropRate: acc.massTotal ? acc.massDropped / acc.massTotal : 0,
+      tokenDropRate: routed ? acc.tokensDropped / routed : 0,
       byExpert: Array.from(acc.byExpert),
       // What the capacity buys beside what it costs: the routed FLOPs that are
       // actually executed once the bucket has a ceiling.
-      denseFlopsFraction: ((1 + topK) / (1 + model.cfg.moeExperts)) * (tokens ? 1 - acc.assignmentsDropped / (tokens * topK) : 0),
+      denseFlopsFraction: ((1 + topK) / (1 + experts)) * served,
       byClass: classes.map((members, e) => ({
         members: members.join(''),
         share: tokens ? classTokens[e] / tokens : 0,
@@ -434,17 +454,21 @@ export function evaluateMoe(model, sequences, classes) {
     }
   })
   const exactCapacity = dispatched.find((r) => r.tokensDropped === 0 && r.assignmentsDropped === 0)
+  const reported = exactCapacity ? dispatched.filter((r) => r.factor <= exactCapacity.factor) : dispatched
   return {
     sequences: observed,
+    experts,
+    topK,
     tokens,
+    routedTokens: routed,
     purity: tokens ? pure / tokens : 0,
     load: averageLoad,
     imbalance: positive.length ? Math.max(...positive) / Math.min(...positive) : Infinity,
     gateSumError: observed ? Math.abs(massSum - observed * topK) : 0,
-    activeFlopsFraction: (1 + topK) / (1 + model.cfg.moeExperts),
+    activeFlopsFraction: experts ? (1 + topK) / (1 + experts) : 0,
     dispatch: {
-      factors: CAPACITY_FACTORS,
-      rows: dispatched,
+      factors: reported.map((r) => r.factor),
+      rows: reported,
       losslessFactor: exactCapacity ? exactCapacity.factor : null,
     },
   }
