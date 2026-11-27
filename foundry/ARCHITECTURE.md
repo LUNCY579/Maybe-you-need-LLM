@@ -181,7 +181,7 @@ layers build `conv → pair → moe → conv` — 388,936 parameters, with a shi
 whose output nothing reads. The depths were 4, 6 and 10 before the motif became
 three stages; 4 and 10 are the two that ended mid-motif.
 
-| Preset | d | heads × headDim | layers | window | motif params (non-zero after init) | cache at 8k | circuit tokens/s |
+| Preset | d | heads × headDim | layers | window | motif params (non-zero after init) | cache at 8k | circuit tokens/s (run41) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | nano | 96 | 3 × 32 | 3 | 24 | 370,024 (77,315) | 43 KB | 5,958 |
 | micro | 160 | 5 × 32 | 6 | 32 | 3,231,452 (416,394) | 219 KB | 2,400 |
@@ -225,6 +225,11 @@ this shape is making.
   another; that requires a training budget this repository does not have.
 - The MoE's routing is *planted*, not learned. The measured 100% purity says the
   dispatch mechanism is exact, not that a trained router would find the classes.
+- The capacity table is a measurement of a *policy*, not of the router. The organ
+  never drops a token; the study applies GShard's capacity rule to the
+  assignments it made. At a factor of 1.00 that drops 11.2% of the tokens, which
+  says the imbalance is not cosmetic — it does not say a trained router would be
+  balanced, and it does not price what a dropped token would cost the answer.
 - The arbitration is *constructed*, not learned. It is a comparison of vote
   shares with a fixed temperature, and its measured win is over a sum with an
   arbitrary gain ratio — not over a learned gate.

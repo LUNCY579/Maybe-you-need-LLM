@@ -63,9 +63,15 @@ export function neutralMoe(cfg, dModel, dFfExpert, experts = 4) {
  * The mixture, and its routing report.
  *
  * Returns the block's output plus what the router did: the load per expert, the
- * gate mass per expert, and the number of tokens that overflowed the capacity.
- * Those three numbers are the whole of the MoE argument, and they are measured
- * rather than assumed.
+ * gate mass per expert, the gate each assignment carried, and the number of
+ * tokens that had no routed mass at all. Those numbers are the whole of the
+ * MoE argument, and they are measured rather than assumed.
+ *
+ * No capacity is imposed here. A ragged bucket is what the organ computes; a
+ * capacity factor is a *deployment* decision, and dropping tokens inside the
+ * forward pass would hide the cost of that decision in the output. The study
+ * applies the policy afterwards to the assignments this returns, so the drop
+ * count is reported next to the answer it would have changed.
  */
 export function moeForward(x, T, d, W, cfg) {
   const E = W.experts.length
@@ -80,6 +86,7 @@ export function moeForward(x, T, d, W, cfg) {
   const load = new Float64Array(E)
   const mass = new Float64Array(E)
   const assignment = new Int32Array(T * topK).fill(-1)
+  const gateAt = new Float64Array(T * topK)
   let inactive = 0
 
   for (let t = 0; t < T; t++) {
@@ -93,16 +100,20 @@ export function moeForward(x, T, d, W, cfg) {
     // source of nondeterminism.
     const order = Array.from({ length: E }, (_, e) => e).sort((a, b) => probs[b] - probs[a] || a - b)
     const chosen = order.slice(0, topK)
-    for (let s = 0; s < topK; s++) assignment[t * topK + s] = chosen[s]
     let denom = 0
     for (const e of chosen) denom += probs[e]
     if (denom <= 0) denom = 1
+    for (let s = 0; s < topK; s++) {
+      assignment[t * topK + s] = chosen[s]
+      gateAt[t * topK + s] = probs[chosen[s]] / denom
+    }
 
     const shared = ffnForward(x, 1, d, W.shared, dFf)
     for (let j = 0; j < d; j++) out[t * d + j] = W.sharedScale * shared[j]
 
-    for (const e of chosen) {
-      const g = probs[e] / denom
+    for (let s = 0; s < topK; s++) {
+      const e = chosen[s]
+      const g = gateAt[t * topK + s]
       load[e] += 1
       mass[e] += g
       project(W.experts[e].wGate, x, t * d, null, gate)
@@ -121,7 +132,10 @@ export function moeForward(x, T, d, W, cfg) {
   }
   const loadFraction = Array.from(load, (v) => v / Math.max(T, 1))
   const massFraction = Array.from(mass, (v) => v / Math.max(T, 1))
-  return { out, routing: { load: loadFraction, mass: massFraction, inactive, topK, experts: E, assignment } }
+  return {
+    out,
+    routing: { load: loadFraction, mass: massFraction, inactive, topK, experts: E, assignment, gates: gateAt },
+  }
 }
 
 export function moeParams(W) {

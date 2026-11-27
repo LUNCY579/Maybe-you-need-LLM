@@ -119,8 +119,36 @@ function renderMarkdown(report, runId) {
         ['Load per expert', m.load.map((x) => x.toFixed(3)).join(' · ')],
         ['Gate mass error (should be 0)', m.gateSumError.toExponential(2)],
         ['Active FLOPs / dense FLOPs', pct(m.activeFlopsFraction)],
+        ['Smallest capacity factor that drops nothing', m.dispatch.losslessFactor.toFixed(2)],
       ],
     ),
+  )
+  parts.push('')
+  parts.push('### Capacity: what a bucket that size would drop')
+  parts.push('')
+  const cap = m.dispatch
+  parts.push(
+    table(
+      ['Factor', 'Bucket', 'Tokens dropped', 'Gate mass dropped', 'Served FLOPs / dense', 'Drop by class'],
+      cap.rows.map((r) => [
+        r.factor.toFixed(2),
+        String(r.bucket),
+        pct(r.tokenDropRate),
+        pct(r.massDropRate),
+        pct(r.denseFlopsFraction),
+        r.byClass.map((c) => pct(c.dropped)).join(' · '),
+      ]),
+    ),
+  )
+  const atOne = cap.rows.find((r) => r.factor === 1)
+  parts.push('')
+  parts.push(`Classes, in order: ${cap.rows[0].byClass.map((c) => c.members).join(' · ')}.`)
+  parts.push('')
+  parts.push(
+    `At the usual factor of 1.00 the buckets drop ${atOne.tokensDropped} of ${m.tokens} tokens ` +
+      `(${pct(atOne.tokenDropRate)}), and the smallest factor that drops none is ${cap.losslessFactor.toFixed(2)}. ` +
+      `The drop is not noise: with top-1 selection the gates normalise to 1, so the gate mass dropped equals the ` +
+      `token fraction, and the per-class column shows which classes pay.`,
   )
   parts.push('')
   parts.push('## Systems')

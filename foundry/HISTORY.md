@@ -82,7 +82,18 @@ a three-stage motif, depths 4 and 10 end mid-motif, so the presets were changed 
 error instead of a silent dangling organ. Measured rather than argued: four layers
 build `conv → pair → moe → conv`, 388,936 parameters, second conv with no reader.
 
-**Result (run41, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
+**Dispatch under capacity.** The MoE study reported imbalance and stopped, which
+left the claim unanswerable: 1.60× is only a shape until a bucket has a ceiling.
+At GShard's factor of 1.00 a bucket is 16 tokens per expert, and the dispatch
+drops 86 of 768 tokens (11.2%) — 17.2% and 19.0% of the two large classes against
+0.6% of the vowels — and the smallest factor that drops none is 2.00, so the
+imbalance costs half again the capacity in headroom. The cost of buying it back
+is measured too: served FLOPs fall from 40.0% of dense to 35.5%. The rule is
+applied to the assignments the organ made, never inside the forward pass, so the
+answer the model computed still exists and the policy stays visible as a policy.
+What is not measured: what a dropped token costs the answer.
+
+**Result (run43, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
 pairs' distance, depth exact at 100% with max error 0.000, dispatch pure at 100%
 for 40% of dense FLOPs, cached decode identical to prefill (0.00e+0), and on the
 collision task 100% disagreement with the policy at 100% and the sum at 100% *only*
@@ -90,13 +101,13 @@ while its gain ratio stays under 2 (0% at 2 and 4, where the policy stays at 100
 The sum keeps 56.5% of its vote mass on the answer it gives; the policy keeps
 82.6%. Suite cost 1.20 × 10¹⁰ FLOP in 58 measurements, 0 GPU seconds.
 
-**Tests.** 23 passing: ten invariants (online softmax, cached decode, cached
+**Tests.** 25 passing: ten invariants (online softmax, cached decode, cached
 decode through the fused pair, causality, equal-parameter ablation, latent KV at
 full rank, cache flatness, finiteness, the register-map width check, the budget),
-eleven circuit floors, two kernel-algorithm checks. The ablation's equal-parameter
+thirteen circuit floors, two kernel-algorithm checks. The ablation's equal-parameter
 check now compares the fused layout with the two-block one as well.
 
-**Recorded.** `results/2026-11-27-run26..run41.{json,md}`. Runs 26, 28 and 30 are
+**Recorded.** `results/2026-11-27-run26..run43.{json,md}`. Runs 26, 28 and 30 are
 kept although two of them hold the cache bug and one an unequal parameter table:
 they are the runs in which the errors were visible.
 
@@ -110,10 +121,10 @@ Ordered by what would change a decision, not by what is easy.
    with the second occurrence *inside* the window the two organs agree, so the
    task measured nothing. The shipped task puts every occurrence inside the
    window. `docs/BENCHMARKS.md` task 6.
-2. **A capacity-aware dispatch study.** Impose a capacity factor and report the
-   tokens that would be dropped, instead of only the imbalance. This is the
-   number `systems-lab/moe.ts` computes for a trained router and this foundry
-   currently omits.
+2. ~~**A capacity-aware dispatch study.**~~ Done in v0.2, and it made the claim
+   sharper rather than weaker: at a capacity factor of 1.00 the `nano` dispatch
+   drops 11.2% of its tokens, 17.2% and 19.0% of the two large classes, and the
+   smallest lossless factor is 2.00. `docs/BENCHMARKS.md` task 5.
 3. **Latent KV at a rank chosen for the register, not for the width.** The
    current code disables compression for constructed models; a rank-31 code that
    preserves a 31-way one-hot is possible and would make the memory claim real.

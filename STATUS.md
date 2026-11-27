@@ -52,7 +52,7 @@ standalone) and the work below does not touch a single file it covers.
 | Dated discoveries (14) | done | `foundry/docs/DISCOVERIES.md` |
 | History and append-only run ledger | done | `foundry/HISTORY.md`, `foundry/results/ledger.md` |
 
-**Headline measurements** (preset `nano`, run `2026-11-27-run41`):
+**Headline measurements** (preset `nano`, run `2026-11-27-run43`):
 
 | Measure | Result |
 | --- | --- |
@@ -64,6 +64,7 @@ standalone) and the work below does not touch a single file it covers.
 | Collision: the two memory organs disagree on every position | policy 100%; the sum of the same weights 100% at window gain ≤ 1 and **0% at 2 and 4**, where the policy is still 100% |
 | Vote purity where they disagree | sum 56.5%, policy 82.6% |
 | Sparse dispatch against a planted rule | 100% purity, 1.60× imbalance, 40% of dense FLOPs |
+| The same dispatch under a capacity factor of 1.00 | **11.2% of tokens dropped** (86 of 768), 17.2% and 19.0% of the two large classes; lossless at 2.00 |
 | Cached decode vs full prefill | 0.00e+0 difference |
 | Cache at 8k / 32k tokens | 43 KB / 43 KB — flat, which is the point of the organ mix |
 | Whole suite | 1.20 × 10¹⁰ FLOP in 58 measurements, **0 GPU seconds**, 0 gradient steps |
@@ -75,11 +76,12 @@ thing ever materialised is a Float64Array of ~1 M weights (`milli`).
 
 ### Open in the foundry
 
-Six items remain queued in `foundry/HISTORY.md`; the seventh, the arbitration task,
-is struck as done in v0.2 — and the version that was queued turned out to be
-wrong, because with the second occurrence inside the window the two organs agree
-and the task measures nothing. What remains that would change a conclusion rather
-than polish one:
+Five items remain queued in `foundry/HISTORY.md`. Two are struck as done: the
+arbitration task, whose *queued* version was wrong (with the second occurrence
+inside the window the two organs agree and the task measures nothing), and the
+capacity study, which shipped and made the MoE claim sharper instead of weaker —
+11.2% of tokens dropped at a factor of 1.00, lossless only at 2.00. What remains
+that would change a conclusion rather than polish one:
 
 1. a **capacity-aware** dispatch study, so the MoE's cost is complete;
 2. a **second arbitration signal**, since a comparison of vote shares cannot see

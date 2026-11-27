@@ -80,7 +80,10 @@ the first kind.
 
 **No capacity dropping.** The bucket is ragged. A dropped token in an untrained
 model is an unmeasurable change in the output, and the accounting of what a fixed
-capacity *would* have dropped is more honest than a silent drop.
+capacity *would* have dropped is more honest than a silent drop. That accounting
+lives in the suite rather than in the kernel: at a capacity factor of 1.00 the
+`nano` dispatch would drop 11.2% of its tokens and the smallest lossless factor is
+2.00 (`docs/BENCHMARKS.md`, task 5).
 
 **Verified in JavaScript (`moeBuckets`):** the bucket build is a partition
 (every token appears exactly once, in its own expert's bucket), the offsets are

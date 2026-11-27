@@ -54,7 +54,7 @@ What it *is*:
 
 ## The headline measurements
 
-From `results/2026-11-27-run41.md`, preset `nano` (d = 96, three blocks,
+From `results/2026-11-27-run43.md`, preset `nano` (d = 96, three blocks,
 93,060 parameters of which 1,108 are non-zero):
 
 | Task | Result |
@@ -67,6 +67,7 @@ From `results/2026-11-27-run41.md`, preset `nano` (d = 96, three blocks,
 | The collision: window and memory **disagree on 100% of positions** | policy **100%**; sum **100%** up to a window gain of 1, **0%** at 2 and 4 |
 | Vote purity when they disagree | sum **56.5%**, policy **82.6%** |
 | Sparse dispatch against a planted class rule | routing purity **100%**, load imbalance 1.60×, 40% of dense FLOPs |
+| The same dispatch under a capacity factor of 1.00 | **86 of 768 tokens dropped (11.2%)**, all but 1% of them from the two classes that overflow their bucket; lossless at 2.00 |
 | Cached decode against a full prefill | max logit difference **0.00e+0** |
 | Cache at 8k and at 32k tokens | **43 KB both** — it does not grow with the context |
 | Whole suite cost | 1.20 × 10¹⁰ FLOP, 0 GPU seconds, 0 gradient steps |

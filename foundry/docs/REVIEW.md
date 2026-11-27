@@ -101,7 +101,7 @@ stored.
 | --- | --- | --- |
 | Retrieval in weights (the key→value circuit) | *Retrieval-augmented generation* — reproduced, adopt | Adopted, and measured: 100% to 24 tokens of distance |
 | Long context instead of retrieval | *Long context replaces retrieval* — **contradicted** | Confirms the hybrid: the window is 24–2048 tokens, and the unbounded organ carries what it drops |
-| Sparse mixture of experts | *fine-tuning to add knowledge* — contradicted (different claim); MoE is not graded in the ledger | Adopted as a *cost* argument only: 40% of dense FLOPs at equal parameters, with the imbalance reported, not hidden |
+| Sparse mixture of experts | *fine-tuning to add knowledge* — contradicted (different claim); MoE is not graded in the ledger | Adopted as a *cost* argument only: 40% of dense FLOPs at equal parameters, with the imbalance and the capacity drop rate reported, not hidden |
 | 4-bit quantisation | reproduced, adopt | Not implemented (no weights to quantise), but the ladder's cache figures assume 4 bytes and `cacheBytes` takes the precision as a parameter, so the 4-bit case is one argument away |
 | Speculative decoding | settled, **pilot** | Not adopted: no draft model, and the ledger's verdict is pilot even where one exists |
 | Prompt compression | **contradicted**, pilot | Not adopted |

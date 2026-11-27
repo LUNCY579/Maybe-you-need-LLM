@@ -20,6 +20,7 @@ import {
   evaluateDepth,
   evaluateInduction,
   evaluateMoe,
+  capacityDrops,
   evaluateRetrieval,
   evaluateTrap,
   parenSequences,
@@ -101,6 +102,42 @@ test('the router routes, and the ablation costs parameters rather than function'
   const none = buildInductionModel({ organs: [] })
   assert.equal(paramBreakdown(full).total, paramBreakdown(none).total)
   assert.ok(paramBreakdown(full).active > paramBreakdown(none).active)
+})
+
+test('capacity drops exactly the overflow, and nothing once the bucket covers it', () => {
+  const assignments = Int32Array.from([0, 0, 0, 1, 1, 0])
+  const gates = Float64Array.from([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+  const tight = capacityDrops(assignments, gates, 6, 2, 1, 1) // ceil(6 / 2) = 3 per expert
+  assert.equal(tight.capacity, 3)
+  assert.deepEqual(tight.byExpert, [1, 0], 'expert 0 holds four and overflows by one')
+  assert.equal(tight.assignmentsDropped, 1)
+  assert.equal(tight.tokensDropped, 1)
+  assert.deepEqual(Array.from(tight.dropped), [0, 0, 0, 0, 0, 1])
+  assert.equal(tight.massDropped, gates[5])
+
+  const wide = capacityDrops(assignments, gates, 6, 2, 1, 1.34) // ceil(4.02) = 5
+  assert.equal(wide.assignmentsDropped, 0)
+  assert.equal(wide.tokensDropped, 0)
+  assert.equal(wide.massDropped, 0)
+})
+
+test('the dispatch study reports drops, and its lossless factor really is lossless', () => {
+  const study = moeStudy('nano')
+  const rows = study.dispatch.rows
+  assert.ok(rows[0].tokensDropped > 0, 'a tight bucket must drop something, or the imbalance is fake')
+  for (let i = 1; i < rows.length; i++) {
+    assert.ok(rows[i].tokensDropped <= rows[i - 1].tokensDropped, 'a wider bucket cannot drop more tokens')
+  }
+  const lossless = rows.find((r) => r.factor === study.dispatch.losslessFactor)
+  assert.equal(lossless.tokensDropped, 0, 'the reported lossless factor must drop nothing')
+  assert.ok(
+    rows.some((r) => r.factor < study.dispatch.losslessFactor && r.tokensDropped > 0),
+    'and it must be the smallest such factor',
+  )
+  const one = rows.find((r) => r.factor === 1)
+  const biggest = one.byClass.reduce((a, b) => (a.share >= b.share ? a : b))
+  const smallest = one.byClass.reduce((a, b) => (a.share < b.share ? a : b))
+  assert.ok(biggest.dropped > 0 && smallest.dropped < biggest.dropped, 'the drop belongs to the overflow, not to the router')
 })
 
 test('a compiled model is mostly zeros, and the accounting says so', () => {

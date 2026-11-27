@@ -6,7 +6,7 @@ measurements of this foundry, on this laptop, reproducible with
 `node src/bench/run.mjs`. Where a result matches the literature, that is noted —
 and the note says "matches", not "confirms".
 
-All numbers: preset `nano` unless stated; run `2026-11-27-run41`; `results/` holds
+All numbers: preset `nano` unless stated; run `2026-11-27-run43`; `results/` holds
 the JSON. Entries D1–D12 were first measured in `run11` and are re-measured in
 every run since, which is why their tables now carry the numbers of the current
 model rather than of the one they were written on.
@@ -183,16 +183,20 @@ by residual magnitude.
 
 ---
 
-## D7 · 2026-11-27 · Sparse dispatch is exact; its imbalance is a property of the data
+## D7 · 2026-11-27 · Sparse dispatch is exact; its imbalance — and its drop rate — is the data's
 
 **Claim.** A top-1-of-4 mixture with a shared expert routes with 100% fidelity to a
 planted class rule, delivers 40% of the dense FLOPs at the same parameter count,
-and is imbalanced by 1.60× because the token classes are imbalanced — not because
+is imbalanced by 1.60× because the token classes are imbalanced, and loses 11.2%
+of its tokens to a GShard capacity factor of 1.00 for the same reason — not because
 the router is bad.
 
 **Method.** Router rows planted on the token block (gain 12), one expert per letter
 class; 12 sequences of 64 tokens over the full alphabet; the organ's own routing
-report.
+report. Capacity is applied afterwards to the assignments the organ made
+(`capacityDrops`): bucket = ⌈factor · tokens · top-k / experts⌉ per expert, filled
+first-come-first-served. The forward pass never drops, so the drops are counted
+against an answer that exists.
 
 | Measure | Value |
 | --- | --- |
@@ -201,12 +205,21 @@ report.
 | Imbalance (max/min) | 1.60× |
 | Gate-mass error (Σ gates − top-k) | 0.00e+0 |
 | Active FLOPs / dense FLOPs | 40.0% |
+| Tokens dropped, capacity factor 1.00 | 11.2% (86 / 768) |
+| Drop by class, factor 1.00 | 0.6% · 17.2% · 19.0% · 0.7% |
+| FLOPs actually served, factor 1.00 | 35.5% of dense |
+| Smallest lossless capacity factor | 2.00 |
 
 **Read.** 0.203 and 0.309 are the sizes of the letter classes (5 vowels, 9
-consonants of 26), so the imbalance is the data's. This is the case the auxiliary
-loss in `systems-lab/moe.ts` exists to correct — and correcting it here would mean
-routing *against* the classes, which is why this foundry reports the imbalance
-instead of hiding it with a loss it cannot train.
+consonants of 26), so the imbalance is the data's. It is also not cosmetic: at
+the capacity factor GShard uses, the two large classes lose 17.2% and 19.0% of
+their tokens and the small ones lose 0.6%, so the imbalance converts directly into
+a skewed drop rate — the cost lands on the tokens that already had the most
+company. The lossless factor is 2.00, i.e. the 1.60× imbalance costs half again
+the capacity in headroom. This is the case the auxiliary loss in
+`systems-lab/moe.ts` exists to correct — and correcting it here would mean routing
+*against* the classes, which is why this foundry reports the imbalance and the
+drop rate instead of hiding either behind a loss it cannot train.
 
 **Falsified by.** A planted class router whose purity is below 95% (a linear
 router cannot separate one-hot classes, so this would mean a bug).
@@ -274,7 +287,7 @@ width. The same four-organ circuit scores identically at d = 96, 160 and 320.
 | micro | 160 | 247,238 / 1,618 | 100% | 2,400 |
 | milli | 320 | 975,755 / 2,987 | 100% | 640 |
 
-The throughput column is one run's wall clock and moves with the machine; the
+The throughput column is run41's wall clock and moves with the machine; the
 three parameter counts and the three accuracies do not, which is the claim.
 
 **Read.** This is the foundry's sharpest limitation, stated as a result: width buys

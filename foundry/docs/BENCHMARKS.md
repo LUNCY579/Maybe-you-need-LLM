@@ -124,10 +124,40 @@ only that the state holds it.
 letter classes and top-1 selection.
 
 **Measures.** Routing purity against the planted rule, load per expert, imbalance,
-gate-mass error, and active-to-dense FLOP ratio.
+gate-mass error, active-to-dense FLOP ratio, and — for capacity factors of 0.75,
+1.00, 1.25, 1.50, 2.00 and 4.00 — the tokens a GShard bucket of that size would
+drop, the gate mass they carry, and which classes they come from. The capacity
+rule is applied to the assignments the organ actually made (`capacityDrops`), not
+inside the forward pass, so the answer the model computed and the cost of a
+capacity policy are reported side by side instead of one hiding the other.
 
-**What it can show.** That the dispatch mechanism is exact and what selectivity
-costs. **What it cannot show.** That a learned router would find the classes.
+| Capacity factor | Bucket | Tokens dropped | Served FLOPs / dense | Drop by class |
+| --- | --- | --- | --- | --- |
+| 0.75 | 12 | 27.5% | 29.0% | 12.2% · 36.6% · 39.2% · 10.8% |
+| 1.00 | 16 | 11.2% | 35.5% | 0.6% · 17.2% · 19.0% · 0.7% |
+| 1.25 | 20 | 2.9% | 38.9% | 0.0% · 5.3% · 4.2% · 0.0% |
+| 1.50 | 24 | 0.7% | 39.7% | 0.0% · 0.9% · 1.3% · 0.0% |
+| 2.00 | 32 | 0.0% | 40.0% | 0.0% · 0.0% · 0.0% · 0.0% |
+| 4.00 | 64 | 0.0% | 40.0% | 0.0% · 0.0% · 0.0% · 0.0% |
+
+Classes, in order: `aeiou` · `bcdfghjk` · `lmnpqrst` · `vwxyz()`.
+
+**Read.** The 1.60× imbalance is not cosmetic. At the factor GShard uses — 1.00 —
+the buckets drop 86 of 768 tokens, and the drops are not spread evenly: the two
+classes that overflow lose 17.2% and 19.0% of their tokens while the vowels lose
+0.6%. Those small non-zero entries are per-sequence fluctuation rather than a
+property of the class: buckets fill first-come-first-served, so a sequence that
+happens to draw more than 16 vowels drops the surplus. With top-1 selection every
+gate is normalised to 1, so the gate mass dropped equals the token fraction; at a
+top-2 preset the two columns would separate. The lossless factor, 2.00, is what
+the 1.60× imbalance costs in headroom: half the capacity again is thrown away to
+serve the same 768 tokens without a drop.
+
+**What it can show.** That the dispatch mechanism is exact, what selectivity
+costs, and what a capacity policy would throw away to buy it. **What it cannot
+show.** That a learned router would find the classes, or what a dropped token
+costs in accuracy — the dropped path's effect on the answer is not measured here,
+because the readout is the routing decision and not the logits.
 
 ---
 
@@ -223,7 +253,7 @@ on a 26-cycle the organs agree almost always. That is the point of task 6.
 
 ## The three-width sweep
 
-| Preset | d | held / non-zero | Accuracy | Seconds | Tokens/s |
+| Preset | d | held / non-zero | Accuracy | Seconds | Tokens/s (run41) |
 | --- | --- | --- | --- | --- | --- |
 | nano | 96 | 93,060 / 1,108 | 100% | 0.19 | 5,958 |
 | micro | 160 | 247,238 / 1,618 | 100% | 0.48 | 2,400 |
@@ -234,7 +264,8 @@ square of the width, which is the only thing width changes here.
 
 The two timing columns are wall clock from run41 on the machine that wrote this,
 and they move with that machine: the same three rows read 5,401 / 2,274 / 632 in
-run34. Parameter counts and accuracies are identical across runs; the seconds are
+run34 and 6,960 / 2,333 / 582 in run43, with the parameter counts and accuracies
+identical in all three runs. Parameter counts and accuracies are identical across runs; the seconds are
 not, and a table that quoted them as if they were reproducible would be lying
 about what a CPU measurement is.
 

@@ -305,15 +305,71 @@ export function evaluateDepth(model, sequences, register, options = {}) {
 }
 
 /**
+ * Capacity: what a bucket of a fixed size would have dropped.
+ *
+ * The GShard rule — `capacity = ceil(factor * tokens * topK / experts)` per
+ * expert, first-come-first-served — applied after the fact to the assignments
+ * the organ actually made. It is a policy over a real dispatch and not a change
+ * to the forward pass: the model's answer is the one it computed, and what a
+ * capacity factor would have cost is reported beside it.
+ *
+ * A dropped assignment loses its gate's contribution; a token whose every
+ * assignment is dropped loses the routed path entirely and keeps only the shared
+ * expert. Both counts matter: the first is the FLOP saving, the second is the
+ * damage.
+ */
+export function capacityDrops(assignments, gates, tokens, experts, topK, factor) {
+  const capacity = Math.ceil((factor * tokens * topK) / experts)
+  const filled = new Int32Array(experts)
+  const byExpert = new Int32Array(experts)
+  const served = new Uint8Array(tokens)
+  let assignmentsDropped = 0
+  let massDropped = 0
+  let massTotal = 0
+  for (let i = 0; i < assignments.length; i++) {
+    const e = assignments[i]
+    massTotal += gates[i]
+    if (filled[e] < capacity) {
+      filled[e]++
+      served[(i / topK) | 0] = 1
+    } else {
+      assignmentsDropped++
+      byExpert[e]++
+      massDropped += gates[i]
+    }
+  }
+  let tokensDropped = 0
+  for (let t = 0; t < tokens; t++) if (!served[t]) tokensDropped++
+  return {
+    capacity,
+    assignmentsDropped,
+    tokensDropped,
+    byExpert: Array.from(byExpert),
+    massDropped,
+    massTotal,
+    // token t lost every routed assignment
+    dropped: Uint8Array.from(served, (s) => (s ? 0 : 1)),
+  }
+}
+
+/** The capacity factors the dispatch study reports. 1.0 is the local one. */
+export const CAPACITY_FACTORS = [0.75, 1, 1.25, 1.5, 2, 4]
+
+/**
  * Sparse dispatch: is the router doing what it was built to do, and what does
- * the selectivity buy? Load imbalance and routing purity are measured on the
- * routing report the organ returns.
+ * the selectivity buy? Load imbalance, routing purity and capacity drops are all
+ * measured on the routing report the organ returns.
  */
 export function evaluateMoe(model, sequences, classes) {
   const intended = new Map()
   classes.forEach((members, expert) => {
     for (const name of members) intended.set(TOKEN[name], expert)
   })
+  const classTokens = new Float64Array(classes.length)
+  const classDropped = new Map(CAPACITY_FACTORS.map((f) => [f, new Float64Array(classes.length)]))
+  const capacity = new Map(
+    CAPACITY_FACTORS.map((f) => [f, { assignmentsDropped: 0, tokensDropped: 0, massDropped: 0, massTotal: 0, byExpert: new Int32Array(classes.length), capacity: 0 }]),
+  )
   let tokens = 0
   let pure = 0
   let massSum = 0
@@ -330,8 +386,25 @@ export function evaluateMoe(model, sequences, classes) {
       const want = intended.get(sequence[t])
       if (want === undefined) continue
       tokens++
+      classTokens[want] += 1
       const chosen = report.assignment[t * report.topK]
       if (chosen === want) pure++
+    }
+    for (const factor of CAPACITY_FACTORS) {
+      const row = capacityDrops(report.assignment, report.gates, sequence.length, report.experts, report.topK, factor)
+      const acc = capacity.get(factor)
+      acc.assignmentsDropped += row.assignmentsDropped
+      acc.tokensDropped += row.tokensDropped
+      acc.massDropped += row.massDropped
+      acc.massTotal += row.massTotal
+      acc.capacity = row.capacity
+      row.byExpert.forEach((n, e) => (acc.byExpert[e] += n))
+      // Which classes lose their tokens — the composition of the drop, not just
+      // its size. Same mask the count came from, so the two cannot disagree.
+      for (let t = 0; t < sequence.length; t++) {
+        const want = intended.get(sequence[t])
+        if (want !== undefined && row.dropped[t]) classDropped.get(factor)[want] += 1
+      }
     }
   }
   const averageLoad = loads.length
@@ -339,6 +412,28 @@ export function evaluateMoe(model, sequences, classes) {
     : []
   const positive = averageLoad.filter((x) => x > 0)
   const topK = model.cfg.moeTopK ?? 1
+  const dispatched = CAPACITY_FACTORS.map((factor) => {
+    const acc = capacity.get(factor)
+    return {
+      factor,
+      bucket: acc.capacity,
+      assignmentsDropped: acc.assignmentsDropped,
+      assignedFraction: tokens ? 1 - acc.assignmentsDropped / (tokens * topK) : 0,
+      tokensDropped: acc.tokensDropped,
+      tokenDropRate: tokens ? acc.tokensDropped / tokens : 0,
+      massDropRate: acc.massTotal ? acc.massDropped / acc.massTotal : 0,
+      byExpert: Array.from(acc.byExpert),
+      // What the capacity buys beside what it costs: the routed FLOPs that are
+      // actually executed once the bucket has a ceiling.
+      denseFlopsFraction: ((1 + topK) / (1 + model.cfg.moeExperts)) * (tokens ? 1 - acc.assignmentsDropped / (tokens * topK) : 0),
+      byClass: classes.map((members, e) => ({
+        members: members.join(''),
+        share: tokens ? classTokens[e] / tokens : 0,
+        dropped: classTokens[e] ? classDropped.get(factor)[e] / classTokens[e] : 0,
+      })),
+    }
+  })
+  const exactCapacity = dispatched.find((r) => r.tokensDropped === 0 && r.assignmentsDropped === 0)
   return {
     sequences: observed,
     tokens,
@@ -347,6 +442,11 @@ export function evaluateMoe(model, sequences, classes) {
     imbalance: positive.length ? Math.max(...positive) / Math.min(...positive) : Infinity,
     gateSumError: observed ? Math.abs(massSum - observed * topK) : 0,
     activeFlopsFraction: (1 + topK) / (1 + model.cfg.moeExperts),
+    dispatch: {
+      factors: CAPACITY_FACTORS,
+      rows: dispatched,
+      losslessFactor: exactCapacity ? exactCapacity.factor : null,
+    },
   }
 }
 
