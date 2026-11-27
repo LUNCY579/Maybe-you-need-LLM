@@ -315,37 +315,75 @@ export function evaluateDepth(model, sequences, register, options = {}) {
  *
  * A dropped assignment loses its gate's contribution; a token whose every
  * assignment is dropped loses the routed path entirely and keeps only the shared
- * expert. Both counts matter: the first is the FLOP saving, the second is the
- * damage. At the top-1 selection this study runs, every gate is normalised to 1
- * and the two are the same number, so the study reports only the token count;
- * `massDropped` is kept here because it is what separates them once top-k > 1.
+ * expert, and a token that keeps one of two loses part of its routed path. All
+ * three counts matter. At top-1 every gate is normalised to 1, so the mass a
+ * bucket drops is the assignment count again and the study reports only the
+ * count. At top-2 the two assignments carry unequal gate mass, and `massDropped`
+ * is the column that separates them — but only if the rule that fills the bucket
+ * can see the gate at all, which is what `order` is for.
+ *
+ * `order: 'fifo'` is GShard's rule: the first `capacity` arrivals to an expert
+ * are served. `order: 'heaviest'` serves the assignments with the largest gate
+ * first and drops the rest. The bucket size and the number of dropped
+ * assignments are identical under both — each expert sheds exactly
+ * `max(0, load - capacity)` — so the two rules differ only in *which*
+ * assignments go. That is the comparison the gate mass is for: every token's
+ * two gates sum to 1, so a rule that drops without looking at the gate drops
+ * mass in proportion to the count (two dropped assignments of one token carry
+ * 1, and half a token's mass per assignment on average). A rule that prefers the
+ * heavy slot does not, and the difference is what a bucket costs the answer.
  */
-export function capacityDrops(assignments, gates, tokens, experts, topK, factor) {
+export function capacityDrops(assignments, gates, tokens, experts, topK, factor, order = 'fifo') {
   const capacity = Math.ceil((factor * tokens * topK) / experts)
-  const filled = new Int32Array(experts)
   const byExpert = new Int32Array(experts)
   const served = new Uint8Array(tokens)
+  const lost = new Int32Array(tokens)
+  let keep
+  if (order === 'fifo') {
+    const filled = new Int32Array(experts)
+    keep = (i, e) => {
+      if (filled[e] >= capacity) return false
+      filled[e]++
+      return true
+    }
+  } else if (order === 'heaviest') {
+    const alive = new Uint8Array(assignments.length)
+    for (let e = 0; e < experts; e++) {
+      const bucket = []
+      for (let i = 0; i < assignments.length; i++) if (assignments[i] === e) bucket.push(i)
+      bucket.sort((a, b) => gates[b] - gates[a] || a - b)
+      for (let k = 0; k < Math.min(capacity, bucket.length); k++) alive[bucket[k]] = 1
+    }
+    keep = (i) => alive[i] === 1
+  } else {
+    throw new Error(`no capacity order named ${order}`)
+  }
   let assignmentsDropped = 0
   let massDropped = 0
   let massTotal = 0
   for (let i = 0; i < assignments.length; i++) {
     const e = assignments[i]
     massTotal += gates[i]
-    if (filled[e] < capacity) {
-      filled[e]++
+    if (keep(i, e)) {
       served[(i / topK) | 0] = 1
     } else {
       assignmentsDropped++
       byExpert[e]++
       massDropped += gates[i]
+      lost[(i / topK) | 0]++
     }
   }
   let tokensDropped = 0
-  for (let t = 0; t < tokens; t++) if (!served[t]) tokensDropped++
+  let tokensPartial = 0
+  for (let t = 0; t < tokens; t++) {
+    if (!served[t]) tokensDropped++
+    else if (lost[t] > 0) tokensPartial++
+  }
   return {
     capacity,
     assignmentsDropped,
     tokensDropped,
+    tokensPartial,
     byExpert: Array.from(byExpert),
     massDropped,
     massTotal,
@@ -366,14 +404,20 @@ export const CAPACITY_FACTORS = [0.75, 1, 1.25, 1.5, 2, 4]
  * Sparse dispatch: is the router doing what it was built to do, and what does
  * the selectivity buy? Load imbalance, routing purity and capacity drops are all
  * measured on the routing report the organ returns.
+ *
+ * `plant` is the expectation to check the forward pass against: `{ primary,
+ * secondary }`, one expert index per token id. Without it the expectation is the
+ * class rule the top-1 study plants — the token's class is its expert — and the
+ * pair columns are not reported, because there is no pair to compare with.
  */
-export function evaluateMoe(model, sequences, classes) {
+export function evaluateMoe(model, sequences, classes, plant = null) {
+  const primaryOf = plant ? plant.primary : null
   const intended = new Map()
   classes.forEach((members, expert) => {
     for (const name of members) intended.set(TOKEN[name], expert)
   })
   const classTokens = new Float64Array(classes.length)
-  const classDropped = new Map(CAPACITY_FACTORS.map((f) => [f, new Float64Array(classes.length)]))
+  const classDropped = new Map()
   // The drop accumulators are sized from the routing report — one counter per
   // *expert* — and not from the class list. The study plants one class per
   // expert so the two lengths agree, but a per-expert count held in an array
@@ -381,11 +425,17 @@ export function evaluateMoe(model, sequences, classes) {
   let capacity = null
   let experts = 0
   let topK = 0
+  // Two drop rules are worth comparing only where the assignments carry
+  // different gates; at top-1 every gate is 1 and the rules cannot differ.
+  let rules = ['fifo']
   let tokens = 0
   let routed = 0
   let pure = 0
   let massSum = 0
   let observed = 0
+  let paired = 0
+  let shareMin = Infinity
+  let shareMax = 0
   const loads = []
   for (const sequence of sequences) {
     const { routing } = run(model, sequence)
@@ -394,37 +444,66 @@ export function evaluateMoe(model, sequences, classes) {
     if (!capacity) {
       experts = report.experts
       topK = report.topK
-      capacity = new Map(
-        CAPACITY_FACTORS.map((f) => [
-          f,
-          { assignmentsDropped: 0, tokensDropped: 0, byExpert: new Int32Array(experts), capacity: 0 },
-        ]),
-      )
+      rules = topK > 1 ? ['fifo', 'heaviest'] : ['fifo']
+      capacity = new Map()
+      for (const rule of rules) {
+        for (const factor of CAPACITY_FACTORS) {
+          capacity.set(`${rule}:${factor}`, {
+            assignmentsDropped: 0,
+            tokensDropped: 0,
+            tokensPartial: 0,
+            massDropped: 0,
+            massTotal: 0,
+            byExpert: new Int32Array(experts),
+            capacity: 0,
+          })
+          classDropped.set(`${rule}:${factor}`, new Float64Array(classes.length))
+        }
+      }
     }
     observed++
     routed += sequence.length
     loads.push(report.load)
     massSum += report.mass.reduce((n, x) => n + x, 0)
     for (let t = 0; t < sequence.length; t++) {
-      const want = intended.get(sequence[t])
+      const id = sequence[t]
+      const want = intended.get(id)
       if (want === undefined) continue
       tokens++
       classTokens[want] += 1
       const chosen = report.assignment[t * report.topK]
-      if (chosen === want) pure++
+      if (chosen === (primaryOf ? primaryOf[id] : want)) pure++
+      if (primaryOf) {
+        if (report.topK > 1) {
+          const other = report.assignment[t * report.topK + 1]
+          const p = primaryOf[id]
+          const s = plant.secondary[id]
+          if ((chosen === p && other === s) || (chosen === s && other === p)) paired++
+        }
+        // The primary is the higher probability, so slot 0 is its gate.
+        const share = report.gates[t * report.topK]
+        shareMin = Math.min(shareMin, share)
+        shareMax = Math.max(shareMax, share)
+      }
     }
-    for (const factor of CAPACITY_FACTORS) {
-      const row = capacityDrops(report.assignment, report.gates, sequence.length, report.experts, report.topK, factor)
-      const acc = capacity.get(factor)
-      acc.assignmentsDropped += row.assignmentsDropped
-      acc.tokensDropped += row.tokensDropped
-      acc.capacity = row.capacity
-      row.byExpert.forEach((n, e) => (acc.byExpert[e] += n))
-      // Which classes lose their tokens — the composition of the drop, not just
-      // its size. Same mask the count came from, so the two cannot disagree.
-      for (let t = 0; t < sequence.length; t++) {
-        const want = intended.get(sequence[t])
-        if (want !== undefined && row.dropped[t]) classDropped.get(factor)[want] += 1
+    for (const rule of rules) {
+      for (const factor of CAPACITY_FACTORS) {
+        const key = `${rule}:${factor}`
+        const row = capacityDrops(report.assignment, report.gates, sequence.length, report.experts, report.topK, factor, rule)
+        const acc = capacity.get(key)
+        acc.assignmentsDropped += row.assignmentsDropped
+        acc.tokensDropped += row.tokensDropped
+        acc.tokensPartial += row.tokensPartial
+        acc.massDropped += row.massDropped
+        acc.massTotal += row.massTotal
+        acc.capacity = row.capacity
+        row.byExpert.forEach((n, e) => (acc.byExpert[e] += n))
+        // Which classes lose their tokens — the composition of the drop, not just
+        // its size. Same mask the count came from, so the two cannot disagree.
+        for (let t = 0; t < sequence.length; t++) {
+          const want = intended.get(sequence[t])
+          if (want !== undefined && row.dropped[t]) classDropped.get(key)[want] += 1
+        }
       }
     }
   }
@@ -432,16 +511,21 @@ export function evaluateMoe(model, sequences, classes) {
     ? loads[0].map((_, e) => loads.reduce((n, row) => n + row[e], 0) / loads.length)
     : []
   const positive = averageLoad.filter((x) => x > 0)
-  const dispatched = CAPACITY_FACTORS.map((factor) => {
-    const acc = capacity.get(factor)
+  const rowsFor = (rule) => CAPACITY_FACTORS.map((factor) => {
+    const key = `${rule}:${factor}`
+    const acc = capacity.get(key)
     const served = routed ? 1 - acc.assignmentsDropped / (routed * topK) : 0
     return {
       factor,
       bucket: acc.capacity,
       assignmentsDropped: acc.assignmentsDropped,
+      assignmentDropRate: routed ? acc.assignmentsDropped / (routed * topK) : 0,
       assignedFraction: served,
       tokensDropped: acc.tokensDropped,
       tokenDropRate: routed ? acc.tokensDropped / routed : 0,
+      tokensPartial: acc.tokensPartial,
+      massDropped: acc.massDropped,
+      massDropRate: acc.massTotal ? acc.massDropped / acc.massTotal : 0,
       byExpert: Array.from(acc.byExpert),
       // What the capacity buys beside what it costs: the routed FLOPs that are
       // actually executed once the bucket has a ceiling.
@@ -449,12 +533,18 @@ export function evaluateMoe(model, sequences, classes) {
       byClass: classes.map((members, e) => ({
         members: members.join(''),
         share: tokens ? classTokens[e] / tokens : 0,
-        dropped: classTokens[e] ? classDropped.get(factor)[e] / classTokens[e] : 0,
+        dropped: classTokens[e] ? classDropped.get(key)[e] / classTokens[e] : 0,
       })),
     }
   })
-  const exactCapacity = dispatched.find((r) => r.tokensDropped === 0 && r.assignmentsDropped === 0)
-  const reported = exactCapacity ? dispatched.filter((r) => r.factor <= exactCapacity.factor) : dispatched
+  const fifo = rowsFor('fifo')
+  const exactCapacity = fifo.find((r) => r.tokensDropped === 0 && r.assignmentsDropped === 0)
+  const reported = exactCapacity ? fifo.filter((r) => r.factor <= exactCapacity.factor) : fifo
+  // The same factors for both rules, so a row can be compared with the row above
+  // it: the bucket is the same and so is the number of assignments it sheds.
+  const heaviest = rules.includes('heaviest')
+    ? rowsFor('heaviest').filter((r) => reported.some((x) => x.factor === r.factor))
+    : null
   return {
     sequences: observed,
     experts,
@@ -462,14 +552,23 @@ export function evaluateMoe(model, sequences, classes) {
     tokens,
     routedTokens: routed,
     purity: tokens ? pure / tokens : 0,
+    pairRate: primaryOf && topK > 1 && tokens ? paired / tokens : null,
+    primaryGateShare: primaryOf && tokens ? { min: shareMin, max: shareMax } : null,
     load: averageLoad,
     imbalance: positive.length ? Math.max(...positive) / Math.min(...positive) : Infinity,
-    gateSumError: observed ? Math.abs(massSum - observed * topK) : 0,
+    // Each token's gates are normalised over its own selection, so the mass
+    // fractions over all experts sum to 1 per token however large top-k is —
+    // the expected sum is the sequence count, not the sequence count times k.
+    gateSumError: observed ? Math.abs(massSum - observed) : 0,
     activeFlopsFraction: experts ? (1 + topK) / (1 + experts) : 0,
     dispatch: {
+      rules,
       factors: reported.map((r) => r.factor),
       rows: reported,
       losslessFactor: exactCapacity ? exactCapacity.factor : null,
+      heaviest: heaviest
+        ? { rows: heaviest, losslessFactor: heaviest.find((r) => r.assignmentsDropped === 0)?.factor ?? null }
+        : null,
     },
   }
 }

@@ -8,7 +8,7 @@ rather than a promise in prose.
 
 ```bash
 cd foundry
-node --test                 # 23 invariants, circuit floors and kernel checks
+node --test                 # 28 tests: invariants, circuit floors, kernel checks
 node src/bench/run.mjs      # the whole suite, ~5 s, writes a dated report
 node src/bench/run.mjs --preset=micro   # the same suite at width 160
 node src/bench/run.mjs --preset=milli
@@ -33,12 +33,12 @@ What it *is*:
 1. **A specification** of an architecture assembled from the organs of a dozen
    open-weight families, with each borrowing named, justified, and priced
    (`ARCHITECTURE.md`).
-2. **A forward pass** for that architecture in 2,114 lines of dependency-free
-   JavaScript (plus 1,232 for the suite and 91 for the kernel reference), with a
+2. **A forward pass** for that architecture in 2,182 lines of dependency-free
+   JavaScript (plus 1,451 for the suite and 91 for the kernel reference), with a
    documented residual-stream **register map**, cached incremental decode, and an
    accounting module that counts the parameters that actually exist (`src/`).
 3. **A synthesiser** that plants working circuits — an induction head, an
-   unbounded counter, a key→value memory, a class router — by *writing the
+   unbounded counter, a key→value memory, a class router, a top-2 pair router — by *writing the
    weights*, so the model can do something measurable without a single gradient
    (`src/synth.mjs`).
 4. **A benchmark suite** of six tasks with rule oracles, an ablation matrix in
@@ -54,7 +54,7 @@ What it *is*:
 
 ## The headline measurements
 
-From `results/2026-11-27-run43.md`, preset `nano` (d = 96, three blocks,
+From `results/2026-11-27-run46.md`, preset `nano` (d = 96, three blocks,
 93,060 parameters of which 1,108 are non-zero):
 
 | Task | Result |
@@ -68,9 +68,10 @@ From `results/2026-11-27-run43.md`, preset `nano` (d = 96, three blocks,
 | Vote purity when they disagree | sum **56.5%**, policy **82.6%** |
 | Sparse dispatch against a planted class rule | routing purity **100%**, load imbalance 1.60×, 40% of dense FLOPs |
 | The same dispatch under a capacity factor of 1.00 | **86 of 768 tokens dropped (11.2%)**, all but 1% of them from the two classes that overflow their bucket; lossless at 2.00 |
+| The dispatch again at top-2, 8 experts (`micro`), two drop rules | the same **153 of 1,536 assignments** dropped under either rule; **10.0%** of the gate mass lost under arrival order against **4.7%** under heaviest-first, with **34 tokens left with no expert against none** |
 | Cached decode against a full prefill | max logit difference **0.00e+0** |
 | Cache at 8k and at 32k tokens | **43 KB both** — it does not grow with the context |
-| Whole suite cost | 1.20 × 10¹⁰ FLOP, 0 GPU seconds, 0 gradient steps |
+| Whole suite cost | 1.27 × 10¹⁰ FLOP, 0 GPU seconds, 0 gradient steps |
 
 The ladder — accounted, never run — puts the design at 0.49B / 1.72B / 4.04B /
 9.09B / 27.07B total parameters, with 24–48% of them active per token and a

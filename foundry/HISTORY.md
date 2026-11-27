@@ -103,21 +103,45 @@ of the tie-break, not of the router. The gate-mass column and every factor above
 the lossless one are gone, and the per-expert drop counters are now sized from
 the expert count instead of from the class list.
 
-**Result (run44, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
+**A plant for top-2, and what the gate mass is for.** The cut left one question
+open: could a top-2 study bring the gate-mass column back with something behind
+it? It could, and it took two things. First a plant: `plantPairRouter` gives each
+of four classes two experts — its roster split alternately into halves — and
+routes a token in class `c`, half `h`, to its own `2c + h` and to `2c' + h`, the
+same half of the next class round the ring. Every other row for that token is
+demoted, so the second slot is a decision rather than a tie, and the two logits
+are written divided by the RMS normaliser's gain: a one-hot reaches that
+normaliser at √d and would otherwise saturate both sigmoids to 0 and 1, which is
+the top-1 degeneracy again by another route. At `micro` the plant routes 100% of
+assignment pairs and 100% of primaries as planted, at 1.91× imbalance and 33.3%
+of dense FLOPs, with the primary carrying 62.7% to 79.5% of a token's routed
+weight. Second, a rule: a bucket that drops by arrival order sheds exactly the
+same number of assignments as one that keeps the heaviest gate — each expert
+loses `max(0, load − capacity)` either way — so the count is the dispatch's and
+only the mass belongs to the rule. At factor 1.00 both drop 153 of 1,536
+assignments; FIFO loses 10.0% of the routed gate mass and leaves 34 tokens with
+no expert, heaviest-first loses 4.7% and leaves none. Stated with it, so the
+column is not over-read: under a rule that ignores the gate the mass rate is the
+count rate (27.6% against 27.7% at factor 0.75), because every token's two gates
+sum to 1. The column has content only where the rule can see the gate.
+
+**Result (run46, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
 pairs' distance, depth exact at 100% with max error 0.000, dispatch pure at 100%
 for 40% of dense FLOPs, cached decode identical to prefill (0.00e+0), and on the
 collision task 100% disagreement with the policy at 100% and the sum at 100% *only*
 while its gain ratio stays under 2 (0% at 2 and 4, where the policy stays at 100%).
 The sum keeps 56.5% of its vote mass on the answer it gives; the policy keeps
-82.6%. Suite cost 1.20 × 10¹⁰ FLOP in 58 measurements, 0 GPU seconds.
+82.6%. Suite cost 1.27 × 10¹⁰ FLOP in 59 measurements, 0 GPU seconds.
 
-**Tests.** 26 passing: ten invariants (online softmax, cached decode, cached
+**Tests.** 28 passing: ten invariants (online softmax, cached decode, cached
 decode through the fused pair, causality, equal-parameter ablation, latent KV at
 full rank, cache flatness, finiteness, the register-map width check, the budget),
-fourteen circuit floors, two kernel-algorithm checks. The ablation's equal-parameter
-check now compares the fused layout with the two-block one as well.
+sixteen circuit floors, two kernel-algorithm checks. Two of the floors are new and
+belong to the pair plant: that every token's assignment pair is the planted one
+and its two gates are unequal, and that the two drop rules shed the same count
+while losing different gate mass.
 
-**Recorded.** `results/2026-11-27-run26..run44.{json,md}`. Runs 26, 28 and 30 are
+**Recorded.** `results/2026-11-27-run26..run46.{json,md}`. Runs 26, 28 and 30 are
 kept although two of them hold the cache bug and one an unequal parameter table:
 they are the runs in which the errors were visible.
 

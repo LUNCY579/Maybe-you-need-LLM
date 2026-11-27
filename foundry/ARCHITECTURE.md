@@ -230,8 +230,10 @@ this shape is making.
   assignments it made. At a factor of 1.00 that drops 11.2% of the tokens, which
   says the imbalance is not cosmetic — it does not say a trained router would be
   balanced, and it does not price what a dropped token would cost the answer.
-  The rate is a token count; at top-1 the gate mass it removes is the same
-  number, so the table reports one of them rather than two of the same.
+  At top-1 the gate mass the drop removes is the same number as the count, so
+  that table reports one of them rather than two of the same; at top-2 the two
+  separate, but only when the rule that fills the bucket can see the gate, which
+  is why that study compares arrival order against heaviest-first.
 - The arbitration is *constructed*, not learned. It is a comparison of vote
   shares with a fixed temperature, and its measured win is over a sum with an
   arbitrary gain ratio — not over a learned gate.

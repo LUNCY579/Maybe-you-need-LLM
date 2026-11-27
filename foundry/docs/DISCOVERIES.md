@@ -6,8 +6,9 @@ measurements of this foundry, on this laptop, reproducible with
 `node src/bench/run.mjs`. Where a result matches the literature, that is noted —
 and the note says "matches", not "confirms".
 
-All numbers: preset `nano` unless stated; run `2026-11-27-run43`; `results/` holds
-the JSON. Entries D1–D12 were first measured in `run11` and are re-measured in
+All numbers: preset `nano` unless stated; run `2026-11-27-run46`; `results/` holds
+the JSON. D7 and D15 are the dispatch pair: D7 is top-1 at `nano`, D15 is top-2
+at `micro`, and each says so in its method. Entries D1–D12 were first measured in `run11` and are re-measured in
 every run since, which is why their tables now carry the numbers of the current
 model rather than of the one they were written on.
 
@@ -327,7 +328,7 @@ cannot.
 ## D12 · 2026-11-27 · The whole suite costs 10¹⁰ FLOP and no GPU
 
 **Claim.** Six tasks, an ablation matrix, an arbitration study, a three-width
-sweep and a five-rung ladder cost 1.20 × 10¹⁰ FLOP of CPU arithmetic in 58
+sweep and a five-rung ladder cost 1.27 × 10¹⁰ FLOP of CPU arithmetic in 59
 measurements, zero GPU seconds and zero gradient steps.
 
 **Read.** The constraint the request imposed — CPU only, no training, no crash —
@@ -412,6 +413,47 @@ gets wrong. That is an argument for adding organs, made by a bookkeeping bug.
 
 **Falsified by.** A cache figure that grows with the context in a stack with no
 window, or a parameter total that disagrees with the arrays the model holds.
+
+---
+
+## D15 · 2026-11-27 · At top-2 the gate mass belongs to the drop rule, not to the count
+
+**Claim.** A capacity bucket's cost is not one number. The assignments it sheds
+are a property of the dispatch — every expert loses `max(0, load − capacity)`
+whatever the rule — while the gate mass those assignments carry is a property of
+the rule that fills it: at factor 1.00, 10.0% of the routed mass under arrival
+order against 4.7% under heaviest-first, and 34 tokens left with no expert
+against none. The mass column is *not* a restatement of the count unless the rule
+ignores the gate: under arrival order, 27.6% of the assignments carry 27.7% of
+the mass, because every token's two gates sum to 1.
+
+**Method.** `synth.plantPairRouter` at `micro`: four classes, two experts each
+(roster halves), a token routing to `2c + h` and to `2c' + h` — its own expert and
+the same half of the next class round the ring — with the primary carrying 62.7%
+to 79.5% of a token's routed weight. 12 sequences of 64 tokens over 26 letters;
+`capacityDrops` applied after the fact to the organ's own assignments, under
+`order: 'fifo'` and `order: 'heaviest'`. 1.91× imbalance, 33.3% of dense FLOPs.
+
+| Factor | Rule | Assignments dropped | Gate mass dropped | Tokens with no expert |
+| --- | --- | --- | --- | --- |
+| 0.75 | fifo | 27.6% (424) | 27.7% | 135 whole · 154 partial |
+| 0.75 | heaviest first | 27.6% (424) | 15.0% | 2 whole · 420 partial |
+| 1.00 | fifo | 10.0% (153) | 10.0% | 34 whole · 85 partial |
+| 1.00 | heaviest first | 10.0% (153) | 4.7% | 0 whole · 153 partial |
+| 1.50 | either rule | 0 | 0.0% | 0 · 0 |
+
+**Read.** Two measurements in one. The top-2 dispatch still overflows — 1.91×
+imbalance, 153 of 1,536 assignments dropped at the factor GShard uses — and the
+rule that fills the bucket decides half of the damage. It also settles the
+question the top-1 table could not answer: the gate-mass column is real exactly
+where the drop rule can see a gate, which is a comparison top-1 cannot have
+because every gate there normalises to 1. What it still cannot say is what the
+lost mass costs the answer: the readout here is the routing decision, not the
+logits.
+
+**Falsified by.** A rule that looks at the gate and still loses at least as much
+mass as arrival order on the same assignments — or a dropped count that differs
+between the two rules, which would mean the bucket, not the rule, was choosing.
 
 ---
 

@@ -17,7 +17,9 @@ including the ones that are wrong.
 | `run28`–`run30` | **superseded, unequal table** | the cache fixed, but the ablation's two layouts reported 1,016 and 823 non-zero weights while claiming equal parameters |
 | `run34`–`run41` | superseded by `run43` | the same numbers: the code between them only changed shape (the arbitration was simplified, the preset study added, the capacity table added) |
 | `run43` | superseded by `run44` | the same numbers with the capacity table as first printed: a gate-mass column that only repeated the token column at top-1, and a 4.00 factor row that repeated the lossless 2.00 row |
-| `run44` | **current, `nano`** | the suite as v0.2 ships it: six tasks, the arbitration study, the corrected invoice, the measured presets, and the dispatch's capacity drops, cut to the columns and factors that can differ |
+| `run44` | superseded by `run46` | the same top-1 numbers, before the top-2 dispatch study existed |
+| `run45` | superseded by `run46` | the top-2 study as first printed: one drop rule, so its gate-mass column still repeated the assignment count (the same shape of mistake as `run43`) |
+| `run46` | **current, `nano` + `micro`** | the suite as v0.2 ships it: six tasks, the arbitration study, the corrected invoice, the measured presets, the top-1 dispatch table cut to the columns that can differ, and the top-2 dispatch on a pair plant under two drop rules |
 | `run39` | **current, `micro`** | the same suite at d = 160, including the arbitration study |
 | the `--sizes` / `--ablations` runs (no `.md`) | partial | a partial study writes a JSON only: no Markdown, no ledger row, because it is not a comparable run |
 

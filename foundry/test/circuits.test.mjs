@@ -10,7 +10,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { buildInductionModel, buildDepthModel, oneHotEmbed, plantClassRouter } from '../src/synth.mjs'
+import { buildInductionModel, buildDepthModel, oneHotEmbed, plantClassRouter, plantPairRouter } from '../src/synth.mjs'
 import { run, V, makeModel, preset, registerFor } from '../src/model.mjs'
 import { matrix } from '../src/linalg.mjs'
 import { paramBreakdown } from '../src/accounting.mjs'
@@ -172,6 +172,92 @@ test('the per-expert drop counts follow the expert count, not the class list', (
     assert.equal(row.byExpert.length, cfg.moeExperts, 'again: one counter per expert')
     assert.equal(row.byExpert.reduce((a, b) => a + b, 0), row.assignmentsDropped, 'and the counters account for every drop')
   }
+})
+
+/** The four-class roster the dispatch studies plant, and the model around a pair plant. */
+function pairPlantModel() {
+  const cfg = { ...preset('micro'), latentRank: 0 }
+  const classes = [
+    ['a', 'e', 'i', 'o', 'u'],
+    ['b', 'c', 'd', 'f', 'g', 'h', 'j', 'k'],
+    ['l', 'm', 'n', 'p', 'q', 'r', 's', 't'],
+    ['v', 'w', 'x', 'y', 'z'],
+  ]
+  const { W, primary, secondary } = plantPairRouter(cfg, registerFor(cfg), classes)
+  const ones = new Float64Array(cfg.dModel).fill(1)
+  const model = makeModel({
+    cfg,
+    blocks: [{ organ: 'moe', role: 'dispatch', W, normGain: ones }],
+    embed: oneHotEmbed(cfg.dModel),
+    finalGain: ones,
+    readout: matrix(cfg.dModel, cfg.dModel),
+  })
+  return { cfg, classes, model, primary, secondary }
+}
+
+test('the pair plant gives every token two experts of its own', () => {
+  const { cfg, model, primary, secondary } = pairPlantModel()
+  const pairs = new Set()
+  let planted = 0
+  for (let id = 0; id < V; id++) {
+    if (primary[id] < 0) continue
+    planted++
+    assert.notEqual(primary[id], secondary[id], 'a pair is two experts, not one twice')
+    pairs.add(`${primary[id]}:${secondary[id]}`)
+  }
+  assert.equal(planted, 26, 'every letter in the rosters has a pair')
+  assert.equal(pairs.size, cfg.moeExperts, 'each expert is some token\'s first, and the pairs are not per class')
+
+  // The forward pass must choose exactly the planted pair, and the two gates must
+  // be unequal: that inequality is the whole reason a mass column can exist.
+  const sequence = inductionSequences({ n: 1, length: 32, alphabet: 26, seed: 3 })[0]
+  const report = run(model, sequence).routing.find((r) => r.organ === 'moe')
+  assert.equal(report.topK, 2)
+  for (let t = 0; t < sequence.length; t++) {
+    const id = sequence[t]
+    const chosen = [report.assignment[t * 2], report.assignment[t * 2 + 1]].sort((a, b) => a - b)
+    assert.deepEqual(chosen, [primary[id], secondary[id]].sort((a, b) => a - b))
+    const gates = [report.gates[t * 2], report.gates[t * 2 + 1]]
+    assert.ok(Math.abs(gates[0] + gates[1] - 1) < 1e-12, 'a token normalises its gates over its own pair')
+    assert.ok(gates[0] > 0.5 && gates[0] < 0.9, `primary share ${gates[0]}`)
+    assert.ok(gates[1] > 0.1, `partner share ${gates[1]}`)
+  }
+})
+
+test('at top-2 the gate mass a bucket drops is not the assignment count', () => {
+  const { classes, model, primary, secondary } = pairPlantModel()
+  const sequences = inductionSequences({ n: 4, length: 48, alphabet: 26, seed: 3 })
+  const study = evaluateMoe(model, sequences, classes, { primary, secondary })
+  assert.equal(study.topK, 2)
+  assert.equal(study.pairRate, 1, 'every assignment pair is the planted one')
+  assert.ok(study.gateSumError < 1e-9, 'the mass fractions sum to one per token, not to k')
+  assert.ok(study.primaryGateShare.min > 0.5 && study.primaryGateShare.max < 1)
+
+  const rows = study.dispatch.rows
+  for (const row of rows) {
+    assert.equal(row.byExpert.reduce((a, b) => a + b, 0), row.assignmentsDropped)
+    assert.ok(row.massDropped <= row.assignmentsDropped + 1e-12, 'a dropped assignment costs at most one gate')
+    assert.ok(row.tokensDropped + row.tokensPartial <= study.routedTokens)
+  }
+  const dropping = rows.filter((r) => r.assignmentsDropped > 0)
+  assert.ok(dropping.length > 0, 'this imbalance must overflow at some factor')
+
+  // The same bucket filled by the other rule: the count is the dispatch's, the
+  // gate mass is the rule's. Keeping the heavier assignment first keeps at least
+  // as much gate mass in every expert, so it can only lose less.
+  assert.ok(study.dispatch.heaviest, 'at top-2 both drop rules are measured')
+  const heaviest = study.dispatch.heaviest.rows
+  assert.equal(heaviest.length, rows.length, 'one row per factor, for comparison')
+  for (const fifo of rows) {
+    const heavy = heaviest.find((h) => h.factor === fifo.factor)
+    assert.equal(heavy.assignmentsDropped, fifo.assignmentsDropped, 'the bucket sheds the same count under either rule')
+    assert.ok(heavy.massDropped <= fifo.massDropped + 1e-12, 'keeping the heavier assignment cannot lose more gate mass')
+  }
+  assert.ok(
+    dropping.some((r) => r.massDropRate - heaviest.find((h) => h.factor === r.factor).massDropRate > 0.01),
+    'the gate-mass column reports something the assignment count cannot',
+  )
+  assert.ok(rows.some((r) => r.tokensPartial > 0), 'a token can lose one of two experts')
 })
 
 test('a compiled model is mostly zeros, and the accounting says so', () => {

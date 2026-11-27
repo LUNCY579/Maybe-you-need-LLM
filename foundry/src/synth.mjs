@@ -303,3 +303,71 @@ export function plantClassRouter(cfg, register, classes) {
   })
   return W
 }
+
+/**
+ * The pair router: a top-2 plant in which every token owns two experts.
+ *
+ * The class plant above gives a token one expert and leaves every other router
+ * row at zero, which under a sigmoid is probability 0.5. At top-1 that costs
+ * nothing; at top-2 the second slot is a tie among the unchosen experts, broken
+ * by index, so a study of *that* plant would measure the tie-break. This plant
+ * exists to remove the tie and to make the gate a quantity rather than a
+ * constant.
+ *
+ * Each class `c` owns two experts, `2c` and `2c+1`: its roster split alternately
+ * into two halves. A token in class `c`, half `h`, routes to `2c + h` — its own
+ * expert — and to `2c' + h`, where `c'` is the next class round the ring: the
+ * same half of its neighbour. Both are functions of the token alone, and the
+ * second is not the same expert as the first. Every other row for that token is
+ * demoted to -8, so both chosen experts beat the field strictly.
+ *
+ * The two logits belong to the token, not to the dispatch:
+ *
+ *     primary    = 6 + (id mod 4)         sigmoid .9975 .. .9999
+ *     secondary  = -1.5 + (id mod 3)      sigmoid .18 .. .62
+ *
+ * so the primary carries roughly six to eight tenths of the token's routed gate
+ * mass and the partner the rest. A bucket that drops a primary drops most of a
+ * token's routed weight; one that drops a partner drops a little. That is the
+ * difference the gate-mass column reports and the assignment count cannot.
+ *
+ * One correction makes those logits the logits the router computes. The router
+ * reads the RMS-normalised residual, and a one-hot token under that normaliser
+ * arrives at its own dimension as `1 / sqrt(1/d + eps)` — about 12.6 at d = 160,
+ * which would saturate every sigmoid in the table above. The weights are
+ * therefore written at `logit * sqrt(1/d + eps)`, the exact inverse of the
+ * normaliser, so the routing is a function of the logits named here and not of
+ * whatever width the preset happens to have.
+ *
+ * Returns the weights and the per-token expectation, so the study checks the
+ * forward pass against the plant instead of against its own arithmetic.
+ */
+export function plantPairRouter(cfg, register, classes) {
+  const d = cfg.dModel
+  const E = cfg.moeExperts
+  if (E !== 2 * classes.length) {
+    throw new Error(`the pair plant gives each class two experts: ${classes.length} classes, ${E} experts`)
+  }
+  const W = neutralMoe(cfg, d, cfg.dFf, E)
+  const primary = new Int32Array(V).fill(-1)
+  const secondary = new Int32Array(V).fill(-1)
+  const demoted = -8
+  // The inverse of `rmsNormInto` for a one-hot input (linalg.mjs), eps included.
+  const scale = Math.sqrt(1 / d + 1e-8)
+  classes.forEach((members, c) => {
+    members.forEach((tokenName, k) => {
+      const id = TOKEN[tokenName]
+      if (id === undefined) return
+      const half = k % 2
+      const p = 2 * c + half
+      const s = 2 * ((c + 1) % classes.length) + half
+      if (p === s) throw new Error(`token ${tokenName} would get the same expert twice`)
+      for (let e = 0; e < E; e++) W.router.data[e * d + (register.token + id)] = demoted * scale
+      W.router.data[p * d + (register.token + id)] = (6 + (id % 4)) * scale
+      W.router.data[s * d + (register.token + id)] = (-1.5 + (id % 3)) * scale
+      primary[id] = p
+      secondary[id] = s
+    })
+  })
+  return { W, primary, secondary }
+}

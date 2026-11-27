@@ -134,19 +134,20 @@ export function depthStudy(presetName = 'nano') {
  * sigmoid is probability 0.5, not 0. At top-1 the planted expert's logit of 12
  * wins outright and that does not matter; at top-2 the second slot is a seven-
  * way tie broken by expert index, so a top-2 run of *this* plant measures the
- * tie-break rather than the router. A top-2 dispatch study needs a plant that
- * gives each token two experts of its own, and until it has one the table keeps
- * only the columns top-1 can distinguish.
+ * tie-break rather than the router. The place for a top-2 table is
+ * `moeTop2Study` below, which plants a pair per token.
  */
+const DISPATCH_CLASSES = [
+  ['a', 'e', 'i', 'o', 'u'],
+  ['b', 'c', 'd', 'f', 'g', 'h', 'j', 'k'],
+  ['l', 'm', 'n', 'p', 'q', 'r', 's', 't'],
+  ['v', 'w', 'x', 'y', 'z', '(', ')'],
+]
+
 export function moeStudy(presetName = 'nano') {
   const cfg = { ...preset(presetName), latentRank: 0 }
   const register = registerFor(cfg)
-  const classes = [
-    ['a', 'e', 'i', 'o', 'u'],
-    ['b', 'c', 'd', 'f', 'g', 'h', 'j', 'k'],
-    ['l', 'm', 'n', 'p', 'q', 'r', 's', 't'],
-    ['v', 'w', 'x', 'y', 'z', '(', ')'],
-  ]
+  const classes = DISPATCH_CLASSES
   if (classes.length !== cfg.moeExperts) {
     throw new Error(`the dispatch study plants one class per expert: ${classes.length} classes, ${cfg.moeExperts} experts`)
   }
@@ -162,6 +163,52 @@ export function moeStudy(presetName = 'nano') {
   const sequences = T.inductionSequences({ n: 12, length: 64, alphabet: 26, seed: 21 })
   const flops = prefillFlops(model, 64) * sequences.length
   const { value } = measure('moe:dispatch', flops, () => T.evaluateMoe(model, sequences, classes))
+  return {
+    preset: presetName,
+    experts: cfg.moeExperts,
+    topK: cfg.moeTopK,
+    classes: classes.map((c) => c.join('')),
+    ...value,
+    denseFlopsPerToken: A.flopsPerToken(model, 64).total,
+    params: A.paramBreakdown(model).total,
+  }
+}
+
+/**
+ * Sparse dispatch at top-2, on a plant that gives each token two experts.
+ *
+ * The top-1 study above cannot say anything about gate mass, because at top-1
+ * every gate normalises to 1. This one runs at `micro` — the preset the ladder
+ * gives top-2 — on the pair plant: four classes of two experts each, every token
+ * routed to its own expert and to the same half of the next class round the
+ * ring, with the two logits a property of the token (see
+ * `synth.plantPairRouter`). The measure then has three different drop counts to
+ * report — assignments, the gate mass they carried, and tokens — instead of one,
+ * and the gate-mass column is the one only top-2 can produce.
+ *
+ * Pinned to `micro` for the same reason the other study is pinned to `nano`: the
+ * plant and the preset have to agree about the expert count, and a run of a
+ * top-2 plant on a top-1 preset would silently measure the selection rule.
+ */
+export function moeTop2Study(presetName = 'micro') {
+  const cfg = { ...preset(presetName), latentRank: 0 }
+  const register = registerFor(cfg)
+  const classes = DISPATCH_CLASSES
+  if (cfg.moeTopK !== 2) {
+    throw new Error(`the pair plant is a top-2 study: ${presetName} selects ${cfg.moeTopK}`)
+  }
+  const { W, primary, secondary } = S.plantPairRouter(cfg, register, classes)
+  const ones = new Float64Array(cfg.dModel).fill(1)
+  const model = makeModel({
+    cfg,
+    blocks: [{ organ: 'moe', role: 'dispatch', W, normGain: ones }],
+    embed: S.oneHotEmbed(cfg.dModel),
+    finalGain: ones,
+    readout: matrix(cfg.dModel, cfg.dModel),
+  })
+  const sequences = T.inductionSequences({ n: 12, length: 64, alphabet: 26, seed: 21 })
+  const flops = prefillFlops(model, 64) * sequences.length
+  const { value } = measure('moe:top2', flops, () => T.evaluateMoe(model, sequences, classes, { primary, secondary }))
   return {
     preset: presetName,
     experts: cfg.moeExperts,
@@ -343,6 +390,7 @@ export function runAll(presetName = 'nano') {
     retrieval: retrievalStudy(presetName),
     depth: depthStudy(presetName),
     moe: moeStudy(),
+    moeTop2: moeTop2Study(),
     sweep: sweepStudy(),
     sizes: sizeStudy(),
     systems: systemStudy(presetName),

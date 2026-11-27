@@ -42,17 +42,17 @@ standalone) and the work below does not touch a single file it covers.
 | Item | State | Evidence |
 | --- | --- | --- |
 | Architecture specification (MOSAIC: 4 organs in a 3-stage motif, register map, arbitration policy, ladder) | done | `foundry/ARCHITECTURE.md` |
-| Forward pass, cached decode, accounting | done, tested | `foundry/src/`, 26 tests |
-| Weight synthesiser (induction, accumulator, class router, spectral init) | done, measured | `foundry/src/synth.mjs` |
+| Forward pass, cached decode, accounting | done, tested | `foundry/src/`, 28 tests |
+| Weight synthesiser (induction, accumulator, class router, top-2 pair router, spectral init) | done, measured | `foundry/src/synth.mjs` |
 | **Arbitration between the window and the linear organ** (a policy, not a sum) | done, measured | `foundry/src/organs/hybrid.mjs`; ARCHITECTURE §5; DISCOVERIES D13 |
 | Benchmark suite (6 tasks with rule oracles, ablation, arbitration study, 3-width sweep, ladder) | done, measured | `foundry/docs/BENCHMARKS.md`, `foundry/results/` |
 | GPU kernels (CUDA attention, Triton dispatch) | **authored, not compiled, not run** | `foundry/docs/KERNELS.md` lists what is unverified |
 | Review of the saved materials | done | `foundry/docs/REVIEW.md` |
 | Surgery protocol and failure log | done | `foundry/docs/SURGERY.md` |
-| Dated discoveries (14) | done | `foundry/docs/DISCOVERIES.md` |
+| Dated discoveries (15) | done | `foundry/docs/DISCOVERIES.md` |
 | History and append-only run ledger | done | `foundry/HISTORY.md`, `foundry/results/ledger.md` |
 
-**Headline measurements** (preset `nano`, run `2026-11-27-run44`):
+**Headline measurements** (preset `nano`, run `2026-11-27-run46`):
 
 | Measure | Result |
 | --- | --- |
@@ -65,9 +65,10 @@ standalone) and the work below does not touch a single file it covers.
 | Vote purity where they disagree | sum 56.5%, policy 82.6% |
 | Sparse dispatch against a planted rule | 100% purity, 1.60× imbalance, 40% of dense FLOPs |
 | The same dispatch under a capacity factor of 1.00 | **11.2% of tokens dropped** (86 of 768), 17.2% and 19.0% of the two large classes; lossless at 2.00 |
+| The same dispatch at top-2 (`micro`, 8 experts), two drop rules | the same **153 of 1,536 assignments** dropped under either rule; **10.0%** of the gate mass lost under arrival order against **4.7%** under heaviest-first, **34 tokens left with no expert against none** |
 | Cached decode vs full prefill | 0.00e+0 difference |
 | Cache at 8k / 32k tokens | 43 KB / 43 KB — flat, which is the point of the organ mix |
-| Whole suite | 1.20 × 10¹⁰ FLOP in 58 measurements, **0 GPU seconds**, 0 gradient steps |
+| Whole suite | 1.27 × 10¹⁰ FLOP in 59 measurements, **0 GPU seconds**, 0 gradient steps |
 
 **Budget compliance.** No GPU work of any kind: no CUDA runtime is linked, and
 `src/guard.mjs` aborts the run if an accelerator is exposed to the process. No

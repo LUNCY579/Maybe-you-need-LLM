@@ -147,11 +147,83 @@ function renderMarkdown(report, runId) {
   parts.push(
     `At the usual factor of 1.00 the buckets drop ${atOne.tokensDropped} of ${m.routedTokens} tokens ` +
       `(${pct(atOne.tokenDropRate)}), and the smallest factor that drops none is ${cap.losslessFactor.toFixed(2)}. ` +
-      `The drop is not noise: the per-class column shows which classes pay. There is no gate-mass column, and ` +
-      `no factor above ${cap.losslessFactor.toFixed(2)}: with top-${m.topK} selection every gate normalises to 1, ` +
-      `so the mass a bucket drops is the token fraction again, and a wider bucket cannot drop anything the ` +
-      `lossless row has not already shown.`,
+      `The drop is not noise: the per-class column shows which classes pay. No factor above ${cap.losslessFactor.toFixed(2)} ` +
+      `is tabulated: a wider bucket cannot drop anything the lossless row has not already shown. There is no gate-mass ` +
+      `column here, because at top-${m.topK} every gate normalises to 1 and the column would repeat the token column; ` +
+      `the top-2 table below has one, on a plant that gives each token two experts of its own.`,
   )
+  if (report.moeTop2) {
+    const m2 = report.moeTop2
+    const cap2 = m2.dispatch
+    parts.push('')
+    parts.push(`## Sparse dispatch at top-2 (${m2.preset}, ${m2.experts} experts, ${m2.topK} per token)`)
+    parts.push('')
+    parts.push(
+      table(
+        ['Measure', 'Value'],
+        [
+          ['Assignment pair as planted', pct(m2.pairRate)],
+          ['Primary expert as planted', pct(m2.purity)],
+          ['Load imbalance (max / min)', m2.imbalance.toFixed(2)],
+          ['Load per expert', m2.load.map((x) => x.toFixed(3)).join(' · ')],
+          ['Gate mass error (should be 0)', m2.gateSumError.toExponential(2)],
+          ['Primary gate share, min / max', `${pct(m2.primaryGateShare.min)} / ${pct(m2.primaryGateShare.max)}`],
+          ['Active FLOPs / dense FLOPs', pct(m2.activeFlopsFraction)],
+          ['Smallest capacity factor that drops nothing', cap2.losslessFactor.toFixed(2)],
+        ],
+      ),
+    )
+    parts.push('')
+    parts.push('### Capacity at top-2: the same bucket, filled two ways')
+    parts.push('')
+    const ruleRows = []
+    const byRule = cap2.heaviest ? [['fifo', cap2.rows], ['heaviest first', cap2.heaviest.rows]] : [['fifo', cap2.rows]]
+    for (const factor of cap2.factors) {
+      for (const [label, rows] of byRule) {
+        const r = rows.find((x) => x.factor === factor)
+        ruleRows.push([
+          factor.toFixed(2),
+          label,
+          String(r.bucket),
+          `${num(r.assignmentsDropped)} of ${num(m2.routedTokens * m2.topK)} (${pct(r.assignmentDropRate)})`,
+          pct(r.massDropRate),
+          `${num(r.tokensDropped)} whole · ${num(r.tokensPartial)} partial`,
+          r.byClass.map((c) => pct(c.dropped)).join(' · '),
+        ])
+      }
+    }
+    parts.push(
+      table(
+        ['Factor', 'Rule', 'Bucket', 'Assignments dropped', 'Gate mass dropped', 'Tokens with no expert', 'Drop by class'],
+        ruleRows,
+      ),
+    )
+    const atOne2 = cap2.rows.find((r) => r.factor === 1) ?? cap2.rows[0]
+    const heavy2 = cap2.heaviest?.rows.find((r) => r.factor === atOne2.factor)
+    parts.push('')
+    parts.push(`Classes, in order: ${cap2.rows[0].byClass.map((c) => c.members).join(' · ')}.`)
+    parts.push('')
+    if (heavy2) {
+      parts.push(
+        `At the usual factor of ${atOne2.factor.toFixed(2)} both rules shed the same ${num(atOne2.assignmentsDropped)} of ` +
+          `${num(m2.routedTokens * m2.topK)} assignments (${pct(atOne2.assignmentDropRate)}): each expert has the same load and ` +
+          `the same number of slots, so the count is a property of the dispatch, not of the rule. What the rule decides is ` +
+          `which assignments go. First-come-first-served loses ${pct(atOne2.massDropRate)} of the routed gate mass and leaves ` +
+          `${num(atOne2.tokensDropped)} tokens with no expert at all; keeping the heavier assignment first loses ` +
+          `${pct(heavy2.massDropRate)} of the mass and leaves ${num(heavy2.tokensDropped)} tokens with none. The gate mass is ` +
+          `the column that separates them — with a plant whose primary carries ${pct(m2.primaryGateShare.min)} to ` +
+          `${pct(m2.primaryGateShare.max)} of a token's routed weight, a rule that can see the gate keeps more of it — and ` +
+          `at top-1 the two rules cannot differ, because every gate is 1.`,
+      )
+    } else {
+      parts.push(
+        `At the usual factor of ${atOne2.factor.toFixed(2)} the buckets drop ${num(atOne2.assignmentsDropped)} of ` +
+          `${num(m2.routedTokens * m2.topK)} assignments (${pct(atOne2.assignmentDropRate)}) carrying ` +
+          `${pct(atOne2.massDropRate)} of the routed gate mass; ${num(atOne2.tokensDropped)} tokens lose both experts and ` +
+          `${num(atOne2.tokensPartial)} lose one of two.`,
+      )
+    }
+  }
   parts.push('')
   parts.push('## Systems')
   const s = report.systems

@@ -41,7 +41,7 @@ append-only: a run that is later contradicted stays visible.
 | --- | --- | --- |
 | GPU seconds | **0** | the run aborts if `CUDA_VISIBLE_DEVICES` or its peers expose an accelerator |
 | FLOPs per forward | 6 × 10⁹ | a config that would exceed it is refused *before* the arithmetic |
-| FLOPs per run | 4 × 10¹⁰ | the whole suite uses 1.20 × 10¹⁰ in 58 measurements |
+| FLOPs per run | 4 × 10¹⁰ | the whole suite uses 1.27 × 10¹⁰ in 59 measurements |
 | Wall clock per measurement | 120 s | a measurement that slow is a bug |
 | RSS | 1200 MiB | this laptop runs other things; the suite peaks at 72 MiB |
 
@@ -126,7 +126,11 @@ letter classes and top-1 selection.
 **Measures.** Routing purity against the planted rule, load per expert, imbalance,
 gate-mass error, active-to-dense FLOP ratio, and — for capacity factors of 0.75,
 1.00, 1.25, 1.50 and 2.00 — the tokens a GShard bucket of that size would drop,
-the per-expert drop counts, and which classes they come from. The capacity rule is
+the per-expert drop counts, and which classes they come from. The same study runs
+again at `micro` on a top-2 pair plant, where each token owns two experts: there
+the bucket is filled under two drop rules (arrival order, and heaviest gate
+first), and the gate mass thrown away, the tokens left with no expert at all and
+the tokens left with one are reported separately, because at top-2 they differ. The capacity rule is
 applied to the assignments the organ actually made (`capacityDrops`), not inside
 the forward pass, so the answer the model computed and the cost of a capacity
 policy are reported side by side instead of one hiding the other. Factors above
@@ -154,22 +158,71 @@ one per expert, sized from the expert count rather than from the class list — 
 two happen to agree here, and a table that assumed they always would is a
 table that breaks the day a preset has more experts than classes.
 
-There is no gate-mass column, and no factor above 2.00. With top-1 selection every
-gate normalises to 1, so the mass a bucket drops is the token fraction again — a
-second column repeating the first. Running the study at a top-2 preset does not
-fix that with this plant: the plant leaves the unplanted router rows at zero, and
-under a sigmoid zero is probability 0.5, not 0, so every token's second slot is a
-seven-way tie broken by expert index and the study would be measuring the
-tie-break. Separating the two columns needs a plant that gives each token two
-experts of its own; until the suite has one, it reports the column top-1 can
-distinguish. The lossless factor, 2.00, is what
-the 1.60× imbalance costs in headroom: half the capacity again is thrown away to
-serve the same 768 tokens without a drop. Every row above it would repeat this
-one, which is why the table stops there.
+There is no gate-mass column here, and no factor above 2.00. With top-1 selection
+every gate normalises to 1, so the mass a bucket drops is the token fraction again
+— a second column repeating the first. The lossless factor, 2.00, is what the
+1.60× imbalance costs in headroom: half the capacity again is thrown away to serve
+the same 768 tokens without a drop, and every row above it would repeat this one.
+
+### The same dispatch at top-2, on a pair plant (`micro`)
+
+A top-2 study needs a plant in which every token owns two experts. The class plant
+cannot be it: it leaves the unplanted router rows at zero, a sigmoid reads zero as
+probability 0.5, and every token's second slot becomes a tie broken by expert
+index. `synth.plantPairRouter` gives each of the four classes two experts — its
+roster split alternately into halves — and routes a token in class `c`, half `h`,
+to `2c + h` (its own) and to `2c' + h`, where `c'` is the next class round the
+ring. Both are functions of the token alone, and the other six rows for that token
+are demoted, so the choice is not a tie. The two logits are the token's; the plant
+writes them divided by the RMS normaliser's gain, because a one-hot under that
+normaliser arrives at √d and would otherwise saturate both sigmoids.
+
+| Measure | Value |
+| --- | --- |
+| Assignment pair as planted | 100.0% |
+| Primary expert as planted | 100.0% |
+| Load per expert | 0.234 · 0.161 · 0.268 · 0.230 · 0.296 · 0.309 · 0.262 · 0.240 |
+| Imbalance (max/min) | 1.91× |
+| Primary gate share, min / max | 62.7% / 79.5% |
+| Active FLOPs / dense | 33.3% |
+| Smallest lossless capacity factor | 1.50 |
+
+A bucket of that size can be filled two ways, and the difference is the reason
+top-2 has anything to say. `fifo` is GShard's rule, first come first served;
+`heaviest first` keeps the largest gate in each expert and drops the rest. Both
+shed exactly the same number of assignments — each expert loses
+`max(0, load − capacity)` under either — so the count column is a property of the
+dispatch and only the gate mass is a property of the rule.
+
+| Factor | Rule | Assignments dropped | Gate mass dropped | Tokens with no expert | Drop by class |
+| --- | --- | --- | --- | --- | --- |
+| 0.75 | fifo | 424 of 1,536 (27.6%) | 27.7% | 135 whole · 154 partial | 12.8% · 21.1% · 18.6% · 15.5% |
+| 0.75 | heaviest first | 424 of 1,536 (27.6%) | 15.0% | 2 whole · 420 partial | 0.0% · 0.9% · 0.0% · 0.0% |
+| 1.00 | fifo | 153 of 1,536 (10.0%) | 10.0% | 34 whole · 85 partial | 1.9% · 6.2% · 5.5% · 2.7% |
+| 1.00 | heaviest first | 153 of 1,536 (10.0%) | 4.7% | 0 whole · 153 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.25 | fifo | 27 of 1,536 (1.8%) | 1.7% | 1 whole · 25 partial | 0.0% · 0.4% · 0.0% · 0.0% |
+| 1.25 | heaviest first | 27 of 1,536 (1.8%) | 0.8% | 0 whole · 27 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.50 | either rule | 0 of 1,536 | 0.0% | 0 · 0 | 0.0% · 0.0% · 0.0% · 0.0% |
+
+**Read.** At factor 1.00 the two rules drop the same 153 of 1,536 assignments,
+and the gate mass separates them: 10.0% against 4.7%, with 34 tokens left with no
+expert under FIFO and none under heaviest-first. First-come-first-served is not
+paying for its drops; it is choosing the wrong ones. The same reading at factor
+0.75 is starker — 135 whole tokens against 2 — and at 1.25 the FIFO rule still
+loses twice the mass.
+
+There is one thing the gate mass does *not* buy, and it is stated here so the
+column is not over-read. Every token's two gates sum to 1, so a rule that drops
+without looking at the gate loses mass in proportion to the count: FIFO's 27.6%
+and 27.7% at factor 0.75, and its 10.0% and 10.0% at 1.00, are the same number
+twice. The mass column earns its place only where the rule can see the gate —
+which is the comparison this table draws, and which at top-1 cannot exist at all,
+because every gate is 1.
 
 **What it can show.** That the dispatch mechanism is exact, what selectivity
-costs, and what a capacity policy would throw away to buy it. **What it cannot
-show.** That a learned router would find the classes, or what a dropped token
+costs, and what a capacity policy would throw away to buy it; at top-2, also that
+the rule which fills a bucket — not the bucket — decides about half of what the
+drop costs in gate mass. **What it cannot show.** That a learned router would find the classes, or what a dropped token
 costs in accuracy — the dropped path's effect on the answer is not measured here,
 because the readout is the routing decision and not the logits.
 
