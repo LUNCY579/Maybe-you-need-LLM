@@ -34,7 +34,7 @@ What it *is*:
    open-weight families, with each borrowing named, justified, and priced
    (`ARCHITECTURE.md`).
 2. **A forward pass** for that architecture in 2,294 lines of dependency-free
-   JavaScript (plus 1,702 for the suite and 91 for the kernel reference), with a
+   JavaScript (plus 1,596 for the suite and 91 for the kernel reference), with a
    documented residual-stream **register map**, cached incremental decode, and an
    accounting module that counts the parameters that actually exist (`src/`).
 3. **A synthesiser** that plants working circuits — an induction head, an
@@ -56,7 +56,7 @@ What it *is*:
 
 ## The headline measurements
 
-From `results/2026-11-28-run01.md`, preset `nano` (d = 96, three blocks,
+From `results/2026-11-28-run02.md`, preset `nano` (d = 96, three blocks,
 93,060 parameters of which 1,108 are non-zero):
 
 | Task | Result |
@@ -71,10 +71,10 @@ From `results/2026-11-28-run01.md`, preset `nano` (d = 96, three blocks,
 | Sparse dispatch against a planted class rule | routing purity **100%**, load imbalance 1.60×, 40% of dense FLOPs |
 | The same dispatch under a capacity factor of 1.00 | **86 of 768 tokens dropped (11.2%)**, all but 1% of them from the two classes that overflow their bucket; lossless at 2.00 |
 | The dispatch again at top-2, 8 experts (`micro`), two drop rules | the same **153 of 1,536 assignments** dropped under either rule; **10.0%** of the gate mass lost under arrival order against **4.7%** under heaviest-first, with **34 tokens left with no expert against none** |
-| What that bucket costs the **answer** (the mask replayed inside the forward pass) | arrival order **89.7% of 768** answers correct at factor 1.00 against **100.0%** for heaviest-first, on the same 153 dropped assignments; every wrong answer is one whose heavier assignment went, and every answer whose heavier assignment survived is right |
+| What that bucket costs the **answer** | arrival order **10.3% of 768 answers** (79) lost at factor 1.00 against **0.0%** for heaviest-first, on the same 153 dropped assignments: the cost is the tokens whose heavier assignment went, an identity the floors check by replaying every row |
 | Cached decode against a full prefill | max logit difference **0.00e+0** |
 | Cache at 8k and at 32k tokens | **43 KB both** — it does not grow with the context |
-| Whole suite cost | 1.73 × 10¹⁰ FLOP, 0 GPU seconds, 0 gradient steps |
+| Whole suite cost | 1.27 × 10¹⁰ FLOP, 0 GPU seconds, 0 gradient steps |
 
 The ladder — accounted, never run — puts the design at 0.49B / 1.72B / 4.04B /
 9.09B / 27.07B total parameters, with 24–48% of them active per token and a

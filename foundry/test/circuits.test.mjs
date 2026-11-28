@@ -27,7 +27,6 @@ import {
   inductionSequences,
   parenSequences,
   retrievalSequences,
-  scoreMoeAnswers,
   trapSequences,
 } from '../src/bench/tasks.mjs'
 import { moeStudy } from '../src/bench/suite.mjs'
@@ -297,12 +296,49 @@ test('the answer readout sits on the dispatch: losing the heavier assignment los
   }
 })
 
-test('a capacity mask costs the answer exactly when it takes the primary', () => {
+/**
+ * Replay one bucket row and count what the model then answers.
+ *
+ * This is the measurement the study's `positionsLostPrimary` column is derived
+ * from, kept here because running it per row in the suite bought a restatement:
+ * the review that removed it found the accuracy was one minus that rate at every
+ * factor and rule, so the replay's job is to check the identity once, at every
+ * row, rather than to produce a table.
+ */
+function replayRow(model, sequences, plant, answerOf, factor, rule) {
+  const cells = { n: 0, correct: 0, lostPrimary: 0, correctWhileLost: 0, keptPrimaryWrong: 0 }
+  for (const sequence of sequences) {
+    const report = run(model, sequence).routing.find((r) => r.organ === 'moe')
+    const drops = capacityDrops(report.assignment, report.gates, sequence.length, report.experts, report.topK, factor, rule)
+    const { logits } = run(withDispatchMask(model, drops.assignmentDropped), sequence)
+    for (let t = 0; t < sequence.length; t++) {
+      const truth = answerOf(sequence[t])
+      const off = t * V
+      let best = 0
+      for (let v = 1; v < V; v++) if (logits[off + v] > logits[off + best]) best = v
+      const correct = best === truth
+      const p = plant.primary[sequence[t]]
+      let lost = false
+      for (let s = 0; s < report.topK; s++) {
+        if (report.assignment[t * report.topK + s] === p && drops.assignmentDropped[t * report.topK + s]) lost = true
+      }
+      cells.n++
+      if (correct) cells.correct++
+      if (lost) {
+        cells.lostPrimary++
+        if (correct) cells.correctWhileLost++
+      } else if (!correct) cells.keptPrimaryWrong++
+    }
+  }
+  return cells
+}
+
+test('the answer column is the heavy assignment, and the model agrees at every row', () => {
   const { classes, model, primary, secondary, answerOf } = pairPlantModel()
   const sequences = inductionSequences({ n: 4, length: 48, alphabet: 26, seed: 3 })
 
-  // An empty bucket must leave the pass bit-identical: that is what licenses the
-  // study to report a lossless row without replaying it.
+  // An empty bucket must leave the pass bit-identical, or an unreplayed row could
+  // not be called lossless.
   const empty = new Uint8Array(48 * 2)
   const intact = run(model, sequences[0]).logits
   const untouched = run(withDispatchMask(model, empty), sequences[0]).logits
@@ -310,24 +346,35 @@ test('a capacity mask costs the answer exactly when it takes the primary', () =>
   for (let i = 0; i < intact.length; i++) maxDiff = Math.max(maxDiff, Math.abs(intact[i] - untouched[i]))
   assert.equal(maxDiff, 0, 'an empty mask cannot change a logit')
 
-  const study = evaluateMoe(model, sequences, classes, { primary, secondary }, { answerOf, collectMasks: true })
+  const study = evaluateMoe(model, sequences, classes, { primary, secondary }, { answerOf })
   assert.equal(study.answerReadout.accuracy, 1, 'the intact model answers the rule it was planted with')
-  assert.equal(study.answerReadout.mrr, 1)
+  assert.ok(study.answerReadout.chance < 0.05, 'against a vocabulary worth guessing in')
 
-  const keys = ['fifo:0.75', 'heaviest:0.75']
-  const scored = scoreMoeAnswers(model, sequences, { primary }, answerOf, keys, study.masks)
-  for (const key of keys) {
-    const row = scored.get(key)
-    assert.equal(row.n, sequences.length * 48)
-    assert.ok(row.positionsLostPrimary > 0, `${key} must take some heavier assignment`)
-    assert.ok(row.accuracy < 1, `${key} must cost something`)
-    assert.equal(row.accuracyWhenPrimaryKept, 1, 'losing the partner costs nothing')
-    assert.equal(row.accuracyWhenPrimaryDropped, 0, 'losing the primary costs the answer')
-    assert.ok(Math.abs(row.accuracy - row.keptN / row.n) < 1e-12, 'the split accounts for every position')
-    assert.ok(row.droppedN === row.positionsLostPrimary)
+  let rowsChecked = 0
+  let partnerOnlyRows = 0
+  for (const [rule, rows] of [['fifo', study.dispatch.rows], ['heaviest', study.dispatch.heaviest.rows]]) {
+    for (const row of rows) {
+      const replayed = replayRow(model, sequences, { primary }, answerOf, row.factor, rule)
+      const where = `${rule}:${row.factor.toFixed(2)}`
+      assert.equal(replayed.lostPrimary, row.positionsLostPrimary, `${where} counts the tokens the mask does`)
+      assert.equal(replayed.correct, replayed.n - row.positionsLostPrimary, `${where}: accuracy is one minus that rate`)
+      assert.equal(replayed.correctWhileLost, 0, `${where}: no token that loses its heavy assignment keeps the answer`)
+      assert.equal(replayed.keptPrimaryWrong, 0, `${where}: no token that keeps it loses the answer`)
+      rowsChecked++
+      // The partner is not part of the answer: a row that sheds assignments and
+      // takes no heavy one must still answer everything.
+      if (row.assignmentsDropped > 0 && row.positionsLostPrimary === 0) {
+        assert.equal(replayed.correct, replayed.n, `${where}: dropping a partner costs no answer`)
+        partnerOnlyRows++
+      }
+    }
   }
-  const fifo = scored.get('fifo:0.75')
-  assert.ok(fifo.accuracy < study.answerReadout.accuracy - 0.1, 'a bucket this tight must cost more than a rounding')
+  assert.ok(rowsChecked >= 6, `every tabulated row is checked, got ${rowsChecked}`)
+  assert.ok(partnerOnlyRows > 0, 'and at least one row sheds a partner without a primary')
+
+  const tight = study.dispatch.rows[0]
+  assert.ok(tight.positionsLostPrimary > 0, 'a tight bucket must take some heavier assignment')
+  assert.ok(tight.answerLossRate > 0.1, `a bucket this tight must cost more than a rounding, got ${tight.answerLossRate}`)
 })
 
 test('a compiled model is mostly zeros, and the accounting says so', () => {

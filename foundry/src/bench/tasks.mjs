@@ -11,7 +11,7 @@
  * would hide exactly the thing worth knowing.
  */
 
-import { TOKEN, V, run, newCaches, scorePositions, withDispatchMask } from '../model.mjs'
+import { TOKEN, V, run, newCaches, scorePositions } from '../model.mjs'
 import { streamFor, shuffled } from '../rng.mjs'
 
 export const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('').map((c) => TOKEN[c])
@@ -420,20 +420,23 @@ export const CAPACITY_FACTORS = [0.75, 1, 1.25, 1.5, 2, 4]
  * pair columns are not reported, because there is no pair to compare with.
  *
  * `options.answerOf`, when given, is the rule the model is answering — a token id
- * to a token id — and it makes this a study of what a bucket costs the *answer*
- * and not only the dispatch. Two things follow: the intact accuracy is scored
- * here, from the logits of the same forward pass that produced the routing, and
- * `options.collectMasks` keeps each row's `assignmentDropped` mask so that a
- * replay can re-run the forward pass with the bucket in place (see
- * `scoreMoeAnswers`). Nothing is applied inside this pass: the organ's own
- * answer is the ragged one, and every scored answer is a separate, named
- * counterfactual.
+ * to a token id — and it adds two things. First the intact accuracy, scored from
+ * the logits of the same forward pass that produced the routing: the premise,
+ * without which "a bucket costs answers" means nothing. Second, `positionsLostPrimary`
+ * per row: the tokens whose heavier assignment the bucket removed.
+ *
+ * That second number is the answer cost and it is arithmetic over the mask, not a
+ * second forward pass. The review that added this field measured it: on the pair
+ * plant the answer is the heavy expert's signature, so accuracy is *exactly*
+ * one minus this rate at every factor and rule, and neither the partner's
+ * survival nor the gate mass moves it. Paying for a replay per row would buy a
+ * restatement, so the replay lives in the floors, which check the identity
+ * against the model's own logits (see `test/circuits.test.mjs`).
  */
 export function evaluateMoe(model, sequences, classes, plant = null, options = {}) {
   const primaryOf = plant ? plant.primary : null
   const answerOf = options.answerOf ?? null
-  const answerReadout = answerOf ? { n: 0, correct: 0, mrr: 0 } : null
-  const masks = options.collectMasks ? new Map() : null
+  const answerReadout = answerOf ? { n: 0, correct: 0 } : null
   const intended = new Map()
   classes.forEach((members, expert) => {
     for (const name of members) intended.set(TOKEN[name], expert)
@@ -477,10 +480,10 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
             massDropped: 0,
             massTotal: 0,
             byExpert: new Int32Array(experts),
+            positionsLostPrimary: 0,
             capacity: 0,
           })
           classDropped.set(`${rule}:${factor}`, new Float64Array(classes.length))
-          if (masks) masks.set(`${rule}:${factor}`, [])
         }
       }
     }
@@ -499,9 +502,6 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
         for (let v = 1; v < V; v++) if (logits[off + v] > logits[off + best]) best = v
         answerReadout.n++
         if (best === truth) answerReadout.correct++
-        let rank = 1
-        for (let v = 0; v < V; v++) if (v !== truth && logits[off + v] > logits[off + truth]) rank++
-        answerReadout.mrr += 1 / rank
       }
     }
     for (let t = 0; t < sequence.length; t++) {
@@ -529,7 +529,6 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
       for (const factor of CAPACITY_FACTORS) {
         const key = `${rule}:${factor}`
         const row = capacityDrops(report.assignment, report.gates, sequence.length, report.experts, report.topK, factor, rule)
-        if (masks) masks.get(key).push(row.assignmentDropped)
         const acc = capacity.get(key)
         acc.assignmentsDropped += row.assignmentsDropped
         acc.tokensDropped += row.tokensDropped
@@ -543,6 +542,22 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
         for (let t = 0; t < sequence.length; t++) {
           const want = intended.get(sequence[t])
           if (want !== undefined && row.dropped[t]) classDropped.get(key)[want] += 1
+        }
+        // The cost in answers: on this plant the answer is the heavy expert's
+        // signature, so a token is cost an answer exactly when its heavier
+        // assignment went. Which slot held it is read from the router's own
+        // report rather than assumed to be slot 0.
+        if (primaryOf) {
+          for (let t = 0; t < sequence.length; t++) {
+            const p = primaryOf[sequence[t]]
+            if (p < 0) continue
+            for (let s = 0; s < report.topK; s++) {
+              if (report.assignment[t * report.topK + s] === p) {
+                if (row.assignmentDropped[t * report.topK + s]) acc.positionsLostPrimary += 1
+                break
+              }
+            }
+          }
         }
       }
     }
@@ -564,6 +579,8 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
       tokensDropped: acc.tokensDropped,
       tokenDropRate: routed ? acc.tokensDropped / routed : 0,
       tokensPartial: acc.tokensPartial,
+      positionsLostPrimary: acc.positionsLostPrimary,
+      answerLossRate: routed ? acc.positionsLostPrimary / routed : 0,
       massDropped: acc.massDropped,
       massDropRate: acc.massTotal ? acc.massDropped / acc.massTotal : 0,
       byExpert: Array.from(acc.byExpert),
@@ -605,7 +622,6 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
       ? {
           n: answerReadout.n,
           accuracy: answerReadout.n ? answerReadout.correct / answerReadout.n : 0,
-          mrr: answerReadout.n ? answerReadout.mrr / answerReadout.n : 0,
           chance: 1 / V,
         }
       : null,
@@ -618,96 +634,7 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
         ? { rows: heaviest, losslessFactor: heaviest.find((r) => r.assignmentsDropped === 0)?.factor ?? null }
         : null,
     },
-    ...(masks ? { masks } : {}),
   }
-}
-
-/**
- * What a bucket costs the answer, measured rather than inferred.
- *
- * Each key is one `rule:factor` row of the dispatch table, and its masks are the
- * assignments that row would drop — one mask per sequence, produced by
- * `capacityDrops` from the dispatch the organ actually computed. A replay is the
- * same weights, the same sequence, and that mask applied inside the forward pass
- * (`withDispatchMask`): the mixture skips the flagged assignments, the gate mass
- * they carried is lost rather than redistributed, and the logits that come out
- * are the answer the deployed model gives. So the accuracy below is not a
- * rescoring of the model's original answer and not an assumption that losing
- * mass must lose accuracy — it is a second forward pass.
- *
- * Two conditions are reported beside the accuracy, and they are the reason the
- * number can be read causally. `positionsLostPrimary` counts the tokens whose
- * heavier assignment did not survive; `accuracyWhenPrimaryKept` and
- * `accuracyWhenPrimaryDropped` split the answer by that. On this plant the split
- * is expected to be total — the answer is the primary's signature token — and
- * the table showing it is not a tautology but the check that the readout is on
- * the dispatch: if dropping the partner cost as much as dropping the primary,
- * the accuracy column would be measuring something other than the gate.
- */
-export function scoreMoeAnswers(model, sequences, plant, answerOf, keys, masks) {
-  const rows = new Map()
-  for (const key of keys) {
-    const perSequence = masks.get(key)
-    if (!perSequence || perSequence.length !== sequences.length) {
-      throw new Error(`the masks for ${key} do not cover every sequence`)
-    }
-    const acc = {
-      n: 0,
-      correct: 0,
-      mrr: 0,
-      positionsLostPrimary: 0,
-      keptN: 0,
-      keptCorrect: 0,
-      droppedN: 0,
-      droppedCorrect: 0,
-    }
-    sequences.forEach((sequence, i) => {
-      const { logits, routing } = run(withDispatchMask(model, perSequence[i]), sequence)
-      const report = routing.find((r) => r.organ === 'moe')
-      if (!report) return
-      for (let t = 0; t < sequence.length; t++) {
-        const truth = answerOf(sequence[t])
-        if (truth === undefined || truth < 0) continue
-        const off = t * V
-        let best = 0
-        for (let v = 1; v < V; v++) if (logits[off + v] > logits[off + best]) best = v
-        const correct = best === truth
-        acc.n++
-        if (correct) acc.correct++
-        let rank = 1
-        for (let v = 0; v < V; v++) if (v !== truth && logits[off + v] > logits[off + truth]) rank++
-        acc.mrr += 1 / rank
-
-        // Which slot the primary went to, read from the router's own report and
-        // not assumed to be slot 0, so the split cannot drift from the plant.
-        const primary = plant.primary[sequence[t]]
-        let slot = -1
-        for (let s = 0; s < report.topK; s++) {
-          if (report.assignment[t * report.topK + s] === primary) slot = s
-        }
-        if (slot >= 0 && perSequence[i][t * report.topK + slot]) {
-          acc.positionsLostPrimary++
-          acc.droppedN++
-          if (correct) acc.droppedCorrect++
-        } else {
-          acc.keptN++
-          if (correct) acc.keptCorrect++
-        }
-      }
-    })
-    rows.set(key, {
-      n: acc.n,
-      accuracy: acc.n ? acc.correct / acc.n : 0,
-      mrr: acc.n ? acc.mrr / acc.n : 0,
-      positionsLostPrimary: acc.positionsLostPrimary,
-      primaryDropRate: acc.n ? acc.positionsLostPrimary / acc.n : 0,
-      accuracyWhenPrimaryKept: acc.keptN ? acc.keptCorrect / acc.keptN : 0,
-      accuracyWhenPrimaryDropped: acc.droppedN ? acc.droppedCorrect / acc.droppedN : 0,
-      keptN: acc.keptN,
-      droppedN: acc.droppedN,
-    })
-  }
-  return rows
 }
 
 /**

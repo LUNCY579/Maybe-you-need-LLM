@@ -6,7 +6,7 @@ measurements of this foundry, on this laptop, reproducible with
 `node src/bench/run.mjs`. Where a result matches the literature, that is noted —
 and the note says "matches", not "confirms".
 
-All numbers: preset `nano` unless stated; run `2026-11-28-run01`; `results/` holds
+All numbers: preset `nano` unless stated; run `2026-11-28-run02`; `results/` holds
 the JSON. D7, D15 and D16 are the dispatch family: D7 is top-1 at `nano`, D15 is
 top-2 at `micro`, D16 scores the top-2 bucket in answers, and each says so in its
 method. Entries D1–D12 were first measured in `run11` and are re-measured in
@@ -329,7 +329,7 @@ cannot.
 ## D12 · 2026-11-27 · The whole suite costs 10¹⁰ FLOP and no GPU
 
 **Claim.** Six tasks, an ablation matrix, an arbitration study, a three-width
-sweep and a five-rung ladder cost 1.73 × 10¹⁰ FLOP of CPU arithmetic in 60
+sweep and a five-rung ladder cost 1.27 × 10¹⁰ FLOP of CPU arithmetic in 59
 measurements, zero GPU seconds and zero gradient steps.
 
 **Read.** The constraint the request imposed — CPU only, no training, no crash —
@@ -458,7 +458,7 @@ between the two rules, which would mean the bucket, not the rule, was choosing.
 
 ---
 
-## D16 · 2026-11-28 · A bucket costs the answer by taking the heavy assignment, not by taking mass
+## D16 · 2026-11-28 · A bucket costs the answer by taking the heavy assignment, and that is the whole of it
 
 **Claim.** What a capacity factor costs is decided by whether the token's heavier
 assignment survives, and neither the assignment count nor the gate mass is a
@@ -473,36 +473,39 @@ comparison is 217 (28.3%) against 11 (1.4%), on the same 424 dropped assignments
 register (signatures chosen so that no token is its own answer, since a token that
 loses both assignments keeps only its own one-hot), and a readout copies the
 register into the token block, where the logits are read. Intact, the model answers
-a token's successor at 100.0% of 768 positions against 3.2% chance. Each dispatch
-row that sheds anything is then replayed as a real forward pass with that row's
-`assignmentDropped` mask applied inside the mixture (`model.withDispatchMask`,
-`moeForward`'s `drop`): the flagged assignments contribute nothing and their gate
-mass is lost, not redistributed. 60 measures, six replays; the lossless row is not
-replayed, and a floor asserts that an empty mask is bit-identical to the intact
-pass.
+a token's successor at 100.0% of 768 positions against 3.2% chance. Each row then
+reports `positionsLostPrimary`: the tokens whose heavier assignment the bucket
+removes. That is arithmetic over the mask, and the identity behind it — accuracy is
+one minus this rate at every factor and every rule — is checked by replaying each
+row inside the forward pass (`model.withDispatchMask`, `moeForward`'s `drop`) in
+the floors, not in the suite. 59 measures.
 
-| Factor | Rule | Answers correct | MRR | Lost its primary | Correct when it survived | Correct when it did not |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0.75 | fifo | 71.7% | 0.841 | 217 (28.3%) | 100.0% | 0.0% |
-| 0.75 | heaviest first | 98.6% | 0.991 | 11 (1.4%) | 100.0% | 0.0% |
-| 1.00 | fifo | 89.7% | 0.939 | 79 (10.3%) | 100.0% | 0.0% |
-| 1.00 | heaviest first | 100.0% | 1.000 | 0 (0.0%) | 100.0% | 0.0% |
-| 1.25 | fifo | 98.2% | 0.988 | 14 (1.8%) | 100.0% | 0.0% |
-| 1.25 | heaviest first | 100.0% | 1.000 | 0 (0.0%) | 100.0% | 0.0% |
+| Factor | Rule | Answers still right | Tokens whose heavy assignment went | Assignments dropped | Gate mass dropped |
+| --- | --- | --- | --- | --- | --- |
+| 0.75 | fifo | 71.7% | 217 of 768 (28.3%) | 424 (27.6%) | 27.7% |
+| 0.75 | heaviest first | 98.6% | 11 of 768 (1.4%) | 424 (27.6%) | 15.0% |
+| 1.00 | fifo | 89.7% | 79 of 768 (10.3%) | 153 (10.0%) | 10.0% |
+| 1.00 | heaviest first | 100.0% | 0 of 768 (0.0%) | 153 (10.0%) | 4.7% |
+| 1.25 | fifo | 98.2% | 14 of 768 (1.8%) | 27 (1.8%) | 1.7% |
+| 1.25 | heaviest first | 100.0% | 0 of 768 (0.0%) | 27 (1.8%) | 0.8% |
 
 **Read.** The gate mass said 10.0% against 4.7% and could not say whether either
-was worth a wrong answer; the answer column says one costs 10.3% of them and the
-other nothing. That also corrects a reading D15 invites: 4.7% of mass bought zero
-lost answers, so mass is a proxy for the count of *heavy* assignments and not for
-the cost. The last two columns are what makes the difference attributable: every
-answer survives exactly when its heavier assignment does, which is the evidence
-that the readout sits on the dispatch and not beside it. The bucket is not doing
-the choosing — both rules shed the same 153 assignments — so the column prices the
-rule.
+was worth a wrong answer; this column says one costs 10.3% of them and the other
+nothing, so mass is a proxy for the count of *heavy* assignments and not for the
+cost. What the readout buys is the attribution, not a second statistic: it is what
+establishes that the answer is the heavy expert's, and therefore that
+`positionsLostPrimary` — and not the whole-token count — is the cost. Reviewing
+the first version of this entry settled the rest: the per-row replay of six buckets
+returned the same statement in a longer form at every row — accuracy one minus
+this rate, an MRR that took three values decided by which of the two assignments
+survived, and a kept/dropped split of 100% against 0% — so the replay became a
+floor over every row and the suite kept one derived column. The bucket is not
+doing the choosing — both rules shed the same 153 assignments — so the column
+prices the rule.
 
-**Falsified by.** A bucket whose accuracy falls where no heavier assignment was
-dropped, or a rule that keeps the heavier gate and still costs more answers than
-arrival order on the same dispatch.
+**Falsified by.** A token that loses its heavier assignment and still answers
+correctly, or one that keeps it and does not: either would mean this column is not
+the heavy assignment's survival rate.
 
 ---
 

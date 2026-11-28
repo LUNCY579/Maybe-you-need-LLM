@@ -190,16 +190,22 @@ export function moeStudy(presetName = 'nano') {
  * plant and the preset have to agree about the expert count, and a run of a
  * top-2 plant on a top-1 preset would silently measure the selection rule.
  *
- * The second half of the study is what a bucket costs the *answer*. The routing
- * report says which assignments a policy removes; it cannot say what the model
- * then says, and no reading of the gate mass can settle it. So the experts are
- * given something to say — `synth.plantAnswerExperts` makes expert `e` answer
- * with its signature token — and the model's logits are read as a next-token
- * answer. Every row of the dispatch table that sheds anything is then replayed
- * as a real forward pass with that row's mask applied inside the mixture, and the
- * accuracy is measured. Rows that shed nothing are not replayed: their mask is
- * empty, and a floor asserts the empty mask reproduces the intact logits exactly,
- * so the identity is checked rather than assumed.
+ * The second half of the study is what a bucket costs the *answer*, and it is
+ * deliberately thin. `synth.plantAnswerExperts` gives each expert a signature
+ * token in the answer register, so the mixture's expert outputs are a next-token
+ * vote and the intact accuracy is a real number (100.0% of 768 against 3.2%
+ * chance). Each row then reports `positionsLostPrimary`: the tokens whose heavier
+ * assignment the bucket removed.
+ *
+ * That column is arithmetic over the mask, and it is here only because the
+ * readout established which assignment the answer needs. A review of the first
+ * version of this — which replayed every row inside the forward pass and printed
+ * accuracy, MRR and a kept/dropped split — found that all three were exact
+ * functions of the same two survival bits: accuracy was one minus the
+ * primary-loss rate at every factor and rule, and MRR took three values decided
+ * by which of the two assignments survived. Replaying six rows to restate a
+ * count cost a quarter of the suite, so the replays moved into the floors, which
+ * check the identity against the model's own logits on the same plant.
  */
 export function moeTop2Study(presetName = 'micro') {
   const cfg = { ...preset(presetName), latentRank: 0 }
@@ -226,36 +232,16 @@ export function moeTop2Study(presetName = 'micro') {
   const answerOf = (id) => (primary[id] >= 0 ? answers[primary[id]] : -1)
   const perSequence = prefillFlops(model, 64)
   const { value } = measure('moe:top2', perSequence * sequences.length, () =>
-    T.evaluateMoe(model, sequences, classes, { primary, secondary }, { answerOf, collectMasks: true }),
+    T.evaluateMoe(model, sequences, classes, { primary, secondary }, { answerOf }),
   )
-  const { masks, ...evaluated } = value
-
-  const replayKeys = []
-  const collect = (rule, rows) => {
-    for (const row of rows) if (row.assignmentsDropped > 0) replayKeys.push(`${rule}:${row.factor}`)
-  }
-  collect('fifo', evaluated.dispatch.rows)
-  if (evaluated.dispatch.heaviest) collect('heaviest', evaluated.dispatch.heaviest.rows)
-  const replay = replayKeys.length
-    ? measure('moe:top2:answer', perSequence * sequences.length * replayKeys.length, () =>
-        T.scoreMoeAnswers(model, sequences, { primary }, answerOf, replayKeys, masks),
-      )
-    : { value: new Map(), seconds: 0 }
-  const attach = (rule, rows) => rows.map((row) => ({ ...row, answer: replay.value.get(`${rule}:${row.factor}`) ?? null }))
-  evaluated.dispatch.rows = attach('fifo', evaluated.dispatch.rows)
-  if (evaluated.dispatch.heaviest) {
-    evaluated.dispatch.heaviest.rows = attach('heaviest', evaluated.dispatch.heaviest.rows)
-  }
-
   return {
     preset: presetName,
     experts: cfg.moeExperts,
     topK: cfg.moeTopK,
     classes: classes.map((c) => c.join('')),
     answers: answers.map((id) => VOCAB[id]),
-    answerRule: "a token's successor is its primary expert's signature token",
-    ...evaluated,
-    answeredRows: replayKeys.length,
+    answerRule: "a token's successor is its primary expert's signature token; the answer cost of a bucket is the tokens whose heavier assignment went",
+    ...value,
     denseFlopsPerToken: A.flopsPerToken(model, 64).total,
     params: A.paramBreakdown(model).total,
   }

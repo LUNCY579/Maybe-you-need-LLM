@@ -41,7 +41,7 @@ append-only: a run that is later contradicted stays visible.
 | --- | --- | --- |
 | GPU seconds | **0** | the run aborts if `CUDA_VISIBLE_DEVICES` or its peers expose an accelerator |
 | FLOPs per forward | 6 × 10⁹ | a config that would exceed it is refused *before* the arithmetic |
-| FLOPs per run | 4 × 10¹⁰ | the whole suite uses 1.73 × 10¹⁰ in 60 measurements |
+| FLOPs per run | 4 × 10¹⁰ | the whole suite uses 1.27 × 10¹⁰ in 59 measurements |
 | Wall clock per measurement | 120 s | a measurement that slow is a bug |
 | RSS | 1200 MiB | this laptop runs other things; the suite peaks at 72 MiB |
 
@@ -134,8 +134,9 @@ the tokens left with one are reported separately, because at top-2 they differ. 
 applied to the assignments the organ actually made (`capacityDrops`), never inside
 the organ's own pass, so the dispatch the model computed and the cost of a capacity
 policy are reported side by side instead of one hiding the other; at top-2 the
-study then *replays* the pass with that rule's mask, which is how the cost is
-measured in answers and not only in mass. Factors above
+study also prices the cost in answers: the tokens whose heavier assignment the
+bucket removes, an identity the test file checks by replaying every row inside the
+forward pass. Factors above
 the smallest lossless one are not tabulated: a bucket wider than the widest
 expert load cannot differ from the lossless row, and printing it would be the same
 row twice.
@@ -232,36 +233,38 @@ readout copies the register into the token block. The rule is then a real
 next-token function — a token's successor is its primary expert's signature — and
 the intact model answers it at 100.0% of 768 positions against 3.2% chance.
 
-Every row of the table above that sheds anything is replayed as a real forward
-pass with that row's mask applied inside the mixture: the flagged assignments
-contribute nothing, and their gate mass is lost rather than redistributed. Six
-replays, 60 measurements in the run. A row that sheds nothing is not replayed —
-its mask is empty, and a floor asserts an empty mask reproduces the intact logits
-bit for bit.
+Each row then reports `positionsLostPrimary`, the tokens whose heavier assignment
+the bucket removes. On this plant a token is cost an answer exactly when that
+assignment went, and the identity — accuracy is one minus this rate at every factor
+and rule, with no token that keeps its heavy assignment wrong — is checked by
+replaying every row inside the forward pass in the test file rather than by
+replaying it here. 59 measurements in the run.
 
-| Factor | Rule | Answers correct | MRR | Lost its primary | Correct when it survived | Correct when it did not |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0.75 | fifo | 71.7% (551 of 768) | 0.841 | 217 (28.3%) | 100.0% | 0.0% |
-| 0.75 | heaviest first | 98.6% (757 of 768) | 0.991 | 11 (1.4%) | 100.0% | 0.0% |
-| 1.00 | fifo | 89.7% (689 of 768) | 0.939 | 79 (10.3%) | 100.0% | 0.0% |
-| 1.00 | heaviest first | 100.0% (768 of 768) | 1.000 | 0 (0.0%) | 100.0% | 0.0% |
-| 1.25 | fifo | 98.2% (754 of 768) | 0.988 | 14 (1.8%) | 100.0% | 0.0% |
-| 1.25 | heaviest first | 100.0% (768 of 768) | 1.000 | 0 (0.0%) | 100.0% | 0.0% |
+| Factor | Rule | Answers still right | Tokens whose heavy assignment went | Assignments dropped | Gate mass dropped |
+| --- | --- | --- | --- | --- | --- |
+| 0.75 | fifo | 71.7% | 217 of 768 (28.3%) | 424 (27.6%) | 27.7% |
+| 0.75 | heaviest first | 98.6% | 11 of 768 (1.4%) | 424 (27.6%) | 15.0% |
+| 1.00 | fifo | 89.7% | 79 of 768 (10.3%) | 153 (10.0%) | 10.0% |
+| 1.00 | heaviest first | 100.0% | 0 of 768 (0.0%) | 153 (10.0%) | 4.7% |
+| 1.25 | fifo | 98.2% | 14 of 768 (1.8%) | 27 (1.8%) | 1.7% |
+| 1.25 | heaviest first | 100.0% | 0 of 768 (0.0%) | 27 (1.8%) | 0.8% |
 
 **Read.** At factor 1.00 arrival order costs 79 of 768 answers (10.3%) and keeping
 the heavier assignment first costs none, on the same 153 dropped assignments. The
 gate-mass column said 10.0% against 4.7% and could not say whether either was
-worth a wrong answer; the answer column says one is worth 10.3% of them and the
-other nothing at all. That also corrects a reading the mass column invites: 4.7%
-of mass bought zero lost answers, because every assignment heaviest-first sheds is
-the partner's, and the answer is the primary's. Mass is a proxy for the count of
+worth a wrong answer; this one says one is worth 10.3% of them and the other
+nothing at all. It also corrects a reading the mass column invites: 4.7% of mass
+bought zero lost answers, because every assignment heaviest-first sheds is the
+partner's, and the answer is the heavy expert's. Mass is a proxy for the count of
 *heavy* assignments, not for the cost.
 
-The last two columns are what make the difference attributable rather than
-correlational: every position whose heavier assignment survived answers correctly
-and every position that lost it answers wrongly. So the accuracy is a measurement
-of the dispatch, not of the readout — and it is a measurement of the *rule*, since
-the bucket and the number of assignments it sheds are identical under both.
+What the readout buys is the attribution, not a second statistic, and the first
+version of this table overpaid for it: a replay of all six buckets printed
+accuracy, MRR and a kept/dropped split, and all three turned out to be exact
+functions of the same two survival bits — accuracy one minus the primary-loss
+rate, MRR taking three values decided by which assignment survived. The replay is
+now a floor over every row, and the column above is derived from the mask the
+dispatch already computed.
 
 **What it can show.** That the dispatch mechanism is exact, what selectivity
 costs, and what a capacity policy would throw away to buy it; at top-2, that the

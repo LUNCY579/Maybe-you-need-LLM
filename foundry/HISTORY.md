@@ -144,20 +144,37 @@ arrival order misanswers 79 of 768 (10.3%) while heaviest-first misanswers none,
 although it still sheds 4.7% of the gate mass — every assignment it sheds is the
 partner's, and the answer is the primary's. At 0.75 the same comparison is 217
 (28.3%) against 11 (1.4%). Every answer survives exactly when its heavier
-assignment does (100.0% against 0.0%), which is what makes the column a measurement
-of the dispatch rather than of the readout. The lossless row is not replayed: its
-mask is empty, and a floor asserts an empty mask is bit-identical to the intact
-pass.
+assignment does (100.0% against 0.0%). The lossless row is not replayed: its mask
+is empty, and a floor asserts an empty mask is bit-identical to the intact pass.
 
-**Result (`2026-11-28-run01`, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
+**Reviewed, and cut back.** That first version replayed every bucket row inside the
+forward pass and printed three columns: accuracy, MRR, and the kept/dropped split.
+A review with fresh eyes asked what the columns were, and the answer was the same
+statement three times. Splitting the 768 positions by which assignment survived
+gives, at factor 0.75 under arrival order, 479 of 479 and 72 of 72 correct when the
+heavy assignment lived, and 0 of 82 and 0 of 135 when it did not; MRR took three
+values (1, ½, ⅓) decided by the same two bits; and the accuracy was one minus the
+heavy-assignment loss rate at every row of both rules. So the six replays — a
+quarter of the suite, 4.5 × 10⁹ FLOP — bought a restatement of the mask. They moved
+into the floor, which now replays every tabulated row of both rules and asserts
+that accuracy is one minus the heavy-assignment loss rate, that no token which
+keeps it loses the answer and none which loses it keeps the answer, and that a row
+shedding only partners still answers everything. The suite keeps one derived
+column plus the intact accuracy, and drops MRR, the split and the kept/dropped
+counts. The run got cheaper, not weaker: 1.73 → 1.27 × 10¹⁰ FLOP and 60 → 59
+measurements, and what the readout still buys is the attribution — it is what
+establishes that the cost is the *heavy* assignment and not the token.
+
+**Result (`2026-11-28-run02`, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
 pairs' distance, depth exact at 100% with max error 0.000, dispatch pure at 100%
 for 40% of dense FLOPs, cached decode identical to prefill (0.00e+0), and on the
 collision task 100% disagreement with the policy at 100% and the sum at 100% *only*
 while its gain ratio stays under 2 (0% at 2 and 4, where the policy stays at 100%).
 The sum keeps 56.5% of its vote mass on the answer it gives; the policy keeps
-82.6%. At top-2 the bucket is priced in answers as well as in mass: 89.7% of 768
-answers stay right under arrival order at a factor of 1.00 against 100.0% under
-heaviest-first. Suite cost 1.73 × 10¹⁰ FLOP in 60 measurements, 0 GPU seconds.
+82.6%. At top-2 the bucket is priced in answers: 10.3% of 768 answers are lost
+under arrival order at a factor of 1.00 against 0.0% under heaviest-first, on the
+same 153 dropped assignments. Suite cost 1.27 × 10¹⁰ FLOP in 59 measurements, 0
+GPU seconds.
 
 **Tests.** 30 passing: ten invariants (online softmax, cached decode, cached
 decode through the fused pair, causality, equal-parameter ablation, latent KV at
@@ -168,10 +185,10 @@ two gates are unequal; that the two drop rules shed the same count while losing
 different gate mass; that dropping the heavier assignment turns every answer into
 the partner's token, while no token is its own answer; and that an empty mask is
 bit-identical to the intact pass and a replayed bucket costs an answer exactly
-when it takes the primary.
+when it takes the primary, at every tabulated row of both drop rules.
 
 **Recorded.** `results/2026-11-27-run26..run46.{json,md}` and
-`results/2026-11-28-run01.{json,md}`. Runs 26, 28 and 30 are
+`results/2026-11-28-run01..run02.{json,md}`. Runs 26, 28 and 30 are
 kept although two of them hold the cache bug and one an unequal parameter table:
 they are the runs in which the errors were visible.
 

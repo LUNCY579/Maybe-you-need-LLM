@@ -20,7 +20,8 @@ including the ones that are wrong.
 | `run44` | superseded by `run46` | the same top-1 numbers, before the top-2 dispatch study existed |
 | `run45` | superseded by `run46` | the top-2 study as first printed: one drop rule, so its gate-mass column still repeated the assignment count (the same shape of mistake as `run43`) |
 | `run46` | superseded by `2026-11-28-run01` | the top-2 dispatch study without an answer readout: it counted the assignments and weighed the gate mass, and could not say what a drop cost the answer |
-| `2026-11-28-run01` | **current, `nano` + `micro`** | the suite as v0.2 ships it, plus the capacity counterfactual: the bucket is replayed inside the forward pass, so every factor is scored in answers as well as counted. The first run of a new day, so its number restarts at 01 |
+| `2026-11-28-run01` | superseded by `2026-11-28-run02` | the answer cost as first delivered: every bucket row replayed inside the forward pass, printing accuracy, MRR and a kept/dropped split — all three exact functions of which assignments survived, so the replays bought a restatement |
+| `2026-11-28-run02` | **current, `nano` + `micro`** | the same numbers with the instrument cut to what they support: one answer-cost column derived from the mask, the intact accuracy measured, and the identity checked by a replay over every row in the test file |
 | `run39` | **current, `micro`** | the same suite at d = 160, including the arbitration study |
 | the `--sizes` / `--ablations` runs (no `.md`) | partial | a partial study writes a JSON only: no Markdown, no ledger row, because it is not a comparable run |
 

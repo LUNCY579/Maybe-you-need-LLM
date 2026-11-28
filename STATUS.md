@@ -52,7 +52,7 @@ standalone) and the work below does not touch a single file it covers.
 | Dated discoveries (16) | done | `foundry/docs/DISCOVERIES.md` |
 | History and append-only run ledger | done | `foundry/HISTORY.md`, `foundry/results/ledger.md` |
 
-**Headline measurements** (preset `nano`, run `2026-11-28-run01`):
+**Headline measurements** (preset `nano`, run `2026-11-28-run02`):
 
 | Measure | Result |
 | --- | --- |
@@ -66,10 +66,10 @@ standalone) and the work below does not touch a single file it covers.
 | Sparse dispatch against a planted rule | 100% purity, 1.60× imbalance, 40% of dense FLOPs |
 | The same dispatch under a capacity factor of 1.00 | **11.2% of tokens dropped** (86 of 768), 17.2% and 19.0% of the two large classes; lossless at 2.00 |
 | The same dispatch at top-2 (`micro`, 8 experts), two drop rules | the same **153 of 1,536 assignments** dropped under either rule; **10.0%** of the gate mass lost under arrival order against **4.7%** under heaviest-first, **34 tokens left with no expert against none** |
-| What that bucket costs the answer (mask replayed inside the forward pass) | arrival order **89.7% of 768** answers right at factor 1.00 against **100.0%** for heaviest-first; every wrong answer the one whose heavier assignment went, every answer whose heavier assignment survived right |
+| What that bucket costs the answer | arrival order **10.3% of 768 answers** (79) lost at factor 1.00 against **0.0%** for heaviest-first, on the same 153 dropped assignments; the cost is the tokens whose heavy assignment went, and the replay that checks it is a floor |
 | Cached decode vs full prefill | 0.00e+0 difference |
 | Cache at 8k / 32k tokens | 43 KB / 43 KB — flat, which is the point of the organ mix |
-| Whole suite | 1.73 × 10¹⁰ FLOP in 60 measurements, **0 GPU seconds**, 0 gradient steps |
+| Whole suite | 1.27 × 10¹⁰ FLOP in 59 measurements, **0 GPU seconds**, 0 gradient steps |
 
 **Budget compliance.** No GPU work of any kind: no CUDA runtime is linked, and
 `src/guard.mjs` aborts the run if an accelerator is exposed to the process. No
