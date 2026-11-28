@@ -134,6 +134,22 @@ export function makeModel({ cfg, blocks, embed, finalGain, readout }) {
   return model
 }
 
+/**
+ * The same weights with a capacity mask on the mixture's assignments.
+ *
+ * A bucket's effect on the answer cannot be read off the routing report: the
+ * report says which assignments the policy would remove, not what the model then
+ * says. This returns a model that differs from the given one in one array — the
+ * mixture skips the flagged assignments — so the counterfactual is a real
+ * forward pass through the same code and not a re-derivation inside a study.
+ */
+export function withDispatchMask(model, drop) {
+  return {
+    ...model,
+    blocks: model.blocks.map((block) => (block.organ === 'moe' ? { ...block, drop } : block)),
+  }
+}
+
 export function newCaches(model) {
   return model.blocks.map((block) => {
     switch (block.organ) {
@@ -160,7 +176,7 @@ function organForward(block, h, T, d, cfg, cache, register) {
     case 'conv':
       return { out: convForward(h, T, d, block.W, cfg, cache), routing: null }
     case 'moe': {
-      const result = moeForward(h, T, d, block.W, cfg)
+      const result = moeForward(h, T, d, block.W, cfg, block.drop ?? null)
       return { out: result.out, routing: result.routing }
     }
     case 'hybrid':

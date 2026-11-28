@@ -41,7 +41,7 @@ append-only: a run that is later contradicted stays visible.
 | --- | --- | --- |
 | GPU seconds | **0** | the run aborts if `CUDA_VISIBLE_DEVICES` or its peers expose an accelerator |
 | FLOPs per forward | 6 × 10⁹ | a config that would exceed it is refused *before* the arithmetic |
-| FLOPs per run | 4 × 10¹⁰ | the whole suite uses 1.27 × 10¹⁰ in 59 measurements |
+| FLOPs per run | 4 × 10¹⁰ | the whole suite uses 1.73 × 10¹⁰ in 60 measurements |
 | Wall clock per measurement | 120 s | a measurement that slow is a bug |
 | RSS | 1200 MiB | this laptop runs other things; the suite peaks at 72 MiB |
 
@@ -131,9 +131,11 @@ again at `micro` on a top-2 pair plant, where each token owns two experts: there
 the bucket is filled under two drop rules (arrival order, and heaviest gate
 first), and the gate mass thrown away, the tokens left with no expert at all and
 the tokens left with one are reported separately, because at top-2 they differ. The capacity rule is
-applied to the assignments the organ actually made (`capacityDrops`), not inside
-the forward pass, so the answer the model computed and the cost of a capacity
-policy are reported side by side instead of one hiding the other. Factors above
+applied to the assignments the organ actually made (`capacityDrops`), never inside
+the organ's own pass, so the dispatch the model computed and the cost of a capacity
+policy are reported side by side instead of one hiding the other; at top-2 the
+study then *replays* the pass with that rule's mask, which is how the cost is
+measured in answers and not only in mass. Factors above
 the smallest lossless one are not tabulated: a bucket wider than the widest
 expert load cannot differ from the lossless row, and printing it would be the same
 row twice.
@@ -219,12 +221,55 @@ twice. The mass column earns its place only where the rule can see the gate —
 which is the comparison this table draws, and which at top-1 cannot exist at all,
 because every gate is 1.
 
+### What the bucket costs the answer
+
+A count of drops and a weight of lost mass are both proxies, and this study is
+about which proxy to trust. So the top-2 experts are also given something to say:
+`synth.plantAnswerExperts` makes expert `e` write a signature token into the answer
+register (chosen so that no token is its own answer — a token whose bucket drops
+both assignments keeps only its own one-hot, and would otherwise look free), and a
+readout copies the register into the token block. The rule is then a real
+next-token function — a token's successor is its primary expert's signature — and
+the intact model answers it at 100.0% of 768 positions against 3.2% chance.
+
+Every row of the table above that sheds anything is replayed as a real forward
+pass with that row's mask applied inside the mixture: the flagged assignments
+contribute nothing, and their gate mass is lost rather than redistributed. Six
+replays, 60 measurements in the run. A row that sheds nothing is not replayed —
+its mask is empty, and a floor asserts an empty mask reproduces the intact logits
+bit for bit.
+
+| Factor | Rule | Answers correct | MRR | Lost its primary | Correct when it survived | Correct when it did not |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.75 | fifo | 71.7% (551 of 768) | 0.841 | 217 (28.3%) | 100.0% | 0.0% |
+| 0.75 | heaviest first | 98.6% (757 of 768) | 0.991 | 11 (1.4%) | 100.0% | 0.0% |
+| 1.00 | fifo | 89.7% (689 of 768) | 0.939 | 79 (10.3%) | 100.0% | 0.0% |
+| 1.00 | heaviest first | 100.0% (768 of 768) | 1.000 | 0 (0.0%) | 100.0% | 0.0% |
+| 1.25 | fifo | 98.2% (754 of 768) | 0.988 | 14 (1.8%) | 100.0% | 0.0% |
+| 1.25 | heaviest first | 100.0% (768 of 768) | 1.000 | 0 (0.0%) | 100.0% | 0.0% |
+
+**Read.** At factor 1.00 arrival order costs 79 of 768 answers (10.3%) and keeping
+the heavier assignment first costs none, on the same 153 dropped assignments. The
+gate-mass column said 10.0% against 4.7% and could not say whether either was
+worth a wrong answer; the answer column says one is worth 10.3% of them and the
+other nothing at all. That also corrects a reading the mass column invites: 4.7%
+of mass bought zero lost answers, because every assignment heaviest-first sheds is
+the partner's, and the answer is the primary's. Mass is a proxy for the count of
+*heavy* assignments, not for the cost.
+
+The last two columns are what make the difference attributable rather than
+correlational: every position whose heavier assignment survived answers correctly
+and every position that lost it answers wrongly. So the accuracy is a measurement
+of the dispatch, not of the readout — and it is a measurement of the *rule*, since
+the bucket and the number of assignments it sheds are identical under both.
+
 **What it can show.** That the dispatch mechanism is exact, what selectivity
-costs, and what a capacity policy would throw away to buy it; at top-2, also that
-the rule which fills a bucket — not the bucket — decides about half of what the
-drop costs in gate mass. **What it cannot show.** That a learned router would find the classes, or what a dropped token
-costs in accuracy — the dropped path's effect on the answer is not measured here,
-because the readout is the routing decision and not the logits.
+costs, and what a capacity policy would throw away to buy it; at top-2, that the
+rule which fills a bucket — not the bucket — decides about half of what the drop
+costs in gate mass, and *all* of what it costs in answers. **What it cannot show.** That a learned router would find the classes, what a
+better drop rule than these two would buy, or that this answer rule — a plant's
+signature map — is representative of language. It prices two policies on one
+constructed dispatch, which is a price list, not a search.
 
 ---
 

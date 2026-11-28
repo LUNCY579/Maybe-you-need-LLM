@@ -170,6 +170,8 @@ function renderMarkdown(report, runId) {
           ['Primary gate share, min / max', `${pct(m2.primaryGateShare.min)} / ${pct(m2.primaryGateShare.max)}`],
           ['Active FLOPs / dense FLOPs', pct(m2.activeFlopsFraction)],
           ['Smallest capacity factor that drops nothing', cap2.losslessFactor.toFixed(2)],
+          ['Answer per expert', m2.answers.join(' · ')],
+          ['Intact answer accuracy', `${pct(m2.answerReadout.accuracy)} · MRR ${m2.answerReadout.mrr.toFixed(2)} of ${num(m2.answerReadout.n)} positions (chance ${pct(m2.answerReadout.chance)})`],
         ],
       ),
     )
@@ -222,6 +224,77 @@ function renderMarkdown(report, runId) {
           `${pct(atOne2.massDropRate)} of the routed gate mass; ${num(atOne2.tokensDropped)} tokens lose both experts and ` +
           `${num(atOne2.tokensPartial)} lose one of two.`,
       )
+    }
+
+    // The bucket's cost in answers. Every row above is also a second forward
+    // pass: the same weights, the same sequences, and that row's mask applied
+    // inside the mixture, so the logits are the ones the deployed model gives.
+    const answerRows = []
+    for (const factor of cap2.factors) {
+      for (const [label, rows] of byRule) {
+        const r = rows.find((x) => x.factor === factor)
+        if (!r.answer) continue
+        answerRows.push([
+          factor.toFixed(2),
+          label,
+          `${num(Math.round(r.answer.accuracy * r.answer.n))} of ${num(r.answer.n)} (${pct(r.answer.accuracy)})`,
+          r.answer.mrr.toFixed(3),
+          `${num(r.answer.positionsLostPrimary)} (${pct(r.answer.primaryDropRate)})`,
+          pct(r.answer.accuracyWhenPrimaryKept),
+          pct(r.answer.accuracyWhenPrimaryDropped),
+        ])
+      }
+    }
+    if (answerRows.length > 0) {
+      const wrongOf = (a) => Math.round((1 - a.accuracy) * a.n)
+      const oneFifo = cap2.rows.find((r) => r.factor === 1)?.answer
+      const oneHeavy = cap2.heaviest?.rows.find((r) => r.factor === 1)?.answer
+      const tight = cap2.rows[0]
+      const tightHeavy = cap2.heaviest?.rows[0]
+      parts.push('')
+      parts.push('### What the bucket costs the answer')
+      parts.push('')
+      parts.push(
+        `Each row of the table above is also a real forward pass: the same weights, the same sequences, and that row's mask applied ` +
+          `inside the mixture — the flagged assignments contribute nothing and the gate mass they carried is lost, not redistributed. ` +
+          `The model is answering a next-token rule the plant installs (a token's successor is its primary expert's signature token, ` +
+          `${m2.answers.join(' · ')} at the ${m2.experts} experts), so the intact model answers ${pct(m2.answerReadout.accuracy)} of ` +
+          `${num(m2.answerReadout.n)} positions at ${pct(m2.answerReadout.chance)} chance.`,
+      )
+      parts.push('')
+      parts.push(
+        table(
+          ['Factor', 'Rule', 'Answers correct', 'MRR', 'Positions that lost their primary', 'Correct when it survived', 'Correct when it did not'],
+          answerRows,
+        ),
+      )
+      const losslessAnswer = cap2.rows.find((r) => r.factor === cap2.losslessFactor)
+      parts.push('')
+      parts.push(
+        `The lossless row (${cap2.losslessFactor.toFixed(2)}${losslessAnswer && !losslessAnswer.answer ? ', not replayed' : ''}) drops no ` +
+          `assignment, so its mask is empty and its answer is the intact one; a floor asserts that an empty mask reproduces the logits ` +
+          `bit for bit, which is what licenses the omission.`,
+      )
+      if (oneFifo && oneHeavy) {
+        parts.push('')
+        parts.push(
+          `At factor 1.00 arrival order costs ${num(wrongOf(oneFifo))} of ${num(oneFifo.n)} answers ` +
+            `(${pct(1 - oneFifo.accuracy)}) and keeping the heavier assignment first costs ${num(wrongOf(oneHeavy))} ` +
+            `(${pct(1 - oneHeavy.accuracy)}), although it still sheds ${pct(heavy2.massDropRate)} of the routed gate mass. ` +
+            `That is what the mass column alone could not say: the mass it sheds is the partner's, and the answer does not need the ` +
+            `partner. At ${tight.factor.toFixed(2)} the same two rules cost ${num(wrongOf(tight.answer))} (${pct(1 - tight.answer.accuracy)}) ` +
+            `against ${num(wrongOf(tightHeavy.answer))} (${pct(1 - tightHeavy.answer.accuracy)}), on the same ${num(tight.assignmentsDropped)} ` +
+            `dropped assignments.`,
+        )
+        parts.push('')
+        parts.push(
+          `The last two columns are what makes that attributable rather than correlational: every position whose heavier assignment ` +
+            `survived answers correctly (${pct(oneFifo.accuracyWhenPrimaryKept)}) and every position that lost it answers wrongly ` +
+            `(${pct(oneFifo.accuracyWhenPrimaryDropped)}). The accuracy column is therefore a measurement of the dispatch, not of the ` +
+            `readout — and a factor that sheds ${pct(atOne2.assignmentDropRate)} of the assignments costs ${pct(1 - oneFifo.accuracy)} ` +
+            `of the answers under one rule and ${pct(1 - oneHeavy.accuracy)} under the other.`,
+        )
+      }
     }
   }
   parts.push('')

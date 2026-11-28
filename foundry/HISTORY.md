@@ -91,7 +91,9 @@ imbalance costs half again the capacity in headroom. The cost of buying it back
 is measured too: served FLOPs fall from 40.0% of dense to 35.5%. The rule is
 applied to the assignments the organ made, never inside the forward pass, so the
 answer the model computed still exists and the policy stays visible as a policy.
-What is not measured: what a dropped token costs the answer.
+What is not measured there: what a dropped token costs the answer — at top-1 every
+assignment carries the whole token, so the count is the cost and the top-2 study
+below is where a token has two assignments to lose.
 
 **Cut from that table.** Two of its columns could not say anything. At top-1
 every gate normalises to 1, so the gate mass a bucket drops was the token count
@@ -125,23 +127,51 @@ column is not over-read: under a rule that ignores the gate the mass rate is the
 count rate (27.6% against 27.7% at factor 0.75), because every token's two gates
 sum to 1. The column has content only where the rule can see the gate.
 
-**Result (run46, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
+**The cost of a bucket, in answers.** That table still named its own gap: the gate
+mass is a proxy, and nothing in it says whether a dropped assignment costs the
+model an answer. Closing it took a readout on the dispatch and a counterfactual
+forward pass. `plantAnswerExperts` gives each expert a signature token in the
+answer register and a readout that copies the register into the token block, so the
+mixture's expert outputs become a next-token vote; the signatures are chosen so no
+token is its own answer, because a token that loses both assignments keeps only its
+own one-hot and would otherwise be right by accident. Intact, the model answers a
+token's successor at 100.0% of 768 positions against 3.2% chance. Then every row of
+the dispatch table that sheds anything is replayed as a real forward pass with that
+row's mask applied inside the mixture (`drop` on `moeForward`, `withDispatchMask`
+in the model): the flagged assignments contribute nothing and their gate mass is
+lost, not redistributed. The answer is not a rescoring of the mass. At factor 1.00
+arrival order misanswers 79 of 768 (10.3%) while heaviest-first misanswers none,
+although it still sheds 4.7% of the gate mass — every assignment it sheds is the
+partner's, and the answer is the primary's. At 0.75 the same comparison is 217
+(28.3%) against 11 (1.4%). Every answer survives exactly when its heavier
+assignment does (100.0% against 0.0%), which is what makes the column a measurement
+of the dispatch rather than of the readout. The lossless row is not replayed: its
+mask is empty, and a floor asserts an empty mask is bit-identical to the intact
+pass.
+
+**Result (`2026-11-28-run01`, `nano`).** Induction 100% (rule oracle 100%), retrieval 100% to 24
 pairs' distance, depth exact at 100% with max error 0.000, dispatch pure at 100%
 for 40% of dense FLOPs, cached decode identical to prefill (0.00e+0), and on the
 collision task 100% disagreement with the policy at 100% and the sum at 100% *only*
 while its gain ratio stays under 2 (0% at 2 and 4, where the policy stays at 100%).
 The sum keeps 56.5% of its vote mass on the answer it gives; the policy keeps
-82.6%. Suite cost 1.27 × 10¹⁰ FLOP in 59 measurements, 0 GPU seconds.
+82.6%. At top-2 the bucket is priced in answers as well as in mass: 89.7% of 768
+answers stay right under arrival order at a factor of 1.00 against 100.0% under
+heaviest-first. Suite cost 1.73 × 10¹⁰ FLOP in 60 measurements, 0 GPU seconds.
 
-**Tests.** 28 passing: ten invariants (online softmax, cached decode, cached
+**Tests.** 30 passing: ten invariants (online softmax, cached decode, cached
 decode through the fused pair, causality, equal-parameter ablation, latent KV at
 full rank, cache flatness, finiteness, the register-map width check, the budget),
-sixteen circuit floors, two kernel-algorithm checks. Two of the floors are new and
-belong to the pair plant: that every token's assignment pair is the planted one
-and its two gates are unequal, and that the two drop rules shed the same count
-while losing different gate mass.
+eighteen circuit floors, two kernel-algorithm checks. Four of the floors belong to
+the dispatch plants: that every token's assignment pair is the planted one and its
+two gates are unequal; that the two drop rules shed the same count while losing
+different gate mass; that dropping the heavier assignment turns every answer into
+the partner's token, while no token is its own answer; and that an empty mask is
+bit-identical to the intact pass and a replayed bucket costs an answer exactly
+when it takes the primary.
 
-**Recorded.** `results/2026-11-27-run26..run46.{json,md}`. Runs 26, 28 and 30 are
+**Recorded.** `results/2026-11-27-run26..run46.{json,md}` and
+`results/2026-11-28-run01.{json,md}`. Runs 26, 28 and 30 are
 kept although two of them hold the cache bug and one an unequal parameter table:
 they are the runs in which the errors were visible.
 

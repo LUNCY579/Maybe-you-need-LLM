@@ -32,7 +32,7 @@
  * against.
  */
 
-import { matrix, logit, orthogonal } from './linalg.mjs'
+import { matrix, logit, orthogonal, rmsNormInto, silu } from './linalg.mjs'
 import { V, TOKEN, preset, registerFor, makeModel } from './model.mjs'
 import { neutralLinear } from './organs/linear.mjs'
 import { neutralAttention, circuitAttention } from './organs/attention.mjs'
@@ -331,13 +331,16 @@ export function plantClassRouter(cfg, register, classes) {
  * token's routed weight; one that drops a partner drops a little. That is the
  * difference the gate-mass column reports and the assignment count cannot.
  *
- * One correction makes those logits the logits the router computes. The router
- * reads the RMS-normalised residual, and a one-hot token under that normaliser
- * arrives at its own dimension as `1 / sqrt(1/d + eps)` — about 12.6 at d = 160,
- * which would saturate every sigmoid in the table above. The weights are
- * therefore written at `logit * sqrt(1/d + eps)`, the exact inverse of the
- * normaliser, so the routing is a function of the logits named here and not of
- * whatever width the preset happens to have.
+ * One correction keeps those logits off the sigmoid's rails. The router reads
+ * the RMS-normalised residual, and a one-hot token arrives there at `sqrt(d/2)`
+ * — about 8.9 at d = 160 — because the residual carries the constant-1 bias
+ * channel beside the identity, which would saturate every sigmoid in the table
+ * above. The weights are therefore written at `logit * sqrt(1/d + eps)`: the
+ * inverse of the normaliser's eps-free part, a factor of √2 short of the gain it
+ * actually applies, so the logits the router compares are the ones named here
+ * over √2. That is enough to keep the planted pair strictly ahead of the demoted
+ * field, and the shares this table predicts for that effective pair — 62.7% to
+ * 79.5% of a token's routed weight — are the shares a run measures.
  *
  * Returns the weights and the per-token expectation, so the study checks the
  * forward pass against the plant instead of against its own arithmetic.
@@ -370,4 +373,88 @@ export function plantPairRouter(cfg, register, classes) {
     })
   })
   return { W, primary, secondary }
+}
+
+/**
+ * One signature token per expert, and no token is its own answer.
+ *
+ * The second condition is not a refinement, it is what makes the accuracy a
+ * measurement. A token whose bucket drops both assignments keeps only its own
+ * one-hot in the residual, so the model answers the token itself; if that token
+ * were the answer its signature expert names, the drop would look free for
+ * exactly those tokens. Choosing the signatures away from their own owner
+ * removes the accident, and the first pool entry that satisfies both conditions
+ * is taken so the choice is a rule and not a search.
+ */
+export function answerSignatures(primary, experts) {
+  const pool = 'abcdefghijklmnopqrstuvwxyz'.split('').map((name) => TOKEN[name])
+  const used = new Set()
+  const answers = []
+  for (let e = 0; e < experts; e++) {
+    const pick = pool.find((id) => primary[id] !== e && !used.has(id))
+    if (pick === undefined) throw new Error(`no signature token left for expert ${e}`)
+    used.add(pick)
+    answers.push(pick)
+  }
+  return answers
+}
+
+/**
+ * The answer readout: make the mixture's expert outputs a next-token vote.
+ *
+ * The router studies above can say which expert a token went to and how much
+ * gate mass it carried there. They cannot say what the model *answered*, because
+ * the experts were left neutral and the readout empty — the routing report was
+ * the whole output. This plants an answer: expert `e` writes a unit into the
+ * answer register at `answers[e]`, and a readout copies the answer register into
+ * the token block at `gain`, where the logits are read. A token served by its
+ * pair therefore answers its primary expert's token, weighted by the two gates,
+ * and the answer is a function of which experts ran — which is what a capacity
+ * bucket removes.
+ *
+ * The FFN has no bias, so the output is a product: `silu(W_gate x) (.) (W_up x)`.
+ * One row per vocabulary entry makes both factors 20 and 1 for that entry and 0
+ * for every other, and the down row carries `1 / silu(20)`, so the product is the
+ * constant 1 in one dimension and 0 everywhere else — exactly, up to rounding,
+ * and independent of how far the preset's width pushes the normaliser.
+ *
+ * That gain is *measured* here rather than assumed: the probe is a one-hot with
+ * the constant-1 bias channel set, normalised by the same function the block
+ * uses. The router plant above writes its divisor as a constant and inherits a
+ * factor of √2 from the bias channel; this one reads the gain off the normaliser
+ * so the answer register does not inherit anything.
+ *
+ * Returns the readout matrix, so the caller cannot pair these experts with a
+ * readout that points somewhere else.
+ */
+export function plantAnswerExperts(cfg, register, W, answers, gain = 32) {
+  const d = cfg.dModel
+  const E = W.experts.length
+  if (answers.length !== E) {
+    throw new Error(`one answer per expert: ${answers.length} answers, ${E} experts`)
+  }
+  const dFf = W.experts[0].wGate.rows
+  if (V > dFf) throw new Error(`the answer plant needs ${V} rows per expert, and dFf is ${dFf}`)
+  const distinct = new Set(answers)
+  if (distinct.size !== answers.length) throw new Error('two experts answer with the same token')
+
+  const probe = new Float64Array(d)
+  probe[register.token] = 1
+  probe[register.bias] = 1
+  const normed = new Float64Array(d)
+  rmsNormInto(probe, 0, ones(d), normed, d)
+  const at = normed[register.token]
+
+  const gateWeight = 20 / at
+  const upWeight = 1 / at
+  const downWeight = 1 / silu(20)
+  answers.forEach((answer, e) => {
+    const ffn = W.experts[e]
+    for (let v = 0; v < V; v++) {
+      ffn.wGate.data[v * d + (register.token + v)] = gateWeight
+      ffn.wUp.data[v * d + (register.token + v)] = upWeight
+      ffn.wDown.data[(register.answer + answer) * dFf + v] = downWeight
+    }
+  })
+  return readoutAnswerToToken(d, register, gain)
 }

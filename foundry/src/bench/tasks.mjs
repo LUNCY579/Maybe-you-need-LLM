@@ -11,7 +11,7 @@
  * would hide exactly the thing worth knowing.
  */
 
-import { TOKEN, V, run, newCaches, scorePositions } from '../model.mjs'
+import { TOKEN, V, run, newCaches, scorePositions, withDispatchMask } from '../model.mjs'
 import { streamFor, shuffled } from '../rng.mjs'
 
 export const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('').map((c) => TOKEN[c])
@@ -332,6 +332,11 @@ export function evaluateDepth(model, sequences, register, options = {}) {
  * mass in proportion to the count (two dropped assignments of one token carry
  * 1, and half a token's mass per assignment on average). A rule that prefers the
  * heavy slot does not, and the difference is what a bucket costs the answer.
+ *
+ * `assignmentDropped` is the mask the deployer would apply — one flag per
+ * assignment, in the order `assignment` holds it — so a study can re-run the
+ * forward pass with the bucket in place and read what the answer became, instead
+ * of inferring it from the gate mass that went missing.
  */
 export function capacityDrops(assignments, gates, tokens, experts, topK, factor, order = 'fifo') {
   const capacity = Math.ceil((factor * tokens * topK) / experts)
@@ -361,6 +366,7 @@ export function capacityDrops(assignments, gates, tokens, experts, topK, factor,
   let assignmentsDropped = 0
   let massDropped = 0
   let massTotal = 0
+  const assignmentDropped = new Uint8Array(assignments.length)
   for (let i = 0; i < assignments.length; i++) {
     const e = assignments[i]
     massTotal += gates[i]
@@ -368,6 +374,7 @@ export function capacityDrops(assignments, gates, tokens, experts, topK, factor,
       served[(i / topK) | 0] = 1
     } else {
       assignmentsDropped++
+      assignmentDropped[i] = 1
       byExpert[e]++
       massDropped += gates[i]
       lost[(i / topK) | 0]++
@@ -387,6 +394,8 @@ export function capacityDrops(assignments, gates, tokens, experts, topK, factor,
     byExpert: Array.from(byExpert),
     massDropped,
     massTotal,
+    // which single assignments the bucket removes, in `assignment` order
+    assignmentDropped,
     // token t lost every routed assignment
     dropped: Uint8Array.from(served, (s) => (s ? 0 : 1)),
   }
@@ -409,9 +418,22 @@ export const CAPACITY_FACTORS = [0.75, 1, 1.25, 1.5, 2, 4]
  * secondary }`, one expert index per token id. Without it the expectation is the
  * class rule the top-1 study plants — the token's class is its expert — and the
  * pair columns are not reported, because there is no pair to compare with.
+ *
+ * `options.answerOf`, when given, is the rule the model is answering — a token id
+ * to a token id — and it makes this a study of what a bucket costs the *answer*
+ * and not only the dispatch. Two things follow: the intact accuracy is scored
+ * here, from the logits of the same forward pass that produced the routing, and
+ * `options.collectMasks` keeps each row's `assignmentDropped` mask so that a
+ * replay can re-run the forward pass with the bucket in place (see
+ * `scoreMoeAnswers`). Nothing is applied inside this pass: the organ's own
+ * answer is the ragged one, and every scored answer is a separate, named
+ * counterfactual.
  */
-export function evaluateMoe(model, sequences, classes, plant = null) {
+export function evaluateMoe(model, sequences, classes, plant = null, options = {}) {
   const primaryOf = plant ? plant.primary : null
+  const answerOf = options.answerOf ?? null
+  const answerReadout = answerOf ? { n: 0, correct: 0, mrr: 0 } : null
+  const masks = options.collectMasks ? new Map() : null
   const intended = new Map()
   classes.forEach((members, expert) => {
     for (const name of members) intended.set(TOKEN[name], expert)
@@ -438,7 +460,7 @@ export function evaluateMoe(model, sequences, classes, plant = null) {
   let shareMax = 0
   const loads = []
   for (const sequence of sequences) {
-    const { routing } = run(model, sequence)
+    const { routing, logits } = run(model, sequence)
     const report = routing.find((r) => r.organ === 'moe')
     if (!report) continue
     if (!capacity) {
@@ -458,6 +480,7 @@ export function evaluateMoe(model, sequences, classes, plant = null) {
             capacity: 0,
           })
           classDropped.set(`${rule}:${factor}`, new Float64Array(classes.length))
+          if (masks) masks.set(`${rule}:${factor}`, [])
         }
       }
     }
@@ -465,6 +488,22 @@ export function evaluateMoe(model, sequences, classes, plant = null) {
     routed += sequence.length
     loads.push(report.load)
     massSum += report.mass.reduce((n, x) => n + x, 0)
+    if (answerReadout) {
+      for (let t = 0; t < sequence.length; t++) {
+        const truth = answerOf(sequence[t])
+        // A token the plant gives no answer is not a position the rule covers;
+        // it is skipped rather than scored against a guess.
+        if (truth === undefined || truth < 0) continue
+        const off = t * V
+        let best = 0
+        for (let v = 1; v < V; v++) if (logits[off + v] > logits[off + best]) best = v
+        answerReadout.n++
+        if (best === truth) answerReadout.correct++
+        let rank = 1
+        for (let v = 0; v < V; v++) if (v !== truth && logits[off + v] > logits[off + truth]) rank++
+        answerReadout.mrr += 1 / rank
+      }
+    }
     for (let t = 0; t < sequence.length; t++) {
       const id = sequence[t]
       const want = intended.get(id)
@@ -490,6 +529,7 @@ export function evaluateMoe(model, sequences, classes, plant = null) {
       for (const factor of CAPACITY_FACTORS) {
         const key = `${rule}:${factor}`
         const row = capacityDrops(report.assignment, report.gates, sequence.length, report.experts, report.topK, factor, rule)
+        if (masks) masks.get(key).push(row.assignmentDropped)
         const acc = capacity.get(key)
         acc.assignmentsDropped += row.assignmentsDropped
         acc.tokensDropped += row.tokensDropped
@@ -561,6 +601,14 @@ export function evaluateMoe(model, sequences, classes, plant = null) {
     // the expected sum is the sequence count, not the sequence count times k.
     gateSumError: observed ? Math.abs(massSum - observed) : 0,
     activeFlopsFraction: experts ? (1 + topK) / (1 + experts) : 0,
+    answerReadout: answerReadout
+      ? {
+          n: answerReadout.n,
+          accuracy: answerReadout.n ? answerReadout.correct / answerReadout.n : 0,
+          mrr: answerReadout.n ? answerReadout.mrr / answerReadout.n : 0,
+          chance: 1 / V,
+        }
+      : null,
     dispatch: {
       rules,
       factors: reported.map((r) => r.factor),
@@ -570,7 +618,96 @@ export function evaluateMoe(model, sequences, classes, plant = null) {
         ? { rows: heaviest, losslessFactor: heaviest.find((r) => r.assignmentsDropped === 0)?.factor ?? null }
         : null,
     },
+    ...(masks ? { masks } : {}),
   }
+}
+
+/**
+ * What a bucket costs the answer, measured rather than inferred.
+ *
+ * Each key is one `rule:factor` row of the dispatch table, and its masks are the
+ * assignments that row would drop — one mask per sequence, produced by
+ * `capacityDrops` from the dispatch the organ actually computed. A replay is the
+ * same weights, the same sequence, and that mask applied inside the forward pass
+ * (`withDispatchMask`): the mixture skips the flagged assignments, the gate mass
+ * they carried is lost rather than redistributed, and the logits that come out
+ * are the answer the deployed model gives. So the accuracy below is not a
+ * rescoring of the model's original answer and not an assumption that losing
+ * mass must lose accuracy — it is a second forward pass.
+ *
+ * Two conditions are reported beside the accuracy, and they are the reason the
+ * number can be read causally. `positionsLostPrimary` counts the tokens whose
+ * heavier assignment did not survive; `accuracyWhenPrimaryKept` and
+ * `accuracyWhenPrimaryDropped` split the answer by that. On this plant the split
+ * is expected to be total — the answer is the primary's signature token — and
+ * the table showing it is not a tautology but the check that the readout is on
+ * the dispatch: if dropping the partner cost as much as dropping the primary,
+ * the accuracy column would be measuring something other than the gate.
+ */
+export function scoreMoeAnswers(model, sequences, plant, answerOf, keys, masks) {
+  const rows = new Map()
+  for (const key of keys) {
+    const perSequence = masks.get(key)
+    if (!perSequence || perSequence.length !== sequences.length) {
+      throw new Error(`the masks for ${key} do not cover every sequence`)
+    }
+    const acc = {
+      n: 0,
+      correct: 0,
+      mrr: 0,
+      positionsLostPrimary: 0,
+      keptN: 0,
+      keptCorrect: 0,
+      droppedN: 0,
+      droppedCorrect: 0,
+    }
+    sequences.forEach((sequence, i) => {
+      const { logits, routing } = run(withDispatchMask(model, perSequence[i]), sequence)
+      const report = routing.find((r) => r.organ === 'moe')
+      if (!report) return
+      for (let t = 0; t < sequence.length; t++) {
+        const truth = answerOf(sequence[t])
+        if (truth === undefined || truth < 0) continue
+        const off = t * V
+        let best = 0
+        for (let v = 1; v < V; v++) if (logits[off + v] > logits[off + best]) best = v
+        const correct = best === truth
+        acc.n++
+        if (correct) acc.correct++
+        let rank = 1
+        for (let v = 0; v < V; v++) if (v !== truth && logits[off + v] > logits[off + truth]) rank++
+        acc.mrr += 1 / rank
+
+        // Which slot the primary went to, read from the router's own report and
+        // not assumed to be slot 0, so the split cannot drift from the plant.
+        const primary = plant.primary[sequence[t]]
+        let slot = -1
+        for (let s = 0; s < report.topK; s++) {
+          if (report.assignment[t * report.topK + s] === primary) slot = s
+        }
+        if (slot >= 0 && perSequence[i][t * report.topK + slot]) {
+          acc.positionsLostPrimary++
+          acc.droppedN++
+          if (correct) acc.droppedCorrect++
+        } else {
+          acc.keptN++
+          if (correct) acc.keptCorrect++
+        }
+      }
+    })
+    rows.set(key, {
+      n: acc.n,
+      accuracy: acc.n ? acc.correct / acc.n : 0,
+      mrr: acc.n ? acc.mrr / acc.n : 0,
+      positionsLostPrimary: acc.positionsLostPrimary,
+      primaryDropRate: acc.n ? acc.positionsLostPrimary / acc.n : 0,
+      accuracyWhenPrimaryKept: acc.keptN ? acc.keptCorrect / acc.keptN : 0,
+      accuracyWhenPrimaryDropped: acc.droppedN ? acc.droppedCorrect / acc.droppedN : 0,
+      keptN: acc.keptN,
+      droppedN: acc.droppedN,
+    })
+  }
+  return rows
 }
 
 /**

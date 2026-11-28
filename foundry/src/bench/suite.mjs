@@ -8,7 +8,7 @@
 
 import { assertCpuOnly, measure, ledgerSnapshot } from '../guard.mjs'
 import { matrix, logit } from '../linalg.mjs'
-import { V, run, decodeTokenByToken, makeModel, preset, registerFor, newCaches } from '../model.mjs'
+import { V, VOCAB, run, decodeTokenByToken, makeModel, preset, registerFor, newCaches } from '../model.mjs'
 import * as S from '../synth.mjs'
 import * as T from './tasks.mjs'
 import * as A from '../accounting.mjs'
@@ -189,6 +189,17 @@ export function moeStudy(presetName = 'nano') {
  * Pinned to `micro` for the same reason the other study is pinned to `nano`: the
  * plant and the preset have to agree about the expert count, and a run of a
  * top-2 plant on a top-1 preset would silently measure the selection rule.
+ *
+ * The second half of the study is what a bucket costs the *answer*. The routing
+ * report says which assignments a policy removes; it cannot say what the model
+ * then says, and no reading of the gate mass can settle it. So the experts are
+ * given something to say — `synth.plantAnswerExperts` makes expert `e` answer
+ * with its signature token — and the model's logits are read as a next-token
+ * answer. Every row of the dispatch table that sheds anything is then replayed
+ * as a real forward pass with that row's mask applied inside the mixture, and the
+ * accuracy is measured. Rows that shed nothing are not replayed: their mask is
+ * empty, and a floor asserts the empty mask reproduces the intact logits exactly,
+ * so the identity is checked rather than assumed.
  */
 export function moeTop2Study(presetName = 'micro') {
   const cfg = { ...preset(presetName), latentRank: 0 }
@@ -198,23 +209,53 @@ export function moeTop2Study(presetName = 'micro') {
     throw new Error(`the pair plant is a top-2 study: ${presetName} selects ${cfg.moeTopK}`)
   }
   const { W, primary, secondary } = S.plantPairRouter(cfg, register, classes)
+  const answers = S.answerSignatures(primary, cfg.moeExperts)
+  const readout = S.plantAnswerExperts(cfg, register, W, answers)
   const ones = new Float64Array(cfg.dModel).fill(1)
   const model = makeModel({
     cfg,
     blocks: [{ organ: 'moe', role: 'dispatch', W, normGain: ones }],
     embed: S.oneHotEmbed(cfg.dModel),
     finalGain: ones,
-    readout: matrix(cfg.dModel, cfg.dModel),
+    readout,
   })
   const sequences = T.inductionSequences({ n: 12, length: 64, alphabet: 26, seed: 21 })
-  const flops = prefillFlops(model, 64) * sequences.length
-  const { value } = measure('moe:top2', flops, () => T.evaluateMoe(model, sequences, classes, { primary, secondary }))
+  // The rule the model is answering: a token's successor is the token its heavier
+  // expert says. Twelve letter sequences, so every position is one the plant
+  // covers.
+  const answerOf = (id) => (primary[id] >= 0 ? answers[primary[id]] : -1)
+  const perSequence = prefillFlops(model, 64)
+  const { value } = measure('moe:top2', perSequence * sequences.length, () =>
+    T.evaluateMoe(model, sequences, classes, { primary, secondary }, { answerOf, collectMasks: true }),
+  )
+  const { masks, ...evaluated } = value
+
+  const replayKeys = []
+  const collect = (rule, rows) => {
+    for (const row of rows) if (row.assignmentsDropped > 0) replayKeys.push(`${rule}:${row.factor}`)
+  }
+  collect('fifo', evaluated.dispatch.rows)
+  if (evaluated.dispatch.heaviest) collect('heaviest', evaluated.dispatch.heaviest.rows)
+  const replay = replayKeys.length
+    ? measure('moe:top2:answer', perSequence * sequences.length * replayKeys.length, () =>
+        T.scoreMoeAnswers(model, sequences, { primary }, answerOf, replayKeys, masks),
+      )
+    : { value: new Map(), seconds: 0 }
+  const attach = (rule, rows) => rows.map((row) => ({ ...row, answer: replay.value.get(`${rule}:${row.factor}`) ?? null }))
+  evaluated.dispatch.rows = attach('fifo', evaluated.dispatch.rows)
+  if (evaluated.dispatch.heaviest) {
+    evaluated.dispatch.heaviest.rows = attach('heaviest', evaluated.dispatch.heaviest.rows)
+  }
+
   return {
     preset: presetName,
     experts: cfg.moeExperts,
     topK: cfg.moeTopK,
     classes: classes.map((c) => c.join('')),
-    ...value,
+    answers: answers.map((id) => VOCAB[id]),
+    answerRule: "a token's successor is its primary expert's signature token",
+    ...evaluated,
+    answeredRows: replayKeys.length,
     denseFlopsPerToken: A.flopsPerToken(model, 64).total,
     params: A.paramBreakdown(model).total,
   }

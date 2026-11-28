@@ -1,6 +1,6 @@
 # Status
 
-Repository-wide status for **LLM Materials**, updated 2026-11-27.
+Repository-wide status for **LLM Materials**, updated 2026-11-28.
 
 Two things live here now: the collection of source-mapped courses that was
 already present, and a new CPU-only architecture foundry that uses it.
@@ -42,17 +42,17 @@ standalone) and the work below does not touch a single file it covers.
 | Item | State | Evidence |
 | --- | --- | --- |
 | Architecture specification (MOSAIC: 4 organs in a 3-stage motif, register map, arbitration policy, ladder) | done | `foundry/ARCHITECTURE.md` |
-| Forward pass, cached decode, accounting | done, tested | `foundry/src/`, 28 tests |
-| Weight synthesiser (induction, accumulator, class router, top-2 pair router, spectral init) | done, measured | `foundry/src/synth.mjs` |
+| Forward pass, cached decode, accounting | done, tested | `foundry/src/`, 30 tests |
+| Weight synthesiser (induction, accumulator, class router, top-2 pair router, answer readout, spectral init) | done, measured | `foundry/src/synth.mjs` |
 | **Arbitration between the window and the linear organ** (a policy, not a sum) | done, measured | `foundry/src/organs/hybrid.mjs`; ARCHITECTURE §5; DISCOVERIES D13 |
 | Benchmark suite (6 tasks with rule oracles, ablation, arbitration study, 3-width sweep, ladder) | done, measured | `foundry/docs/BENCHMARKS.md`, `foundry/results/` |
 | GPU kernels (CUDA attention, Triton dispatch) | **authored, not compiled, not run** | `foundry/docs/KERNELS.md` lists what is unverified |
 | Review of the saved materials | done | `foundry/docs/REVIEW.md` |
 | Surgery protocol and failure log | done | `foundry/docs/SURGERY.md` |
-| Dated discoveries (15) | done | `foundry/docs/DISCOVERIES.md` |
+| Dated discoveries (16) | done | `foundry/docs/DISCOVERIES.md` |
 | History and append-only run ledger | done | `foundry/HISTORY.md`, `foundry/results/ledger.md` |
 
-**Headline measurements** (preset `nano`, run `2026-11-27-run46`):
+**Headline measurements** (preset `nano`, run `2026-11-28-run01`):
 
 | Measure | Result |
 | --- | --- |
@@ -66,9 +66,10 @@ standalone) and the work below does not touch a single file it covers.
 | Sparse dispatch against a planted rule | 100% purity, 1.60× imbalance, 40% of dense FLOPs |
 | The same dispatch under a capacity factor of 1.00 | **11.2% of tokens dropped** (86 of 768), 17.2% and 19.0% of the two large classes; lossless at 2.00 |
 | The same dispatch at top-2 (`micro`, 8 experts), two drop rules | the same **153 of 1,536 assignments** dropped under either rule; **10.0%** of the gate mass lost under arrival order against **4.7%** under heaviest-first, **34 tokens left with no expert against none** |
+| What that bucket costs the answer (mask replayed inside the forward pass) | arrival order **89.7% of 768** answers right at factor 1.00 against **100.0%** for heaviest-first; every wrong answer the one whose heavier assignment went, every answer whose heavier assignment survived right |
 | Cached decode vs full prefill | 0.00e+0 difference |
 | Cache at 8k / 32k tokens | 43 KB / 43 KB — flat, which is the point of the organ mix |
-| Whole suite | 1.27 × 10¹⁰ FLOP in 59 measurements, **0 GPU seconds**, 0 gradient steps |
+| Whole suite | 1.73 × 10¹⁰ FLOP in 60 measurements, **0 GPU seconds**, 0 gradient steps |
 
 **Budget compliance.** No GPU work of any kind: no CUDA runtime is linked, and
 `src/guard.mjs` aborts the run if an accelerator is exposed to the process. No
@@ -86,7 +87,10 @@ that would change a conclusion rather than polish one:
 
 1. a **latent KV rank chosen for the register** (rank 31 preserves a 31-way one-hot), so the memory claim is measured rather than disabled;
 2. a **second arbitration signal**, since a comparison of vote shares cannot see
-   an organ that is confidently wrong (measured: the sum at window gain 4).
+   an organ that is confidently wrong (measured: the sum at window gain 4);
+3. a **drop-rule search**, since the capacity study now prices two rules (and finds
+   a factor of 1.00 costs 10.3% of the answers under one and none under the other)
+   but does not search for a better one.
 
 The kernels stay uncompiled by design: a fix that cannot be run is a guess
 dressed as code, and `docs/KERNELS.md` names the three defects in the Triton

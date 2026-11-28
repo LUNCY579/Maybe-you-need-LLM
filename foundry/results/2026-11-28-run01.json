@@ -1,0 +1,1782 @@
+{
+  "generatedAt": "2026-11-28T16:19:52.661Z",
+  "preset": "nano",
+  "induction": {
+    "preset": "nano",
+    "sequences": 24,
+    "length": 96,
+    "rows": [
+      {
+        "label": "neutral · no circuit",
+        "organs": [],
+        "params": 93060,
+        "activeParams": 577,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.4415982
+      },
+      {
+        "label": "shift only",
+        "organs": [
+          "conv"
+        ],
+        "params": 93060,
+        "activeParams": 735,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.4028543
+      },
+      {
+        "label": "linear, no shift",
+        "organs": [
+          "linear"
+        ],
+        "params": 93060,
+        "activeParams": 702,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.4456811
+      },
+      {
+        "label": "shift + linear (gated, additive)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "params": 93060,
+        "activeParams": 860,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.3610695
+      },
+      {
+        "label": "shift + linear (delta rule)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "params": 93060,
+        "activeParams": 860,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.4068006
+      },
+      {
+        "label": "shift + window",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "params": 93060,
+        "activeParams": 983,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.3834498
+      },
+      {
+        "label": "MOSAIC pair, side by side and added",
+        "organs": [
+          "conv",
+          "linear",
+          "window"
+        ],
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.4144218
+      },
+      {
+        "label": "MOSAIC pair, fused and summed",
+        "organs": [
+          "conv",
+          "hybrid"
+        ],
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.6568086
+      },
+      {
+        "label": "MOSAIC pair, fused and arbitrated",
+        "organs": [
+          "conv",
+          "hybrid"
+        ],
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.6718901
+      }
+    ],
+    "traps": [
+      {
+        "repeats": 1,
+        "additive": 1,
+        "delta": 1
+      },
+      {
+        "repeats": 2,
+        "additive": 1,
+        "delta": 1
+      },
+      {
+        "repeats": 4,
+        "additive": 0,
+        "delta": 1
+      },
+      {
+        "repeats": 8,
+        "additive": 0,
+        "delta": 1
+      }
+    ]
+  },
+  "arbitration": {
+    "preset": "nano",
+    "tokens": 15,
+    "rows": [
+      {
+        "layout": "copies inside the window",
+        "mode": "sum",
+        "n": 12,
+        "accuracy": 1,
+        "windowAccuracy": 0,
+        "linearAccuracy": 1,
+        "disagreement": 1,
+        "windowRightWhenDisagreed": 0,
+        "linearRightWhenDisagreed": 1,
+        "purityWhenDisagreed": 0.5646217011915766,
+        "meanWindowWeight": null,
+        "tokens": 15,
+        "params": 93060
+      },
+      {
+        "layout": "copies inside the window",
+        "mode": "policy",
+        "n": 12,
+        "accuracy": 1,
+        "windowAccuracy": 0,
+        "linearAccuracy": 1,
+        "disagreement": 1,
+        "windowRightWhenDisagreed": 0,
+        "linearRightWhenDisagreed": 1,
+        "purityWhenDisagreed": 0.8260118510878881,
+        "meanWindowWeight": 0.15259932494995274,
+        "tokens": 15,
+        "params": 93060
+      },
+      {
+        "layout": "copies behind the filler",
+        "mode": "sum",
+        "n": 12,
+        "accuracy": 1,
+        "windowAccuracy": 1,
+        "linearAccuracy": 1,
+        "disagreement": 0,
+        "windowRightWhenDisagreed": 0,
+        "linearRightWhenDisagreed": 0,
+        "purityWhenDisagreed": 0,
+        "meanWindowWeight": null,
+        "tokens": 55,
+        "params": 93060
+      },
+      {
+        "layout": "copies behind the filler",
+        "mode": "policy",
+        "n": 12,
+        "accuracy": 1,
+        "windowAccuracy": 1,
+        "linearAccuracy": 1,
+        "disagreement": 0,
+        "windowRightWhenDisagreed": 0,
+        "linearRightWhenDisagreed": 0,
+        "purityWhenDisagreed": 0,
+        "meanWindowWeight": 0.4995761093520965,
+        "tokens": 55,
+        "params": 93060
+      }
+    ],
+    "sweep": [
+      {
+        "windowGain": 0.25,
+        "sum": 1,
+        "sumPurity": 0.8236964294159977,
+        "policy": 1,
+        "policyPurity": 0.8260118510878881
+      },
+      {
+        "windowGain": 0.5,
+        "sum": 1,
+        "sumPurity": 0.7079841354465753,
+        "policy": 1,
+        "policyPurity": 0.8260118510878881
+      },
+      {
+        "windowGain": 1,
+        "sum": 1,
+        "sumPurity": 0.5646217011915766,
+        "policy": 1,
+        "policyPurity": 0.8260118510878881
+      },
+      {
+        "windowGain": 2,
+        "sum": 0,
+        "sumPurity": 0.5770067991674751,
+        "policy": 1,
+        "policyPurity": 0.8260118510878881
+      },
+      {
+        "windowGain": 4,
+        "sum": 0,
+        "sumPurity": 0.6897130393499867,
+        "policy": 1,
+        "policyPurity": 0.8260118510878881
+      }
+    ]
+  },
+  "retrieval": {
+    "preset": "nano",
+    "chance": 0.07692307692307693,
+    "rows": [
+      {
+        "label": "linear, delta rule (W n/a)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "overrides": {},
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 25
+          }
+        ],
+        "params": 93060
+      },
+      {
+        "label": "window only (W=8)",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "overrides": {
+          "window": 8
+        },
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 0.5,
+            "mrr": 0.5555555555555556,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 0.45,
+            "mrr": 0.5111111111111111,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 0.4,
+            "mrr": 0.4666666666666666,
+            "tokens": 25
+          }
+        ],
+        "params": 93060
+      },
+      {
+        "label": "window only (W=24)",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "overrides": {
+          "window": 24
+        },
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 25
+          }
+        ],
+        "params": 93060
+      },
+      {
+        "label": "window only (W=24) + RoPE(4)",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "overrides": {
+          "window": 24,
+          "rotaryDim": 4
+        },
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 0.85,
+            "mrr": 0.8750000000000002,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 0.75,
+            "mrr": 0.7708333333333334,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 0.85,
+            "mrr": 0.8583333333333332,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 0.95,
+            "mrr": 0.9521739130434783,
+            "tokens": 25
+          }
+        ],
+        "params": 93060
+      },
+      {
+        "label": "MOSAIC hybrid (W=24)",
+        "organs": [
+          "conv",
+          "linear",
+          "window"
+        ],
+        "overrides": {},
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 25
+          }
+        ],
+        "params": 93060
+      }
+    ]
+  },
+  "depth": {
+    "preset": "nano",
+    "sequences": 8,
+    "length": 128,
+    "rows": [
+      {
+        "label": "accumulator (γ = 1 − 2e−9)",
+        "exactRate": 1,
+        "maxError": 0.000003945047755138376,
+        "byDepth": [
+          {
+            "bucket": "1–8",
+            "n": 497,
+            "exact": 1
+          },
+          {
+            "bucket": "9–24",
+            "n": 475,
+            "exact": 1
+          },
+          {
+            "bucket": "25+",
+            "n": 52,
+            "exact": 1
+          }
+        ],
+        "analyticWindowAccuracy": 0.2158203125,
+        "params": 68257
+      },
+      {
+        "label": "forgetting (γ = 0.98)",
+        "exactRate": 0.1259765625,
+        "maxError": 19.374149302678404,
+        "byDepth": [
+          {
+            "bucket": "1–8",
+            "n": 497,
+            "exact": 0.2595573440643863
+          },
+          {
+            "bucket": "9–24",
+            "n": 475,
+            "exact": 0
+          },
+          {
+            "bucket": "25+",
+            "n": 52,
+            "exact": 0
+          }
+        ],
+        "analyticWindowAccuracy": 0.2158203125,
+        "params": 68257
+      },
+      {
+        "label": "neutral · no accumulator",
+        "exactRate": 0.0283203125,
+        "maxError": 31,
+        "byDepth": [
+          {
+            "bucket": "1–8",
+            "n": 497,
+            "exact": 0.05835010060362173
+          },
+          {
+            "bucket": "9–24",
+            "n": 475,
+            "exact": 0
+          },
+          {
+            "bucket": "25+",
+            "n": 52,
+            "exact": 0
+          }
+        ],
+        "analyticWindowAccuracy": 0.2158203125,
+        "params": 68257
+      }
+    ]
+  },
+  "moe": {
+    "preset": "nano",
+    "experts": 4,
+    "topK": 1,
+    "classes": [
+      "aeiou",
+      "bcdfghjk",
+      "lmnpqrst",
+      "vwxyz()"
+    ],
+    "sequences": 12,
+    "tokens": 768,
+    "routedTokens": 768,
+    "purity": 1,
+    "pairRate": null,
+    "primaryGateShare": null,
+    "load": [
+      0.203125,
+      0.2955729166666667,
+      0.30859375,
+      0.19270833333333334
+    ],
+    "imbalance": 1.6013513513513513,
+    "gateSumError": 0,
+    "activeFlopsFraction": 0.4,
+    "answerReadout": null,
+    "dispatch": {
+      "rules": [
+        "fifo"
+      ],
+      "factors": [
+        0.75,
+        1,
+        1.25,
+        1.5,
+        2
+      ],
+      "rows": [
+        {
+          "factor": 0.75,
+          "bucket": 12,
+          "assignmentsDropped": 211,
+          "assignmentDropRate": 0.2747395833333333,
+          "assignedFraction": 0.7252604166666667,
+          "tokensDropped": 211,
+          "tokenDropRate": 0.2747395833333333,
+          "tokensPartial": 0,
+          "massDropped": 211,
+          "massDropRate": 0.2747395833333333,
+          "byExpert": [
+            19,
+            83,
+            93,
+            16
+          ],
+          "denseFlopsFraction": 0.2901041666666667,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0.12179487179487179
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.3656387665198238
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.3924050632911392
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0.10810810810810811
+            }
+          ]
+        },
+        {
+          "factor": 1,
+          "bucket": 16,
+          "assignmentsDropped": 86,
+          "assignmentDropRate": 0.11197916666666667,
+          "assignedFraction": 0.8880208333333334,
+          "tokensDropped": 86,
+          "tokenDropRate": 0.11197916666666667,
+          "tokensPartial": 0,
+          "massDropped": 86,
+          "massDropRate": 0.11197916666666667,
+          "byExpert": [
+            1,
+            39,
+            45,
+            1
+          ],
+          "denseFlopsFraction": 0.35520833333333335,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0.00641025641025641
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.17180616740088106
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.189873417721519
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0.006756756756756757
+            }
+          ]
+        },
+        {
+          "factor": 1.25,
+          "bucket": 20,
+          "assignmentsDropped": 22,
+          "assignmentDropRate": 0.028645833333333332,
+          "assignedFraction": 0.9713541666666666,
+          "tokensDropped": 22,
+          "tokenDropRate": 0.028645833333333332,
+          "tokensPartial": 0,
+          "massDropped": 22,
+          "massDropRate": 0.028645833333333332,
+          "byExpert": [
+            0,
+            12,
+            10,
+            0
+          ],
+          "denseFlopsFraction": 0.3885416666666667,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.05286343612334802
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.04219409282700422
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0
+            }
+          ]
+        },
+        {
+          "factor": 1.5,
+          "bucket": 24,
+          "assignmentsDropped": 5,
+          "assignmentDropRate": 0.006510416666666667,
+          "assignedFraction": 0.9934895833333334,
+          "tokensDropped": 5,
+          "tokenDropRate": 0.006510416666666667,
+          "tokensPartial": 0,
+          "massDropped": 5,
+          "massDropRate": 0.006510416666666667,
+          "byExpert": [
+            0,
+            2,
+            3,
+            0
+          ],
+          "denseFlopsFraction": 0.3973958333333334,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.00881057268722467
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.012658227848101266
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0
+            }
+          ]
+        },
+        {
+          "factor": 2,
+          "bucket": 32,
+          "assignmentsDropped": 0,
+          "assignmentDropRate": 0,
+          "assignedFraction": 1,
+          "tokensDropped": 0,
+          "tokenDropRate": 0,
+          "tokensPartial": 0,
+          "massDropped": 0,
+          "massDropRate": 0,
+          "byExpert": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "denseFlopsFraction": 0.4,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0
+            }
+          ]
+        }
+      ],
+      "losslessFactor": 2,
+      "heaviest": null
+    },
+    "denseFlopsPerToken": 227904,
+    "params": 289252
+  },
+  "moeTop2": {
+    "preset": "micro",
+    "experts": 8,
+    "topK": 2,
+    "classes": [
+      "aeiou",
+      "bcdfghjk",
+      "lmnpqrst",
+      "vwxyz()"
+    ],
+    "answers": [
+      "b",
+      "a",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h"
+    ],
+    "answerRule": "a token's successor is its primary expert's signature token",
+    "sequences": 12,
+    "tokens": 768,
+    "routedTokens": 768,
+    "purity": 1,
+    "pairRate": 1,
+    "primaryGateShare": {
+      "min": 0.6265974878817268,
+      "max": 0.7951488041862453
+    },
+    "load": [
+      0.234375,
+      0.16145833333333334,
+      0.2682291666666667,
+      0.23046875,
+      0.2955729166666667,
+      0.30859375,
+      0.26171875,
+      0.23958333333333334
+    ],
+    "imbalance": 1.911290322580645,
+    "gateSumError": 0,
+    "activeFlopsFraction": 0.3333333333333333,
+    "answerReadout": {
+      "n": 768,
+      "accuracy": 1,
+      "mrr": 1,
+      "chance": 0.03225806451612903
+    },
+    "dispatch": {
+      "rules": [
+        "fifo",
+        "heaviest"
+      ],
+      "factors": [
+        0.75,
+        1,
+        1.25,
+        1.5
+      ],
+      "rows": [
+        {
+          "factor": 0.75,
+          "bucket": 12,
+          "assignmentsDropped": 424,
+          "assignmentDropRate": 0.2760416666666667,
+          "assignedFraction": 0.7239583333333333,
+          "tokensDropped": 135,
+          "tokenDropRate": 0.17578125,
+          "tokensPartial": 154,
+          "massDropped": 212.5852954716773,
+          "massDropRate": 0.2768037701454132,
+          "byExpert": [
+            41,
+            8,
+            62,
+            36,
+            83,
+            93,
+            57,
+            44
+          ],
+          "denseFlopsFraction": 0.24131944444444442,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0.1282051282051282
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.21145374449339208
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.18565400843881857
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0.1554054054054054
+            }
+          ],
+          "answer": {
+            "n": 768,
+            "accuracy": 0.7174479166666666,
+            "mrr": 0.8409288194444439,
+            "positionsLostPrimary": 217,
+            "primaryDropRate": 0.2825520833333333,
+            "accuracyWhenPrimaryKept": 1,
+            "accuracyWhenPrimaryDropped": 0,
+            "keptN": 551,
+            "droppedN": 217
+          }
+        },
+        {
+          "factor": 1,
+          "bucket": 16,
+          "assignmentsDropped": 153,
+          "assignmentDropRate": 0.099609375,
+          "assignedFraction": 0.900390625,
+          "tokensDropped": 34,
+          "tokenDropRate": 0.044270833333333336,
+          "tokensPartial": 85,
+          "massDropped": 76.4705832065165,
+          "massDropRate": 0.09957107188348502,
+          "byExpert": [
+            11,
+            0,
+            25,
+            6,
+            35,
+            46,
+            19,
+            11
+          ],
+          "denseFlopsFraction": 0.3001302083333333,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0.019230769230769232
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.06167400881057269
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.05485232067510549
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0.02702702702702703
+            }
+          ],
+          "answer": {
+            "n": 768,
+            "accuracy": 0.8971354166666666,
+            "mrr": 0.9388020833333335,
+            "positionsLostPrimary": 79,
+            "primaryDropRate": 0.10286458333333333,
+            "accuracyWhenPrimaryKept": 1,
+            "accuracyWhenPrimaryDropped": 0,
+            "keptN": 689,
+            "droppedN": 79
+          }
+        },
+        {
+          "factor": 1.25,
+          "bucket": 20,
+          "assignmentsDropped": 27,
+          "assignmentDropRate": 0.017578125,
+          "assignedFraction": 0.982421875,
+          "tokensDropped": 1,
+          "tokenDropRate": 0.0013020833333333333,
+          "tokensPartial": 25,
+          "massDropped": 13.278820795068459,
+          "massDropRate": 0.017290131243578723,
+          "byExpert": [
+            1,
+            0,
+            4,
+            0,
+            8,
+            11,
+            3,
+            0
+          ],
+          "denseFlopsFraction": 0.3274739583333333,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.004405286343612335
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0
+            }
+          ],
+          "answer": {
+            "n": 768,
+            "accuracy": 0.9817708333333334,
+            "mrr": 0.9880642361111112,
+            "positionsLostPrimary": 14,
+            "primaryDropRate": 0.018229166666666668,
+            "accuracyWhenPrimaryKept": 1,
+            "accuracyWhenPrimaryDropped": 0,
+            "keptN": 754,
+            "droppedN": 14
+          }
+        },
+        {
+          "factor": 1.5,
+          "bucket": 24,
+          "assignmentsDropped": 0,
+          "assignmentDropRate": 0,
+          "assignedFraction": 1,
+          "tokensDropped": 0,
+          "tokenDropRate": 0,
+          "tokensPartial": 0,
+          "massDropped": 0,
+          "massDropRate": 0,
+          "byExpert": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "denseFlopsFraction": 0.3333333333333333,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0
+            }
+          ],
+          "answer": null
+        }
+      ],
+      "losslessFactor": 1.5,
+      "heaviest": {
+        "rows": [
+          {
+            "factor": 0.75,
+            "bucket": 12,
+            "assignmentsDropped": 424,
+            "assignmentDropRate": 0.2760416666666667,
+            "assignedFraction": 0.7239583333333333,
+            "tokensDropped": 2,
+            "tokenDropRate": 0.0026041666666666665,
+            "tokensPartial": 420,
+            "massDropped": 115.01502537405298,
+            "massDropRate": 0.1497591476224648,
+            "byExpert": [
+              41,
+              8,
+              62,
+              36,
+              83,
+              93,
+              57,
+              44
+            ],
+            "denseFlopsFraction": 0.24131944444444442,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0.00881057268722467
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ],
+            "answer": {
+              "n": 768,
+              "accuracy": 0.9856770833333334,
+              "mrr": 0.9908854166666665,
+              "positionsLostPrimary": 11,
+              "primaryDropRate": 0.014322916666666666,
+              "accuracyWhenPrimaryKept": 1,
+              "accuracyWhenPrimaryDropped": 0,
+              "keptN": 757,
+              "droppedN": 11
+            }
+          },
+          {
+            "factor": 1,
+            "bucket": 16,
+            "assignmentsDropped": 153,
+            "assignmentDropRate": 0.099609375,
+            "assignedFraction": 0.900390625,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 153,
+            "massDropped": 35.78949533769348,
+            "massDropRate": 0.04660090538762172,
+            "byExpert": [
+              11,
+              0,
+              25,
+              6,
+              35,
+              46,
+              19,
+              11
+            ],
+            "denseFlopsFraction": 0.3001302083333333,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ],
+            "answer": {
+              "n": 768,
+              "accuracy": 1,
+              "mrr": 1,
+              "positionsLostPrimary": 0,
+              "primaryDropRate": 0,
+              "accuracyWhenPrimaryKept": 1,
+              "accuracyWhenPrimaryDropped": 0,
+              "keptN": 768,
+              "droppedN": 0
+            }
+          },
+          {
+            "factor": 1.25,
+            "bucket": 20,
+            "assignmentsDropped": 27,
+            "assignmentDropRate": 0.017578125,
+            "assignedFraction": 0.982421875,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 27,
+            "massDropped": 6.243730107261185,
+            "massDropRate": 0.008129856910496334,
+            "byExpert": [
+              1,
+              0,
+              4,
+              0,
+              8,
+              11,
+              3,
+              0
+            ],
+            "denseFlopsFraction": 0.3274739583333333,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ],
+            "answer": {
+              "n": 768,
+              "accuracy": 1,
+              "mrr": 1,
+              "positionsLostPrimary": 0,
+              "primaryDropRate": 0,
+              "accuracyWhenPrimaryKept": 1,
+              "accuracyWhenPrimaryDropped": 0,
+              "keptN": 768,
+              "droppedN": 0
+            }
+          },
+          {
+            "factor": 1.5,
+            "bucket": 24,
+            "assignmentsDropped": 0,
+            "assignmentDropRate": 0,
+            "assignedFraction": 1,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 0,
+            "massDropped": 0,
+            "massDropRate": 0,
+            "byExpert": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "denseFlopsFraction": 0.3333333333333333,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ],
+            "answer": null
+          }
+        ],
+        "losslessFactor": 1.5
+      }
+    },
+    "answeredRows": 6,
+    "denseFlopsPerToken": 985280,
+    "params": 1414568
+  },
+  "sweep": {
+    "rows": [
+      {
+        "preset": "nano",
+        "dModel": 96,
+        "blocks": 3,
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "seconds": 0.3530843,
+        "flops": 260554752,
+        "tokensPerSecond": 3262.6769301268846
+      },
+      {
+        "preset": "micro",
+        "dModel": 160,
+        "blocks": 3,
+        "params": 247238,
+        "activeParams": 1618,
+        "accuracy": 1,
+        "seconds": 0.773034,
+        "flops": 696729600,
+        "tokensPerSecond": 1490.231994970467
+      },
+      {
+        "preset": "milli",
+        "dModel": 320,
+        "blocks": 3,
+        "params": 975755,
+        "activeParams": 2987,
+        "accuracy": 1,
+        "seconds": 3.1775001,
+        "flops": 2750054400,
+        "tokensPerSecond": 362.54916246894845
+      }
+    ],
+    "sequences": 12,
+    "length": 96
+  },
+  "sizes": {
+    "rows": [
+      {
+        "name": "MOSAIC-0.5B",
+        "target": 500000000,
+        "params": 492830720,
+        "activeParamsPerToken": 238026752,
+        "flopsPerToken": 519180288,
+        "cacheAtContext": 26738688,
+        "cachePerToken": 512,
+        "intensity": 19.416819852941178,
+        "layers": 24,
+        "dFf": 2304,
+        "context": 32768,
+        "vocab": 49152,
+        "perLayer": {
+          "params": {
+            "linear": 31463424,
+            "window": 16121856,
+            "conv": 12607488,
+            "moe": 382255104
+          },
+          "flops": {
+            "linear": 100663296,
+            "window": 37748736,
+            "conv": 25202688,
+            "moe": 254902272
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-1.7B",
+        "target": 1700000000,
+        "params": 1724669952,
+        "activeParamsPerToken": 743202816,
+        "flopsPerToken": 1659166720,
+        "cacheAtContext": 106954752,
+        "cachePerToken": 1024,
+        "intensity": 15.51279105392157,
+        "layers": 24,
+        "dFf": 3328,
+        "context": 32768,
+        "vocab": 65536,
+        "perLayer": {
+          "params": {
+            "linear": 125841408,
+            "window": 64487424,
+            "conv": 50380800,
+            "moe": 1349640192
+          },
+          "flops": {
+            "linear": 402653184,
+            "window": 150994944,
+            "conv": 100737024,
+            "moe": 736346112
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-4B",
+        "target": 4000000000,
+        "params": 4037493760,
+        "activeParamsPerToken": 1583825920,
+        "flopsPerToken": 3518504960,
+        "cacheAtContext": 220200960,
+        "cachePerToken": 1280,
+        "intensity": 15.978608630952381,
+        "layers": 32,
+        "dFf": 4992,
+        "context": 65536,
+        "vocab": 65536,
+        "perLayer": {
+          "params": {
+            "linear": 262164480,
+            "window": 128450560,
+            "conv": 104939520,
+            "moe": 3373998080
+          },
+          "flops": {
+            "linear": 838860800,
+            "window": 293601280,
+            "conv": 209838080,
+            "moe": 1840660480
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-9B",
+        "target": 9000000000,
+        "params": 9094447104,
+        "activeParamsPerToken": 4187111424,
+        "flopsPerToken": 9526820864,
+        "cacheAtContext": 713031680,
+        "cachePerToken": 2048,
+        "intensity": 13.36100643382353,
+        "layers": 40,
+        "dFf": 3328,
+        "context": 131072,
+        "vocab": 131072,
+        "perLayer": {
+          "params": {
+            "linear": 838901760,
+            "window": 429916160,
+            "conv": 335708160,
+            "moe": 6952714240
+          },
+          "flops": {
+            "linear": 2684354560,
+            "window": 1006632960,
+            "conv": 671334400,
+            "moe": 4090757120
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-27B",
+        "target": 27000000000,
+        "params": 27069767680,
+        "activeParamsPerToken": 10884997120,
+        "flopsPerToken": 24227450880,
+        "cacheAtContext": 1541406720,
+        "cachePerToken": 2560,
+        "intensity": 15.717753507653061,
+        "layers": 56,
+        "dFf": 6272,
+        "context": 262144,
+        "vocab": 131072,
+        "perLayer": {
+          "params": {
+            "linear": 1835079680,
+            "window": 899153920,
+            "conv": 734289920,
+            "moe": 22929571840
+          },
+          "flops": {
+            "linear": 5872025600,
+            "window": 2055208960,
+            "conv": 1468436480,
+            "moe": 13489602560
+          }
+        },
+        "accounted": true
+      }
+    ],
+    "presets": [
+      {
+        "preset": "nano",
+        "dModel": 96,
+        "blocks": 3,
+        "params": 370024,
+        "active": 77315,
+        "cacheAt8k": 43776,
+        "cacheAt32k": 43776
+      },
+      {
+        "preset": "micro",
+        "dModel": 160,
+        "blocks": 6,
+        "params": 3231452,
+        "active": 416394,
+        "cacheAt8k": 223744,
+        "cacheAt32k": 223744
+      },
+      {
+        "preset": "milli",
+        "dModel": 320,
+        "blocks": 9,
+        "params": 19299449,
+        "active": 2472862,
+        "cacheAt8k": 1310208,
+        "cacheAt32k": 1310208
+      }
+    ]
+  },
+  "systems": {
+    "decodeEquivalence": {
+      "maxLogitDiff": 0,
+      "maxResidualDiff": 0,
+      "tokens": 48
+    },
+    "cache": {
+      "at8k": {
+        "bytes": 43776,
+        "intensity": 0.2820578106297642,
+        "flopsPerToken": 429820
+      },
+      "at32k": {
+        "bytes": 43776,
+        "intensity": 0.2820578106297642,
+        "flopsPerToken": 429820
+      },
+      "balance": {
+        "laptop cpu, 8 cores, fp32": 2.5,
+        "h100 sxm, fp16 tensor": 295.5223880597015
+      },
+      "motifParams": 370024,
+      "motifByOrgan": {
+        "conv": 18912,
+        "hybrid": 61860,
+        "moe": 276964
+      }
+    },
+    "signal": [
+      {
+        "depth": 0,
+        "rms": 0.14230118176907286
+      },
+      {
+        "depth": 1,
+        "rms": 0.14230118176907286
+      },
+      {
+        "depth": 2,
+        "rms": 0.3442305584647213
+      },
+      {
+        "depth": 3,
+        "rms": 0.3442305584647213
+      }
+    ],
+    "params": {
+      "total": 93060,
+      "active": 1108,
+      "groups": {
+        "embedding (tied head)": 2976,
+        "final norm": 96,
+        "readout": 9216,
+        "conv · block 0 (shift)": 18912,
+        "linear · block 1 (induce)": 37057,
+        "window · block 2 (induce)": 24803
+      },
+      "byOrgan": {
+        "conv": 18912,
+        "linear": 37057,
+        "window": 24803
+      }
+    },
+    "budget": {
+      "flops": 17281231008,
+      "measurements": 60,
+      "refusals": [],
+      "rssMb": 64,
+      "budget": {
+        "gpuSeconds": 0,
+        "maxFlopsPerForward": 6000000000,
+        "maxFlopsPerRun": 40000000000,
+        "maxSecondsPerMeasurement": 120,
+        "maxRssMb": 1200
+      }
+    }
+  },
+  "budget": {
+    "flops": 17281231008,
+    "measurements": 60,
+    "refusals": [],
+    "rssMb": 64,
+    "budget": {
+      "gpuSeconds": 0,
+      "maxFlopsPerForward": 6000000000,
+      "maxFlopsPerRun": 40000000000,
+      "maxSecondsPerMeasurement": 120,
+      "maxRssMb": 1200
+    }
+  }
+}

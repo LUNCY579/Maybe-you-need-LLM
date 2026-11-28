@@ -6,9 +6,10 @@ measurements of this foundry, on this laptop, reproducible with
 `node src/bench/run.mjs`. Where a result matches the literature, that is noted —
 and the note says "matches", not "confirms".
 
-All numbers: preset `nano` unless stated; run `2026-11-27-run46`; `results/` holds
-the JSON. D7 and D15 are the dispatch pair: D7 is top-1 at `nano`, D15 is top-2
-at `micro`, and each says so in its method. Entries D1–D12 were first measured in `run11` and are re-measured in
+All numbers: preset `nano` unless stated; run `2026-11-28-run01`; `results/` holds
+the JSON. D7, D15 and D16 are the dispatch family: D7 is top-1 at `nano`, D15 is
+top-2 at `micro`, D16 scores the top-2 bucket in answers, and each says so in its
+method. Entries D1–D12 were first measured in `run11` and are re-measured in
 every run since, which is why their tables now carry the numbers of the current
 model rather than of the one they were written on.
 
@@ -328,7 +329,7 @@ cannot.
 ## D12 · 2026-11-27 · The whole suite costs 10¹⁰ FLOP and no GPU
 
 **Claim.** Six tasks, an ablation matrix, an arbitration study, a three-width
-sweep and a five-rung ladder cost 1.27 × 10¹⁰ FLOP of CPU arithmetic in 59
+sweep and a five-rung ladder cost 1.73 × 10¹⁰ FLOP of CPU arithmetic in 60
 measurements, zero GPU seconds and zero gradient steps.
 
 **Read.** The constraint the request imposed — CPU only, no training, no crash —
@@ -447,13 +448,61 @@ imbalance, 153 of 1,536 assignments dropped at the factor GShard uses — and th
 rule that fills the bucket decides half of the damage. It also settles the
 question the top-1 table could not answer: the gate-mass column is real exactly
 where the drop rule can see a gate, which is a comparison top-1 cannot have
-because every gate there normalises to 1. What it still cannot say is what the
-lost mass costs the answer: the readout here is the routing decision, not the
-logits.
+because every gate there normalises to 1. What it could not say is what the lost
+mass costs the answer — the readout of this study is the routing decision, not the
+logits. That cost is measured in D16.
 
 **Falsified by.** A rule that looks at the gate and still loses at least as much
 mass as arrival order on the same assignments — or a dropped count that differs
 between the two rules, which would mean the bucket, not the rule, was choosing.
+
+---
+
+## D16 · 2026-11-28 · A bucket costs the answer by taking the heavy assignment, not by taking mass
+
+**Claim.** What a capacity factor costs is decided by whether the token's heavier
+assignment survives, and neither the assignment count nor the gate mass is a
+substitute for it. On the top-2 plant at factor 1.00, arrival order misanswers 79
+of 768 tokens (10.3%) and heaviest-first misanswers none (0.0%) — although
+heaviest-first still sheds 4.7% of the routed gate mass, because every assignment
+it sheds is the partner's and the answer is the primary's. At 0.75 the same
+comparison is 217 (28.3%) against 11 (1.4%), on the same 424 dropped assignments.
+
+**Method.** `synth.plantPairRouter` at `micro` as in D15, plus
+`synth.plantAnswerExperts`: expert `e` writes a signature token into the answer
+register (signatures chosen so that no token is its own answer, since a token that
+loses both assignments keeps only its own one-hot), and a readout copies the
+register into the token block, where the logits are read. Intact, the model answers
+a token's successor at 100.0% of 768 positions against 3.2% chance. Each dispatch
+row that sheds anything is then replayed as a real forward pass with that row's
+`assignmentDropped` mask applied inside the mixture (`model.withDispatchMask`,
+`moeForward`'s `drop`): the flagged assignments contribute nothing and their gate
+mass is lost, not redistributed. 60 measures, six replays; the lossless row is not
+replayed, and a floor asserts that an empty mask is bit-identical to the intact
+pass.
+
+| Factor | Rule | Answers correct | MRR | Lost its primary | Correct when it survived | Correct when it did not |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.75 | fifo | 71.7% | 0.841 | 217 (28.3%) | 100.0% | 0.0% |
+| 0.75 | heaviest first | 98.6% | 0.991 | 11 (1.4%) | 100.0% | 0.0% |
+| 1.00 | fifo | 89.7% | 0.939 | 79 (10.3%) | 100.0% | 0.0% |
+| 1.00 | heaviest first | 100.0% | 1.000 | 0 (0.0%) | 100.0% | 0.0% |
+| 1.25 | fifo | 98.2% | 0.988 | 14 (1.8%) | 100.0% | 0.0% |
+| 1.25 | heaviest first | 100.0% | 1.000 | 0 (0.0%) | 100.0% | 0.0% |
+
+**Read.** The gate mass said 10.0% against 4.7% and could not say whether either
+was worth a wrong answer; the answer column says one costs 10.3% of them and the
+other nothing. That also corrects a reading D15 invites: 4.7% of mass bought zero
+lost answers, so mass is a proxy for the count of *heavy* assignments and not for
+the cost. The last two columns are what makes the difference attributable: every
+answer survives exactly when its heavier assignment does, which is the evidence
+that the readout sits on the dispatch and not beside it. The bucket is not doing
+the choosing — both rules shed the same 153 assignments — so the column prices the
+rule.
+
+**Falsified by.** A bucket whose accuracy falls where no heavier assignment was
+dropped, or a rule that keeps the heavier gate and still costs more answers than
+arrival order on the same dispatch.
 
 ---
 

@@ -229,7 +229,10 @@ this shape is making.
   never drops a token; the study applies GShard's capacity rule to the
   assignments it made. At a factor of 1.00 that drops 11.2% of the tokens, which
   says the imbalance is not cosmetic — it does not say a trained router would be
-  balanced, and it does not price what a dropped token would cost the answer.
+  balanced. What a dropped assignment costs the *answer* is measured at top-2, by
+  replaying the bucket inside the forward pass: on the same 153 dropped
+  assignments, arrival order leaves 89.7% of 768 answers right and heaviest-first
+  leaves 100.0%.
   At top-1 the gate mass the drop removes is the same number as the count, so
   that table reports one of them rather than two of the same; at top-2 the two
   separate, but only when the rule that fills the bucket can see the gate, which

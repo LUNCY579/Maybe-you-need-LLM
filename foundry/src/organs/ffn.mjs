@@ -68,12 +68,20 @@ export function neutralMoe(cfg, dModel, dFfExpert, experts = 4) {
  * MoE argument, and they are measured rather than assumed.
  *
  * No capacity is imposed here. A ragged bucket is what the organ computes; a
- * capacity factor is a *deployment* decision, and dropping tokens inside the
- * forward pass would hide the cost of that decision in the output. The study
- * applies the policy afterwards to the assignments this returns, so the drop
- * count is reported next to the answer it would have changed.
+ * capacity factor is a *deployment* decision, and applying it silently would
+ * hide the cost of that decision in the output. The study applies the policy
+ * afterwards to the assignments this returns, so the drop count is reported
+ * next to the answer it would have changed.
+ *
+ * `drop`, when given, is that deployment made explicit: one flag per assignment
+ * (`T * topK` of them, in the same order as `assignment`), and a flagged
+ * assignment contributes nothing — its expert is not run and its gate mass is
+ * lost, not redistributed. With it the pass is the model the bucket actually
+ * deploys, which is how the answer a drop costs is measured instead of argued.
+ * The router still reports the choice it made, and the load it reports is the
+ * load it served.
  */
-export function moeForward(x, T, d, W, cfg) {
+export function moeForward(x, T, d, W, cfg, drop = null) {
   const E = W.experts.length
   const topK = Math.min(cfg.moeTopK ?? 1, E)
   const dFf = W.experts[0].wGate.rows
@@ -114,6 +122,7 @@ export function moeForward(x, T, d, W, cfg) {
     for (let s = 0; s < topK; s++) {
       const e = chosen[s]
       const g = gateAt[t * topK + s]
+      if (drop && drop[t * topK + s]) continue
       load[e] += 1
       mass[e] += g
       project(W.experts[e].wGate, x, t * d, null, gate)

@@ -10,8 +10,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { buildInductionModel, buildDepthModel, oneHotEmbed, plantClassRouter, plantPairRouter } from '../src/synth.mjs'
-import { run, V, makeModel, preset, registerFor } from '../src/model.mjs'
+import { answerSignatures, buildInductionModel, buildDepthModel, oneHotEmbed, plantAnswerExperts, plantClassRouter, plantPairRouter } from '../src/synth.mjs'
+import { run, V, TOKEN, makeModel, preset, registerFor, withDispatchMask } from '../src/model.mjs'
 import { matrix } from '../src/linalg.mjs'
 import { paramBreakdown } from '../src/accounting.mjs'
 import {
@@ -27,6 +27,7 @@ import {
   inductionSequences,
   parenSequences,
   retrievalSequences,
+  scoreMoeAnswers,
   trapSequences,
 } from '../src/bench/tasks.mjs'
 import { moeStudy } from '../src/bench/suite.mjs'
@@ -183,16 +184,27 @@ function pairPlantModel() {
     ['l', 'm', 'n', 'p', 'q', 'r', 's', 't'],
     ['v', 'w', 'x', 'y', 'z'],
   ]
-  const { W, primary, secondary } = plantPairRouter(cfg, registerFor(cfg), classes)
+  const register = registerFor(cfg)
+  const { W, primary, secondary } = plantPairRouter(cfg, register, classes)
+  const answers = answerSignatures(primary, cfg.moeExperts)
+  const readout = plantAnswerExperts(cfg, register, W, answers)
   const ones = new Float64Array(cfg.dModel).fill(1)
   const model = makeModel({
     cfg,
     blocks: [{ organ: 'moe', role: 'dispatch', W, normGain: ones }],
     embed: oneHotEmbed(cfg.dModel),
     finalGain: ones,
-    readout: matrix(cfg.dModel, cfg.dModel),
+    readout,
   })
-  return { cfg, classes, model, primary, secondary }
+  const answerOf = (id) => (primary[id] >= 0 ? answers[primary[id]] : -1)
+  return { cfg, classes, model, primary, secondary, answers, answerOf }
+}
+
+function argmax(logits, t) {
+  const off = t * V
+  let best = 0
+  for (let v = 1; v < V; v++) if (logits[off + v] > logits[off + best]) best = v
+  return best
 }
 
 test('the pair plant gives every token two experts of its own', () => {
@@ -258,6 +270,64 @@ test('at top-2 the gate mass a bucket drops is not the assignment count', () => 
     'the gate-mass column reports something the assignment count cannot',
   )
   assert.ok(rows.some((r) => r.tokensPartial > 0), 'a token can lose one of two experts')
+})
+
+test('the answer readout sits on the dispatch: losing the heavier assignment loses the answer', () => {
+  const { model, secondary, answers, primary, answerOf } = pairPlantModel()
+  const sequence = inductionSequences({ n: 1, length: 24, alphabet: 26, seed: 3 })[0]
+  const intact = run(model, sequence).logits
+  for (let t = 0; t < sequence.length; t++) {
+    assert.equal(argmax(intact, t), answerOf(sequence[t]), 'the intact model answers its primary expert')
+  }
+
+  // Remove the heavier assignment everywhere and nothing else: the answer is the
+  // partner's token at every position, and it is not the correct one.
+  const drop = new Uint8Array(sequence.length * 2)
+  for (let t = 0; t < sequence.length; t++) drop[t * 2] = 1
+  const cut = run(withDispatchMask(model, drop), sequence).logits
+  for (let t = 0; t < sequence.length; t++) {
+    const partner = answers[secondary[sequence[t]]]
+    assert.notEqual(partner, answerOf(sequence[t]))
+    assert.equal(argmax(cut, t), partner, 'with the primary gone the partner is the only routed vote')
+  }
+  assert.equal(run(model, sequence).routing[0].assignment[0], primary[sequence[0]], 'slot 0 is the primary')
+  for (let id = 0; id < V; id++) {
+    if (primary[id] < 0) continue
+    assert.notEqual(answerOf(id), id, 'no token is its own answer, or a full drop would look free')
+  }
+})
+
+test('a capacity mask costs the answer exactly when it takes the primary', () => {
+  const { classes, model, primary, secondary, answerOf } = pairPlantModel()
+  const sequences = inductionSequences({ n: 4, length: 48, alphabet: 26, seed: 3 })
+
+  // An empty bucket must leave the pass bit-identical: that is what licenses the
+  // study to report a lossless row without replaying it.
+  const empty = new Uint8Array(48 * 2)
+  const intact = run(model, sequences[0]).logits
+  const untouched = run(withDispatchMask(model, empty), sequences[0]).logits
+  let maxDiff = 0
+  for (let i = 0; i < intact.length; i++) maxDiff = Math.max(maxDiff, Math.abs(intact[i] - untouched[i]))
+  assert.equal(maxDiff, 0, 'an empty mask cannot change a logit')
+
+  const study = evaluateMoe(model, sequences, classes, { primary, secondary }, { answerOf, collectMasks: true })
+  assert.equal(study.answerReadout.accuracy, 1, 'the intact model answers the rule it was planted with')
+  assert.equal(study.answerReadout.mrr, 1)
+
+  const keys = ['fifo:0.75', 'heaviest:0.75']
+  const scored = scoreMoeAnswers(model, sequences, { primary }, answerOf, keys, study.masks)
+  for (const key of keys) {
+    const row = scored.get(key)
+    assert.equal(row.n, sequences.length * 48)
+    assert.ok(row.positionsLostPrimary > 0, `${key} must take some heavier assignment`)
+    assert.ok(row.accuracy < 1, `${key} must cost something`)
+    assert.equal(row.accuracyWhenPrimaryKept, 1, 'losing the partner costs nothing')
+    assert.equal(row.accuracyWhenPrimaryDropped, 0, 'losing the primary costs the answer')
+    assert.ok(Math.abs(row.accuracy - row.keptN / row.n) < 1e-12, 'the split accounts for every position')
+    assert.ok(row.droppedN === row.positionsLostPrimary)
+  }
+  const fifo = scored.get('fifo:0.75')
+  assert.ok(fifo.accuracy < study.answerReadout.accuracy - 0.1, 'a bucket this tight must cost more than a rounding')
 })
 
 test('a compiled model is mostly zeros, and the accounting says so', () => {
