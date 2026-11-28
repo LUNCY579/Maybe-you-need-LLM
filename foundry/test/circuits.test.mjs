@@ -433,6 +433,10 @@ test('a global token budget saves the heavy assignments a per-expert bucket must
   const noLoss = global.rows.find((r) => r.positionsLostPrimary === 0)
   const perExpertNoLoss = study.dispatch.heaviest.rows.find((r) => r.positionsLostPrimary === 0)
   assert.ok(noLoss.factor < perExpertNoLoss.factor, 'the budget reaches answer-lossless at a smaller factor')
+  // Every table stops at the factor above which it can only repeat itself: a
+  // row that drops nothing a lossless row already showed is not a measurement.
+  assert.equal(global.rows.at(-1).factor, global.losslessFactor, 'the global rows stop at their lossless factor')
+  assert.equal(study.dispatch.rows.at(-1).factor, study.dispatch.losslessFactor, 'and so do the bucket rows')
   assert.equal(
     globalCapacityDrops(new Uint8Array([0, 1, 0, 1]), new Float64Array([0.1, 0.9, 0.8, 0.2]), 2, 2, 2, 0.5).heavyDropped,
     0,

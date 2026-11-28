@@ -201,25 +201,31 @@ across all experts, heavy ones first. The first three shed exactly the same numb
 of assignments — each expert loses `max(0, load − capacity)` under any of them —
 so that count is a property of the dispatch; the global budget serves one budget
 instead of eight buckets, so its count differs by whatever the underfull buckets
-could not use. The `heavy` column is the count that matters for answers, and the
-floor beside it is `Σ_e max(0, heavy_e − capacity)`: the heavy assignments the
-bucket size itself forces out, whatever the order.
+could not use. The `heavy` column is the count that matters for answers. The floor
+it is measured against, `Σ_e max(0, heavy_e − capacity)` — the heavy assignments
+the bucket size itself forces out, whatever the order — is stated in the read
+below and not carried as a column: every rule that reaches it prints the same
+number on the heavy count in the row above.
 
-| Factor | Rule | Assignments dropped | Heavy dropped | Heavy floor | Gate mass dropped | Tokens with no expert | Drop by class |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 0.75 | arrival order | 424 of 1,536 (27.6%) | 217 | 11 | 27.7% | 135 whole · 154 partial | 12.8% · 21.1% · 18.6% · 15.5% |
-| 0.75 | heaviest first | 424 of 1,536 (27.6%) | 11 | 11 | 15.0% | 2 whole · 420 partial | 0.0% · 0.9% · 0.0% · 0.0% |
-| 0.75 | token heavy first | 424 of 1,536 (27.6%) | 11 | 11 | 15.0% | 2 whole · 420 partial | 0.0% · 0.9% · 0.0% · 0.0% |
-| 0.75 | global budget | 384 of 1,536 (25.0%) | 0 | 0 | 11.8% | 0 whole · 384 partial | 0.0% · 0.0% · 0.0% · 0.0% |
-| 1.00 | arrival order | 153 of 1,536 (10.0%) | 79 | 0 | 10.0% | 34 whole · 85 partial | 1.9% · 6.2% · 5.5% · 2.7% |
-| 1.00 | heaviest first | 153 of 1,536 (10.0%) | 0 | 0 | 4.7% | 0 whole · 153 partial | 0.0% · 0.0% · 0.0% · 0.0% |
-| 1.00 | token heavy first | 153 of 1,536 (10.0%) | 0 | 0 | 4.7% | 0 whole · 153 partial | 0.0% · 0.0% · 0.0% · 0.0% |
-| 1.00 | global budget | 0 of 1,536 | 0 | 0 | 0.0% | 0 whole · 0 partial | 0.0% · 0.0% · 0.0% · 0.0% |
-| 1.25 | arrival order | 27 of 1,536 (1.8%) | 14 | 0 | 1.7% | 1 whole · 25 partial | 0.0% · 0.4% · 0.0% · 0.0% |
-| 1.25 | heaviest first | 27 of 1,536 (1.8%) | 0 | 0 | 0.8% | 0 whole · 27 partial | 0.0% · 0.0% · 0.0% · 0.0% |
-| 1.25 | token heavy first | 27 of 1,536 (1.8%) | 0 | 0 | 0.8% | 0 whole · 27 partial | 0.0% · 0.0% · 0.0% · 0.0% |
-| 1.25 | global budget | 0 of 1,536 | 0 | 0 | 0.0% | 0 whole · 0 partial | 0.0% · 0.0% · 0.0% · 0.0% |
-| 1.50 | every rule | 0 of 1,536 | 0 | 0 | 0.0% | 0 · 0 | 0.0% · 0.0% · 0.0% · 0.0% |
+| Factor | Rule | Assignments dropped | Heavy dropped | Gate mass dropped | Tokens with no expert | Drop by class |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.75 | arrival order | 424 of 1,536 (27.6%) | 217 | 27.7% | 135 whole · 154 partial | 12.8% · 21.1% · 18.6% · 15.5% |
+| 0.75 | heaviest first | 424 of 1,536 (27.6%) | 11 | 15.0% | 2 whole · 420 partial | 0.0% · 0.9% · 0.0% · 0.0% |
+| 0.75 | token heavy first | 424 of 1,536 (27.6%) | 11 | 15.0% | 2 whole · 420 partial | 0.0% · 0.9% · 0.0% · 0.0% |
+| 0.75 | global budget | 384 of 1,536 (25.0%) | 0 | 11.8% | 0 whole · 384 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.00 | arrival order | 153 of 1,536 (10.0%) | 79 | 10.0% | 34 whole · 85 partial | 1.9% · 6.2% · 5.5% · 2.7% |
+| 1.00 | heaviest first | 153 of 1,536 (10.0%) | 0 | 4.7% | 0 whole · 153 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.00 | token heavy first | 153 of 1,536 (10.0%) | 0 | 4.7% | 0 whole · 153 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.00 | global budget | 0 of 1,536 | 0 | 0.0% | 0 whole · 0 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.25 | arrival order | 27 of 1,536 (1.8%) | 14 | 1.7% | 1 whole · 25 partial | 0.0% · 0.4% · 0.0% · 0.0% |
+| 1.25 | heaviest first | 27 of 1,536 (1.8%) | 0 | 0.8% | 0 whole · 27 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.25 | token heavy first | 27 of 1,536 (1.8%) | 0 | 0.8% | 0 whole · 27 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.50 | every per-expert rule | 0 of 1,536 | 0 | 0.0% | 0 · 0 | 0.0% · 0.0% · 0.0% · 0.0% |
+
+The global budget's rows stop at 1.00, the factor at which it drops nothing: 1.25
+and 1.50 dropped zero assignments, zero heavy ones, zero gate mass and zero of
+every class — the same row as 1.00 to every decimal — so they are not tabulated.
+The same rule already stops the per-expert block at 1.50.
 
 **Read.** At factor 1.00 the ordering rules drop the same 153 of 1,536
 assignments, and the gate mass separates them: 10.0% against 4.7%, with 34 tokens
@@ -238,11 +244,11 @@ one, and "keep the token's heavy assignment" and "keep the largest gates in the
 bucket" are the same instruction. Measuring it is what makes that a fact about
 this dispatch instead of an assumption about it.
 
-It is also optimal for answers, which the floor column shows: at 0.75 each expert
-must shed 11 heavy assignments at a bucket of 12, heaviest-first sheds exactly
-11, and arrival order sheds 217 — 206 of them that no bucket size forced. So the
-remaining cost at that factor is the bucket, not the ordering, and no drop rule
-that honours one bucket per expert can better it.
+It is also optimal for answers, which the floor shows: at 0.75 each expert must
+shed 11 heavy assignments at a bucket of 12, heaviest-first sheds exactly 11, and
+arrival order sheds 217 — 206 of them that no bucket size forced. So the remaining
+cost at that factor is the bucket, not the ordering, and no drop rule that honours
+one bucket per expert can better it.
 
 Only a different *constraint* does. The global budget keeps the same factor's
 worth of assignments without a per-expert bucket and spends them on heavy
@@ -290,8 +296,12 @@ replaying it here. 59 measurements in the run.
 | 1.25 | arrival order | 14 of 768 (1.8%) | 32.7% | 20 (cap 20) |
 | 1.25 | heaviest first | 0 of 768 (0.0%) | 32.7% | 20 (cap 20) |
 | 1.25 | token heavy first | 0 of 768 (0.0%) | 32.7% | 20 (cap 20) |
-| 1.25 | global budget | 0 of 768 (0.0%) | 33.3% | 24 (cap 20) |
-| 1.50 | every rule | 0 of 768 (0.0%) | 33.3% | 24 (cap 24) |
+| 1.50 | every per-expert rule | 0 of 768 (0.0%) | 33.3% | 24 (cap 24) |
+
+The global budget stops at 1.00 for the reason the rule table gave: above its
+lossless factor it loses no answer, serves 33.3% of dense FLOPs and peaks at 24
+whatever the factor, so the rows above 1.00 would repeat it. What that row is
+worth reading for is the peak: 24 against the 16 the factor reserves.
 
 **Read.** At factor 1.00 arrival order costs 79 of 768 answers (10.3%) and keeping
 the heavier assignment first costs none, on the same 153 dropped assignments. The

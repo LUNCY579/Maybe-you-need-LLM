@@ -34,7 +34,7 @@ What it *is*:
    open-weight families, with each borrowing named, justified, and priced
    (`ARCHITECTURE.md`).
 2. **A forward pass** for that architecture in 2,294 lines of dependency-free
-   JavaScript (plus 1,776 for the suite and 91 for the kernel reference), with a
+   JavaScript (plus 1,772 for the suite and 91 for the kernel reference), with a
    documented residual-stream **register map**, cached incremental decode, and an
    accounting module that counts the parameters that actually exist (`src/`).
 3. **A synthesiser** that plants working circuits — an induction head, an
@@ -57,7 +57,7 @@ What it *is*:
 
 ## The headline measurements
 
-From `results/2026-11-28-run03.md`, preset `nano` (d = 96, three blocks,
+From `results/2026-11-28-run05.md`, preset `nano` (d = 96, three blocks,
 93,060 parameters of which 1,108 are non-zero):
 
 | Task | Result |

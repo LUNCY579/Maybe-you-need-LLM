@@ -6,7 +6,7 @@ measurements of this foundry, on this laptop, reproducible with
 `node src/bench/run.mjs`. Where a result matches the literature, that is noted —
 and the note says "matches", not "confirms".
 
-All numbers: preset `nano` unless stated; run `2026-11-28-run03`; `results/` holds
+All numbers: preset `nano` unless stated; run `2026-11-28-run05`; `results/` holds
 the JSON. D7, D15, D16 and D17 are the dispatch family: D7 is top-1 at `nano`, D15
 is top-2 at `micro`, D16 scores the top-2 bucket in answers, D17 prices the rules
 that fill it and finds the floor, and each says so in its method. Entries D1–D12 were first measured in `run11` and are re-measured in
@@ -531,29 +531,38 @@ that factor reserves.
 **Method.** As D16 — `synth.plantPairRouter` and `synth.plantAnswerExperts` at
 `micro`, 768 routed tokens, 8 experts, 2 per token — with the buckets filled four
 ways. `capacityDrops` gains an `order: 'token'` (heavy assignments first inside
-each bucket, the gate deciding inside each group) and carries a `heavy` mask, so
-every row reports `heavyDropped` beside `heavyDropFloor`.
+each bucket, the gate deciding inside each group), and a shared `heavyMask` builds
+the heavy mask once for both policies while a shared `dropTally` turns whichever
+drop mask a policy produced into the counts they both report — assignments, heavy
+assignments, gate mass, whole and partial tokens, per expert. So every row reports
+`heavyDropped`, and the floor it is measured against, `Σ_e max(0, heavy_e −
+capacity)`, is stated in the read rather than carried as a column: the rules that
+reach it print it on their heavy count.
 `globalCapacityDrops` keeps `round(factor · tokens · top-k)` assignments across all
 experts in one heavy-first order and reports the largest bucket it actually used
-(`peakBucket`). The equivalence is measured, not asserted: the study prints both
-rules' rows and the test file compares them row for row.
+(`peakBucket`); its rows stop at its own lossless factor, 1.00. The equivalence is
+measured, not asserted: the study prints both rules' rows and the test file
+compares them row for row.
 
-| Factor | Rule | Answers lost | Heavy dropped | Heavy floor | Served FLOPs / dense | Peak bucket |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0.75 | arrival order | 217 of 768 (28.3%) | 217 | 11 | 24.1% | 12 |
-| 0.75 | heaviest first | 11 of 768 (1.4%) | 11 | 11 | 24.1% | 12 |
-| 0.75 | token heavy first | 11 of 768 (1.4%) | 11 | 11 | 24.1% | 12 |
-| 0.75 | global budget | 0 of 768 (0.0%) | 0 | 0 | 25.0% | 18 |
-| 1.00 | arrival order | 79 of 768 (10.3%) | 79 | 0 | 30.0% | 16 |
-| 1.00 | heaviest first | 0 of 768 (0.0%) | 0 | 0 | 30.0% | 16 |
-| 1.00 | token heavy first | 0 of 768 (0.0%) | 0 | 0 | 30.0% | 16 |
-| 1.00 | global budget | 0 of 768 (0.0%) | 0 | 0 | 33.3% | 24 |
+| Factor | Rule | Answers lost | Heavy dropped | Served FLOPs / dense | Peak bucket |
+| --- | --- | --- | --- | --- | --- |
+| 0.75 | arrival order | 217 of 768 (28.3%) | 217 | 24.1% | 12 |
+| 0.75 | heaviest first | 11 of 768 (1.4%) | 11 | 24.1% | 12 |
+| 0.75 | token heavy first | 11 of 768 (1.4%) | 11 | 24.1% | 12 |
+| 0.75 | global budget | 0 of 768 (0.0%) | 0 | 25.0% | 18 |
+| 1.00 | arrival order | 79 of 768 (10.3%) | 79 | 30.0% | 16 |
+| 1.00 | heaviest first | 0 of 768 (0.0%) | 0 | 30.0% | 16 |
+| 1.00 | token heavy first | 0 of 768 (0.0%) | 0 | 30.0% | 16 |
+| 1.00 | global budget | 0 of 768 (0.0%) | 0 | 33.3% | 24 |
+
+Every table here stops at the factor above which it can only repeat itself: the
+per-expert block at 1.50, the global budget at 1.00.
 
 **Read.** The requested rule was expected to beat heaviest-first by protecting the
 assignment the answer needs; it does protect it, and heaviest-first was already
-protecting it. The floor column says why that had to happen: the heavy assignments
-an expert cannot hold are lost before any ordering starts, so the only rule with
-headroom was one that gives up the bucket. That is the useful part of the result —
+protecting it. The floor says why that had to happen: the heavy assignments an expert cannot
+hold are lost before any ordering starts, so the only rule with headroom was one
+that gives up the bucket. That is the useful part of the result —
 the served FLOPs needed to keep every answer are 33.3% (arrival order, 1.50), 30.0%
 (heaviest-first and the token rule, 1.00) and 25.0% (global budget, 0.75), and the
 last column shows what the 25.0% costs: an expert holding 18 tokens where the

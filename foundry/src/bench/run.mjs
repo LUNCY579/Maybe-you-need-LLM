@@ -186,13 +186,16 @@ function renderMarkdown(report, runId) {
     for (const factor of cap2.factors) {
       for (const [label, rows] of byRule) {
         const r = rows.find((x) => x.factor === factor)
+        // A rule is tabulated only up to its own lossless factor. The global
+        // budget stops at 1.00 here; above that every factor drops nothing it
+        // has not already shown, so those rows would repeat each other.
+        if (!r) continue
         ruleRows.push([
           factor.toFixed(2),
           label,
           String(r.bucket),
-          `${num(r.assignmentsDropped)} of ${num(m2.routedTokens * m2.topK)} (${pct(r.assignmentDropRate)})`,
+          `${          num(r.assignmentsDropped)} of ${num(m2.routedTokens * m2.topK)} (${pct(r.assignmentDropRate)})`,
           num(r.heavyDropped),
-          num(r.heavyDropFloor),
           pct(r.massDropRate),
           `${num(r.tokensDropped)} whole · ${num(r.tokensPartial)} partial`,
           r.byClass.map((c) => pct(c.dropped)).join(' · '),
@@ -201,7 +204,7 @@ function renderMarkdown(report, runId) {
     }
     parts.push(
       table(
-        ['Factor', 'Rule', 'Bucket', 'Assignments dropped', 'Heavy assignments dropped', 'Heavy floor', 'Gate mass dropped', 'Tokens with no expert', 'Drop by class'],
+        ['Factor', 'Rule', 'Bucket', 'Assignments dropped', 'Heavy assignments dropped', 'Gate mass dropped', 'Tokens with no expert', 'Drop by class'],
         ruleRows,
       ),
     )
@@ -221,7 +224,9 @@ function renderMarkdown(report, runId) {
           `count is the dispatch's, not the rule's — and the heavy column is where they part. Each expert must shed ` +
           `${num(tightHeavy.heavyDropFloor)} heavy assignments at that bucket size, whatever the order; heaviest-first sheds ` +
           `exactly that many, and arrival order sheds ${num(tightFifo.heavyDropped)} ` +
-          `(${num(tightFifo.heavyDropped - tightHeavy.heavyDropFloor)} above the floor). The gate mass follows the same way: ` +
+          `(${num(tightFifo.heavyDropped - tightHeavy.heavyDropFloor)} above the floor). The floor is a sentence and not ` +
+          `a column, because the three rules that reach it print their heavy count on it: a column would restate the ` +
+          `number beside it in every row but arrival order's. The gate mass follows the same way: ` +
           `${pct(tightFifo.massDropRate)} against ${pct(tightHeavy.massDropRate)}.`,
       )
     }
@@ -239,7 +244,7 @@ function renderMarkdown(report, runId) {
           `rather than a tuning result: a token's two gates sum to 1, so its heavy assignment carries at least half of its ` +
           `routed weight and its light one at most half, and no bucket can prefer one token's light assignment to another ` +
           `token's heavy one. A gate-ordered bucket therefore already is the token rule, and what is left is not a rule's ` +
-          `choice but the bucket's size — the floor column.`,
+          `choice but the bucket's size — the floor.`,
       )
     }
     const globalRows = cap2.global?.rows ?? []
@@ -252,7 +257,9 @@ function renderMarkdown(report, runId) {
           `${pct(globalTight.assignmentDropRate)} of the assignments (${num(globalTight.assignmentsDropped)}) and ` +
           `${num(globalTight.heavyDropped)} heavy ones, and its peak bucket is ${num(globalTight.peakBucket)} against the ` +
           `${num(tightFifo.bucket)} that factor reserves for every expert. So the price of keeping every answer is a payload ` +
-          `${(globalTight.peakBucket / tightFifo.bucket).toFixed(1)}× the bucket — not a better ordering.`,
+          `${(globalTight.peakBucket / tightFifo.bucket).toFixed(1)}× the bucket — not a better ordering. Its rows stop at ` +
+          `${cap2.global.losslessFactor.toFixed(2)}, where it drops nothing: the factors above that one repeated that row ` +
+          `and are not tabulated.`,
       )
     }
 
@@ -275,15 +282,20 @@ function renderMarkdown(report, runId) {
       table(
         ['Factor', 'Rule', 'Answers still right', 'Answers lost', 'Served FLOPs / dense', 'Peak per-expert bucket'],
         cap2.factors.flatMap((factor) =>
-          byRule.map(([label, rows]) => {
+          byRule.flatMap(([label, rows]) => {
             const r = rows.find((x) => x.factor === factor)
+            // Same cut as the rule table: a rule that has no row here is one
+            // whose lossless row is the last honest one it has.
+            if (!r) return []
             return [
-              factor.toFixed(2),
-              label,
-              pct(1 - r.answerLossRate),
-              `${num(r.positionsLostPrimary)} (${pct(r.answerLossRate)})`,
-              pct(r.denseFlopsFraction),
-              `${num(r.peakBucket)} (cap ${num(r.bucket)})`,
+              [
+                factor.toFixed(2),
+                label,
+                pct(1 - r.answerLossRate),
+                `${num(r.positionsLostPrimary)} (${pct(r.answerLossRate)})`,
+                pct(r.denseFlopsFraction),
+                `${num(r.peakBucket)} (cap ${num(r.bucket)})`,
+              ],
             ]
           }),
         ),

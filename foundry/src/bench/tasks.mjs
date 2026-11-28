@@ -305,6 +305,89 @@ export function evaluateDepth(model, sequences, register, options = {}) {
 }
 
 /**
+ * The heavier of each token's assignments, as a mask plus a per-expert count.
+ *
+ * Both capacity policies order by it — one inside each bucket, one across the
+ * whole dispatch — and both report the same floor over it, so it is built once
+ * here instead of twice in the two policies.
+ */
+function heavyMask(assignments, gates, tokens, topK, experts) {
+  const heavy = new Uint8Array(assignments.length)
+  const heavyByExpert = new Int32Array(experts)
+  for (let t = 0; t < tokens; t++) {
+    let best = -1
+    let bestGate = -Infinity
+    for (let s = 0; s < topK; s++) {
+      const i = t * topK + s
+      if (gates[i] > bestGate) {
+        bestGate = gates[i]
+        best = i
+      }
+    }
+    if (best >= 0) {
+      heavy[best] = 1
+      heavyByExpert[assignments[best]] += 1
+    }
+  }
+  return { heavy, heavyByExpert }
+}
+
+/**
+ * What a drop mask costs, whichever constraint produced it.
+ *
+ * `dropped` holds one flag per assignment; every count is read from it and from
+ * nothing else — the assignments, heavy assignments and gate mass that went, the
+ * tokens left with no expert and the tokens left with only part of their routed
+ * path, and the same drops per expert. Both policies hand over a mask (one filled
+ * bucket by bucket, one off a single ranked budget), so a column that means the
+ * same thing in both tables is computed the same way in both.
+ */
+function dropTally(assignments, gates, tokens, experts, topK, heavy, dropped) {
+  const served = new Uint8Array(tokens)
+  const lost = new Int32Array(tokens)
+  const byExpert = new Int32Array(experts)
+  const servedByExpert = new Int32Array(experts)
+  let assignmentsDropped = 0
+  let heavyDropped = 0
+  let massDropped = 0
+  let massTotal = 0
+  for (let i = 0; i < assignments.length; i++) {
+    const e = assignments[i]
+    massTotal += gates[i]
+    if (dropped[i]) {
+      assignmentsDropped++
+      if (heavy[i]) heavyDropped++
+      byExpert[e]++
+      massDropped += gates[i]
+      lost[(i / topK) | 0]++
+    } else {
+      served[(i / topK) | 0] = 1
+      servedByExpert[e]++
+    }
+  }
+  let tokensDropped = 0
+  let tokensPartial = 0
+  for (let t = 0; t < tokens; t++) {
+    if (!served[t]) tokensDropped++
+    else if (lost[t] > 0) tokensPartial++
+  }
+  return {
+    assignmentsDropped,
+    heavyDropped,
+    tokensDropped,
+    tokensPartial,
+    byExpert: Array.from(byExpert),
+    servedByExpert,
+    massDropped,
+    massTotal,
+    // which single assignments the bucket removes, in `assignment` order
+    assignmentDropped: dropped,
+    // token t lost every routed assignment
+    dropped: Uint8Array.from(served, (s) => (s ? 0 : 1)),
+  }
+}
+
+/**
  * Capacity: what a bucket of a fixed size would have dropped.
  *
  * The GShard rule — `capacity = ceil(factor * tokens * topK / experts)` per
@@ -355,92 +438,34 @@ export function evaluateDepth(model, sequences, register, options = {}) {
  */
 export function capacityDrops(assignments, gates, tokens, experts, topK, factor, order = 'fifo') {
   const capacity = Math.ceil((factor * tokens * topK) / experts)
-  const byExpert = new Int32Array(experts)
-  const served = new Uint8Array(tokens)
-  const lost = new Int32Array(tokens)
   // Which assignment is its token's heavier one. A rule that protects the heavy
   // assignment needs this, and so does the floor.
-  const heavy = new Uint8Array(assignments.length)
-  const heavyByExpert = new Int32Array(experts)
-  for (let t = 0; t < tokens; t++) {
-    let best = -1
-    let bestGate = -Infinity
-    for (let s = 0; s < topK; s++) {
-      const i = t * topK + s
-      if (gates[i] > bestGate) {
-        bestGate = gates[i]
-        best = i
-      }
-    }
-    if (best >= 0) {
-      heavy[best] = 1
-      heavyByExpert[assignments[best]] += 1
-    }
-  }
-  let keep
+  const { heavy, heavyByExpert } = heavyMask(assignments, gates, tokens, topK, experts)
+  const cut = new Uint8Array(assignments.length)
   if (order === 'fifo') {
     const filled = new Int32Array(experts)
-    keep = (i, e) => {
-      if (filled[e] >= capacity) return false
-      filled[e]++
-      return true
+    for (let i = 0; i < assignments.length; i++) {
+      const e = assignments[i]
+      if (filled[e] >= capacity) cut[i] = 1
+      else filled[e]++
     }
   } else if (order === 'heaviest' || order === 'token') {
-    const alive = new Uint8Array(assignments.length)
     for (let e = 0; e < experts; e++) {
       const bucket = []
       for (let i = 0; i < assignments.length; i++) if (assignments[i] === e) bucket.push(i)
       // 'token' puts each token's heavy assignment ahead of every light one;
       // 'heaviest' ignores that and sorts on the gate alone.
       bucket.sort((a, b) => (order === 'token' ? heavy[b] - heavy[a] : 0) || gates[b] - gates[a] || a - b)
-      for (let k = 0; k < Math.min(capacity, bucket.length); k++) alive[bucket[k]] = 1
+      // Everything past the bucket's size is what it sheds; the order above is
+      // the whole of the rule.
+      for (let k = capacity; k < bucket.length; k++) cut[bucket[k]] = 1
     }
-    keep = (i) => alive[i] === 1
   } else {
     throw new Error(`no capacity order named ${order}`)
   }
-  let assignmentsDropped = 0
-  let heavyDropped = 0
-  let massDropped = 0
-  let massTotal = 0
-  const assignmentDropped = new Uint8Array(assignments.length)
-  for (let i = 0; i < assignments.length; i++) {
-    const e = assignments[i]
-    massTotal += gates[i]
-    if (keep(i, e)) {
-      served[(i / topK) | 0] = 1
-    } else {
-      assignmentsDropped++
-      if (heavy[i]) heavyDropped++
-      assignmentDropped[i] = 1
-      byExpert[e]++
-      massDropped += gates[i]
-      lost[(i / topK) | 0]++
-    }
-  }
   let heavyDropFloor = 0
   for (let e = 0; e < experts; e++) heavyDropFloor += Math.max(0, heavyByExpert[e] - capacity)
-  let tokensDropped = 0
-  let tokensPartial = 0
-  for (let t = 0; t < tokens; t++) {
-    if (!served[t]) tokensDropped++
-    else if (lost[t] > 0) tokensPartial++
-  }
-  return {
-    capacity,
-    assignmentsDropped,
-    tokensDropped,
-    tokensPartial,
-    byExpert: Array.from(byExpert),
-    heavyDropped,
-    heavyDropFloor,
-    massDropped,
-    massTotal,
-    // which single assignments the bucket removes, in `assignment` order
-    assignmentDropped,
-    // token t lost every routed assignment
-    dropped: Uint8Array.from(served, (s) => (s ? 0 : 1)),
-  }
+  return { capacity, heavyDropFloor, ...dropTally(assignments, gates, tokens, experts, topK, heavy, cut) }
 }
 
 /**
@@ -461,73 +486,28 @@ export function capacityDrops(assignments, gates, tokens, experts, topK, factor,
  */
 export function globalCapacityDrops(assignments, gates, tokens, experts, topK, factor) {
   const budget = Math.round(factor * tokens * topK)
-  const heavy = new Uint8Array(assignments.length)
-  for (let t = 0; t < tokens; t++) {
-    let best = -1
-    let bestGate = -Infinity
-    for (let s = 0; s < topK; s++) {
-      const i = t * topK + s
-      if (gates[i] > bestGate) {
-        bestGate = gates[i]
-        best = i
-      }
-    }
-    if (best >= 0) heavy[best] = 1
-  }
+  const { heavy } = heavyMask(assignments, gates, tokens, topK, experts)
   const rank = Array.from({ length: assignments.length }, (_, i) => i)
   rank.sort((a, b) => heavy[b] - heavy[a] || gates[b] - gates[a] || a - b)
 
-  const served = new Uint8Array(tokens)
-  const lost = new Int32Array(tokens)
-  const byExpert = new Int32Array(experts)
-  const perExpert = new Int32Array(experts)
-  const assignmentDropped = new Uint8Array(assignments.length)
-  let assignmentsDropped = 0
-  let heavyDropped = 0
-  let massDropped = 0
-  let massTotal = 0
-  for (let k = 0; k < rank.length; k++) {
-    const i = rank[k]
-    const e = assignments[i]
-    massTotal += gates[i]
-    if (k < budget) {
-      served[(i / topK) | 0] = 1
-      perExpert[e] += 1
-    } else {
-      assignmentsDropped++
-      if (heavy[i]) heavyDropped++
-      assignmentDropped[i] = 1
-      byExpert[e]++
-      massDropped += gates[i]
-      lost[(i / topK) | 0]++
-    }
-  }
-  let tokensDropped = 0
-  let tokensPartial = 0
-  for (let t = 0; t < tokens; t++) {
-    if (!served[t]) tokensDropped++
-    else if (lost[t] > 0) tokensPartial++
-  }
+  // The budget serves the head of that one order; every expert's slots are one
+  // pool, so nothing forces a heavy assignment out while the budget is at least
+  // the token count.
+  const cut = new Uint8Array(assignments.length)
+  for (let k = budget; k < rank.length; k++) cut[rank[k]] = 1
+  const { servedByExpert, ...tally } = dropTally(assignments, gates, tokens, experts, topK, heavy, cut)
   let peakBucket = 0
-  for (let e = 0; e < experts; e++) peakBucket = Math.max(peakBucket, perExpert[e])
+  for (let e = 0; e < experts; e++) peakBucket = Math.max(peakBucket, servedByExpert[e])
   return {
     capacity: budget,
     // The per-expert cap this factor would have reserved, so a row can be read
     // next to the rule it is being compared with.
     reserved: Math.ceil((factor * tokens * topK) / experts),
     peakBucket,
-    assignmentsDropped,
-    heavyDropped,
     // Every token's heavy assignment is one of `tokens` candidates and the budget
     // is shared, so at most `budget` of them can be served.
     heavyDropFloor: Math.max(0, tokens - budget),
-    tokensDropped,
-    tokensPartial,
-    byExpert: Array.from(byExpert),
-    massDropped,
-    massTotal,
-    assignmentDropped,
-    dropped: Uint8Array.from(served, (s) => (s ? 0 : 1)),
+    ...tally,
   }
 }
 
@@ -748,8 +728,14 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
   const token = rules.includes('token')
     ? rowsFor('token').filter((r) => reported.some((x) => x.factor === r.factor))
     : null
-  const global = rules.includes('global')
-    ? rowsFor('global').filter((r) => reported.some((x) => x.factor === r.factor))
+  const globalAll = rules.includes('global') ? rowsFor('global') : null
+  const globalLossless = globalAll ? (globalAll.find((r) => r.assignmentsDropped === 0)?.factor ?? null) : null
+  // The global budget stops at its own lossless factor for the same reason the
+  // per-expert rows stop at theirs: above it a row cannot drop anything the
+  // lossless row has not already shown, so it repeats that row and is not a
+  // measurement.
+  const global = globalAll
+    ? globalAll.filter((r) => reported.some((x) => x.factor === r.factor) && (globalLossless === null || r.factor <= globalLossless))
     : null
   return {
     sequences: observed,
@@ -785,9 +771,7 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
       token: token
         ? { rows: token, losslessFactor: token.find((r) => r.assignmentsDropped === 0)?.factor ?? null }
         : null,
-      global: global
-        ? { rows: global, losslessFactor: global.find((r) => r.assignmentsDropped === 0)?.factor ?? null }
-        : null,
+      global: global ? { rows: global, losslessFactor: globalLossless } : null,
     },
   }
 }

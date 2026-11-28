@@ -52,7 +52,7 @@ standalone) and the work below does not touch a single file it covers.
 | Dated discoveries (17) | done | `foundry/docs/DISCOVERIES.md` |
 | History and append-only run ledger | done | `foundry/HISTORY.md`, `foundry/results/ledger.md` |
 
-**Headline measurements** (preset `nano`, run `2026-11-28-run03`):
+**Headline measurements** (preset `nano`, run `2026-11-28-run05`):
 
 | Measure | Result |
 | --- | --- |

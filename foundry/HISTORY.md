@@ -193,6 +193,27 @@ same zero — paid for by a peak bucket of 18 where the factor reserves 12. So t
 ordering has a floor and these rules sit on it; what is left to buy is the bucket's
 shape, not the rule's choice.
 
+**Cut, same day: a repeated row and a restated column.** The request was two cuts
+and a refactor. The global-budget rows above its lossless factor repeat the same
+row — at 1.25 and 1.50 it drops zero assignments, zero heavy ones, zero gate mass
+and zero of every class, so it prints the 1.00 row again — and the heavy-floor
+column restates the heavy count, because the three rules that reach the floor (11
+at a bucket of 12) print it on that column's number. Both are the two shapes
+run43 and run45 were superseded for: a factor row repeating the lossless row, and
+a column repeating another column. So the study now applies to the global budget
+the rule it already applied to the per-expert block — tabulate to the policy's own
+lossless factor and stop — and the floor is a sentence in the read, 11 forced
+against arrival order's 217, with the 206 above it as the measure of what an
+ordering wastes. `heavyMask` builds the heavy mask and its per-expert count once
+for both policies, `dropTally` turns any assignment-level drop mask into every
+count either policy reports, and the two policies now differ only in how they
+fill a mask. That last change moved one number in its final digit and no other:
+the global budget summed gate mass in ranked order while the per-expert rules
+summed it in assignment order, and one tally can only do it one way, so 0.75's
+global mass reads 90.4870182279628 where run03 had 90.48701822796279. The run is
+worth doing anyway, because the tables are shorter by two rows each and a column
+and the numbers under them are the same numbers.
+
 **Tests.** 32 passing: ten invariants (online softmax, cached decode, cached
 decode through the fused pair, causality, equal-parameter ablation, latent KV at
 full rank, cache flatness, finiteness, the register-map width check, the budget),
@@ -206,10 +227,11 @@ when it takes the primary, at every tabulated row of both drop rules; that the
 token rule sheds the same heavy assignments as heaviest-first at every factor and
 that heaviest-first attains the heavy floor while arrival order does not; and that
 a global budget reaches answer-lossless at a smaller factor than a per-expert
-bucket, at a peak bucket larger than the cap it forgoes.
+bucket, at a peak bucket larger than the cap it forgoes; and that each table stops
+at the factor above which it can only repeat its lossless row.
 
 **Recorded.** `results/2026-11-27-run26..run46.{json,md}` and
-`results/2026-11-28-run01..run03.{json,md}`. Runs 26, 28 and 30 are
+`results/2026-11-28-run01..run05.{json,md}`. Runs 26, 28 and 30 are
 kept although two of them hold the cache bug and one an unequal parameter table:
 they are the runs in which the errors were visible.
 
