@@ -42,17 +42,17 @@ standalone) and the work below does not touch a single file it covers.
 | Item | State | Evidence |
 | --- | --- | --- |
 | Architecture specification (MOSAIC: 4 organs in a 3-stage motif, register map, arbitration policy, ladder) | done | `foundry/ARCHITECTURE.md` |
-| Forward pass, cached decode, accounting | done, tested | `foundry/src/`, 30 tests |
+| Forward pass, cached decode, accounting | done, tested | `foundry/src/`, 32 tests |
 | Weight synthesiser (induction, accumulator, class router, top-2 pair router, answer readout, spectral init) | done, measured | `foundry/src/synth.mjs` |
 | **Arbitration between the window and the linear organ** (a policy, not a sum) | done, measured | `foundry/src/organs/hybrid.mjs`; ARCHITECTURE §5; DISCOVERIES D13 |
 | Benchmark suite (6 tasks with rule oracles, ablation, arbitration study, 3-width sweep, ladder) | done, measured | `foundry/docs/BENCHMARKS.md`, `foundry/results/` |
 | GPU kernels (CUDA attention, Triton dispatch) | **authored, not compiled, not run** | `foundry/docs/KERNELS.md` lists what is unverified |
 | Review of the saved materials | done | `foundry/docs/REVIEW.md` |
 | Surgery protocol and failure log | done | `foundry/docs/SURGERY.md` |
-| Dated discoveries (16) | done | `foundry/docs/DISCOVERIES.md` |
+| Dated discoveries (17) | done | `foundry/docs/DISCOVERIES.md` |
 | History and append-only run ledger | done | `foundry/HISTORY.md`, `foundry/results/ledger.md` |
 
-**Headline measurements** (preset `nano`, run `2026-11-28-run02`):
+**Headline measurements** (preset `nano`, run `2026-11-28-run03`):
 
 | Measure | Result |
 | --- | --- |
@@ -65,8 +65,10 @@ standalone) and the work below does not touch a single file it covers.
 | Vote purity where they disagree | sum 56.5%, policy 82.6% |
 | Sparse dispatch against a planted rule | 100% purity, 1.60× imbalance, 40% of dense FLOPs |
 | The same dispatch under a capacity factor of 1.00 | **11.2% of tokens dropped** (86 of 768), 17.2% and 19.0% of the two large classes; lossless at 2.00 |
-| The same dispatch at top-2 (`micro`, 8 experts), two drop rules | the same **153 of 1,536 assignments** dropped under either rule; **10.0%** of the gate mass lost under arrival order against **4.7%** under heaviest-first, **34 tokens left with no expert against none** |
+| The same dispatch at top-2 (`micro`, 8 experts), four drop rules | the same **153 of 1,536 assignments** dropped by all three per-expert rules; **10.0%** of the gate mass lost under arrival order against **4.7%** under heaviest-first, **34 tokens left with no expert against none** |
 | What that bucket costs the answer | arrival order **10.3% of 768 answers** (79) lost at factor 1.00 against **0.0%** for heaviest-first, on the same 153 dropped assignments; the cost is the tokens whose heavy assignment went, and the replay that checks it is a floor |
+| A token-centric drop rule (keep the heavy assignment, shed the light one) | **identical to heaviest-first** at every factor — 11 heavy assignments at 0.75, none from 1.00 up — because a token's two gates sum to 1, so a bucket cannot prefer a light assignment to another token's heavy one |
+| The heavy-assignment floor, and the rule that moves it | every expert must shed **Σ max(0, heavy − capacity)** heavy assignments (**11** at 0.75, where arrival order sheds 217); one **global token budget** instead of eight buckets sheds **0 heavy, 0 answers** on **25.0%** of dense FLOPs against the **30.0%** heaviest-first needs, paying with a peak bucket of **18 against 12** |
 | Cached decode vs full prefill | 0.00e+0 difference |
 | Cache at 8k / 32k tokens | 43 KB / 43 KB — flat, which is the point of the organ mix |
 | Whole suite | 1.27 × 10¹⁰ FLOP in 59 measurements, **0 GPU seconds**, 0 gradient steps |
@@ -88,9 +90,10 @@ that would change a conclusion rather than polish one:
 1. a **latent KV rank chosen for the register** (rank 31 preserves a 31-way one-hot), so the memory claim is measured rather than disabled;
 2. a **second arbitration signal**, since a comparison of vote shares cannot see
    an organ that is confidently wrong (measured: the sum at window gain 4);
-3. a **drop-rule search**, since the capacity study now prices two rules (and finds
-   a factor of 1.00 costs 10.3% of the answers under one and none under the other)
-   but does not search for a better one.
+3. ~~a **drop-rule search**~~ — struck, D17: three per-expert orderings all sit on
+   the same heavy-assignment floor, so the ordering is settled and the next lever
+   is the bucket's shape (the global budget already shows 25.0% against 30.0% of
+   dense FLOPs at the same zero lost answers, for a 1.5× peak bucket).
 
 The kernels stay uncompiled by design: a fix that cannot be run is a guess
 dressed as code, and `docs/KERNELS.md` names the three defects in the Triton

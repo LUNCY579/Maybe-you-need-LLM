@@ -176,10 +176,13 @@ function renderMarkdown(report, runId) {
       ),
     )
     parts.push('')
-    parts.push('### Capacity at top-2: the same bucket, filled two ways')
+    parts.push('### Capacity at top-2: the same bucket, filled four ways')
     parts.push('')
     const ruleRows = []
-    const byRule = cap2.heaviest ? [['fifo', cap2.rows], ['heaviest first', cap2.heaviest.rows]] : [['fifo', cap2.rows]]
+    const byRule = [['arrival order', cap2.rows]]
+    for (const [label, set] of [['heaviest first', cap2.heaviest], ['token heavy first', cap2.token], ['global budget', cap2.global]]) {
+      if (set) byRule.push([label, set.rows])
+    }
     for (const factor of cap2.factors) {
       for (const [label, rows] of byRule) {
         const r = rows.find((x) => x.factor === factor)
@@ -188,6 +191,8 @@ function renderMarkdown(report, runId) {
           label,
           String(r.bucket),
           `${num(r.assignmentsDropped)} of ${num(m2.routedTokens * m2.topK)} (${pct(r.assignmentDropRate)})`,
+          num(r.heavyDropped),
+          num(r.heavyDropFloor),
           pct(r.massDropRate),
           `${num(r.tokensDropped)} whole · ${num(r.tokensPartial)} partial`,
           r.byClass.map((c) => pct(c.dropped)).join(' · '),
@@ -196,59 +201,79 @@ function renderMarkdown(report, runId) {
     }
     parts.push(
       table(
-        ['Factor', 'Rule', 'Bucket', 'Assignments dropped', 'Gate mass dropped', 'Tokens with no expert', 'Drop by class'],
+        ['Factor', 'Rule', 'Bucket', 'Assignments dropped', 'Heavy assignments dropped', 'Heavy floor', 'Gate mass dropped', 'Tokens with no expert', 'Drop by class'],
         ruleRows,
       ),
     )
-    const atOne2 = cap2.rows.find((r) => r.factor === 1) ?? cap2.rows[0]
-    const heavy2 = cap2.heaviest?.rows.find((r) => r.factor === atOne2.factor)
     parts.push('')
     parts.push(`Classes, in order: ${cap2.rows[0].byClass.map((c) => c.members).join(' · ')}.`)
     parts.push('')
-    if (heavy2) {
+    // What each rule costs in the currency the answer is scored in: heavy
+    // assignments dropped, against the floor every per-expert order must shed.
+    const tightest = cap2.factors[0]
+    const tightFifo = cap2.rows[0]
+    const tightHeavy = cap2.heaviest?.rows[0]
+    const tightToken = cap2.token?.rows[0]
+    if (tightHeavy) {
       parts.push(
-        `At the usual factor of ${atOne2.factor.toFixed(2)} both rules shed the same ${num(atOne2.assignmentsDropped)} of ` +
-          `${num(m2.routedTokens * m2.topK)} assignments (${pct(atOne2.assignmentDropRate)}): each expert has the same load and ` +
-          `the same number of slots, so the count is a property of the dispatch, not of the rule. What the rule decides is ` +
-          `which assignments go. First-come-first-served loses ${pct(atOne2.massDropRate)} of the routed gate mass and leaves ` +
-          `${num(atOne2.tokensDropped)} tokens with no expert at all; keeping the heavier assignment first loses ` +
-          `${pct(heavy2.massDropRate)} of the mass and leaves ${num(heavy2.tokensDropped)} tokens with none. The gate mass is ` +
-          `the column that separates them — with a plant whose primary carries ${pct(m2.primaryGateShare.min)} to ` +
-          `${pct(m2.primaryGateShare.max)} of a token's routed weight, a rule that can see the gate keeps more of it — and ` +
-          `at top-1 the two rules cannot differ, because every gate is 1.`,
+        `At ${tightest.toFixed(2)} every per-expert rule sheds the same ${num(tightFifo.assignmentsDropped)} of ` +
+          `${num(m2.routedTokens * m2.topK)} assignments — each expert has the same load and the same number of slots, so the ` +
+          `count is the dispatch's, not the rule's — and the heavy column is where they part. Each expert must shed ` +
+          `${num(tightHeavy.heavyDropFloor)} heavy assignments at that bucket size, whatever the order; heaviest-first sheds ` +
+          `exactly that many, and arrival order sheds ${num(tightFifo.heavyDropped)} ` +
+          `(${num(tightFifo.heavyDropped - tightHeavy.heavyDropFloor)} above the floor). The gate mass follows the same way: ` +
+          `${pct(tightFifo.massDropRate)} against ${pct(tightHeavy.massDropRate)}.`,
       )
-    } else {
+    }
+    if (tightToken) {
+      const same = cap2.token.rows.every((r, i) => {
+        const h = cap2.heaviest.rows[i]
+        return r.factor === h.factor && r.heavyDropped === h.heavyDropped && r.positionsLostPrimary === h.positionsLostPrimary
+      })
+      parts.push('')
       parts.push(
-        `At the usual factor of ${atOne2.factor.toFixed(2)} the buckets drop ${num(atOne2.assignmentsDropped)} of ` +
-          `${num(m2.routedTokens * m2.topK)} assignments (${pct(atOne2.assignmentDropRate)}) carrying ` +
-          `${pct(atOne2.massDropRate)} of the routed gate mass; ${num(atOne2.tokensDropped)} tokens lose both experts and ` +
-          `${num(atOne2.tokensPartial)} lose one of two.`,
+        `The token rule — keep each token's heavier assignment, shed the light one — ${same ? 'is the same rule on this ' : 'differs on this '}` +
+          `dispatch: at ${tightest.toFixed(2)} it drops ${num(tightToken.heavyDropped)} heavy assignments and costs ` +
+          `${num(tightToken.positionsLostPrimary)} answers, against heaviest-first's ${num(tightHeavy.heavyDropped)} and ` +
+          `${num(tightHeavy.positionsLostPrimary)}${same ? ', and the same holds at every factor in the table' : ''}. That is arithmetic ` +
+          `rather than a tuning result: a token's two gates sum to 1, so its heavy assignment carries at least half of its ` +
+          `routed weight and its light one at most half, and no bucket can prefer one token's light assignment to another ` +
+          `token's heavy one. A gate-ordered bucket therefore already is the token rule, and what is left is not a rule's ` +
+          `choice but the bucket's size — the floor column.`,
+      )
+    }
+    const globalRows = cap2.global?.rows ?? []
+    const globalTight = globalRows.find((r) => r.factor === tightest)
+    if (globalTight) {
+      parts.push('')
+      parts.push(
+        `Only a different *constraint* beats that. The global budget keeps the same factor's worth of assignments without a ` +
+          `per-expert bucket and spends them on heavy assignments first: at ${tightest.toFixed(2)} it sheds ` +
+          `${pct(globalTight.assignmentDropRate)} of the assignments (${num(globalTight.assignmentsDropped)}) and ` +
+          `${num(globalTight.heavyDropped)} heavy ones, and its peak bucket is ${num(globalTight.peakBucket)} against the ` +
+          `${num(tightFifo.bucket)} that factor reserves for every expert. So the price of keeping every answer is a payload ` +
+          `${(globalTight.peakBucket / tightFifo.bucket).toFixed(1)}× the bucket — not a better ordering.`,
       )
     }
 
-    // The bucket's cost in answers. The readout establishes which assignment the
-    // answer needs; this column is the count of tokens whose heavier assignment
-    // the bucket took, and the floors replay the bucket to check that identity.
-    const oneFifo = cap2.rows.find((r) => r.factor === 1)
-    const oneHeavy = cap2.heaviest?.rows.find((r) => r.factor === 1)
-    const tight = cap2.rows[0]
-    const tightHeavy = cap2.heaviest?.rows[0]
+    // The bucket's cost in answers and in FLOPs. The readout establishes which
+    // assignment the answer needs; the columns are the count of tokens whose
+    // heavier assignment the bucket took, and what the rule actually served.
     parts.push('')
-    parts.push('### What the bucket costs the answer')
+    parts.push('### What the bucket costs the answer, and what it serves')
     parts.push('')
     parts.push(
       `The experts are given something to say — expert “e” writes its signature token (${m2.answers.join(' · ')}) into the ` +
         `answer register and a readout copies it into the token block — so the model answers a next-token rule, and intact it ` +
         `answers ${pct(m2.answerReadout.accuracy)} of ${num(m2.answerReadout.n)} positions at ${pct(m2.answerReadout.chance)} chance. ` +
-        `On this plant a bucket's cost in answers is one number, and it is the same number the mask already holds: a token is cost ` +
-        `an answer when its heavier assignment went. The column is here because the readout is what establishes that, and the ` +
-        `replay that checks it is a floor rather than a table — on the same plant, accuracy equals one minus this rate at every ` +
-        `factor and rule, with every token that keeps its heavier assignment right and every token that loses it wrong.`,
+        `On this plant a bucket's cost in answers is one number, and it is the number the mask already holds: a token is cost ` +
+        `an answer when its heavier assignment went. The readout is what establishes that, and the replay that checks it is a ` +
+        `floor rather than a table.`,
     )
     parts.push('')
     parts.push(
       table(
-        ['Factor', 'Rule', 'Answers still right', 'Tokens whose heavy assignment went', 'Assignments dropped', 'Gate mass dropped'],
+        ['Factor', 'Rule', 'Answers still right', 'Answers lost', 'Served FLOPs / dense', 'Peak per-expert bucket'],
         cap2.factors.flatMap((factor) =>
           byRule.map(([label, rows]) => {
             const r = rows.find((x) => x.factor === factor)
@@ -256,27 +281,27 @@ function renderMarkdown(report, runId) {
               factor.toFixed(2),
               label,
               pct(1 - r.answerLossRate),
-              `${num(r.positionsLostPrimary)} of ${num(m2.routedTokens)} (${pct(r.answerLossRate)})`,
-              `${num(r.assignmentsDropped)} (${pct(r.assignmentDropRate)})`,
-              pct(r.massDropRate),
+              `${num(r.positionsLostPrimary)} (${pct(r.answerLossRate)})`,
+              pct(r.denseFlopsFraction),
+              `${num(r.peakBucket)} (cap ${num(r.bucket)})`,
             ]
           }),
         ),
       ),
     )
-    if (oneHeavy) {
-      parts.push('')
-      parts.push(
-        `At factor 1.00 arrival order costs ${num(oneFifo.positionsLostPrimary)} of ${num(m2.routedTokens)} answers ` +
-          `(${pct(oneFifo.answerLossRate)}) and keeping the heavier assignment first costs ` +
-          `${num(oneHeavy.positionsLostPrimary)} (${pct(oneHeavy.answerLossRate)}), although it still sheds ` +
-          `${pct(oneHeavy.massDropRate)} of the routed gate mass: every assignment it sheds is the partner's, and the answer is ` +
-          `the heavier expert's. At ${tight.factor.toFixed(2)} the same two rules cost ${num(tight.positionsLostPrimary)} ` +
-          `(${pct(tight.answerLossRate)}) against ${num(tightHeavy.positionsLostPrimary)} (${pct(tightHeavy.answerLossRate)}) on ` +
-          `the same ${num(tight.assignmentsDropped)} dropped assignments. The gate mass was therefore a proxy for the count of ` +
-          `*heavy* assignments and not for the cost; this column is the cost.`,
-      )
+    const keepsEveryAnswer = (rows) => rows.find((r) => r.positionsLostPrimary === 0) ?? null
+    const ladder = []
+    for (const [label, rows] of byRule) {
+      const r = keepsEveryAnswer(rows)
+      if (r) ladder.push(`${label} at ${r.factor.toFixed(2)} on ${pct(r.denseFlopsFraction)} of dense FLOPs`)
     }
+    parts.push('')
+    parts.push(
+      `The smallest factor in the table that keeps every answer, and what it serves: ${ladder.join(' · ')}. The served-FLOPs ` +
+        `column is set by the factor and is identical under every per-expert rule — the bucket sheds the same count however ` +
+        `it is filled — so a rule buys answers, not FLOPs. Only the global budget moves the FLOPs, because it does not leave ` +
+        `an underfull expert's slots unused, and it pays for that in the peak column.`,
+    )
   }
   parts.push('')
   parts.push('## Systems')

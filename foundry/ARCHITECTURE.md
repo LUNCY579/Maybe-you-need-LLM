@@ -237,7 +237,15 @@ this shape is making.
   At top-1 the gate mass the drop removes is the same number as the count, so
   that table reports one of them rather than two of the same; at top-2 the two
   separate, but only when the rule that fills the bucket can see the gate, which
-  is why that study compares arrival order against heaviest-first.
+  is why that study compares arrival order against heaviest-first. A third
+  ordering — keep each token's heavy assignment, shed the light one — turns out to
+  be that same rule, because a token's two gates sum to 1 and its heavy assignment
+  therefore beats any other token's light one; the heavy-assignment floor
+  (`Σ_e max(0, heavy_e − capacity)`) says every per-expert ordering loses the same
+  hand it cannot hold, so the ordering is not where the cost lives. Giving up the
+  per-expert bucket for one global token budget is: it keeps every heavy
+  assignment at a factor of 0.75 on 25.0% of dense FLOPs, where heaviest-first
+  needs 1.00 and 30.0%, and pays with a peak bucket 1.5× the reserved cap.
 - The arbitration is *constructed*, not learned. It is a comparison of vote
   shares with a fixed temperature, and its measured win is over a sum with an
   arbitrary gain ratio — not over a learned gate.

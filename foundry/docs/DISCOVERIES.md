@@ -6,10 +6,10 @@ measurements of this foundry, on this laptop, reproducible with
 `node src/bench/run.mjs`. Where a result matches the literature, that is noted —
 and the note says "matches", not "confirms".
 
-All numbers: preset `nano` unless stated; run `2026-11-28-run02`; `results/` holds
-the JSON. D7, D15 and D16 are the dispatch family: D7 is top-1 at `nano`, D15 is
-top-2 at `micro`, D16 scores the top-2 bucket in answers, and each says so in its
-method. Entries D1–D12 were first measured in `run11` and are re-measured in
+All numbers: preset `nano` unless stated; run `2026-11-28-run03`; `results/` holds
+the JSON. D7, D15, D16 and D17 are the dispatch family: D7 is top-1 at `nano`, D15
+is top-2 at `micro`, D16 scores the top-2 bucket in answers, D17 prices the rules
+that fill it and finds the floor, and each says so in its method. Entries D1–D12 were first measured in `run11` and are re-measured in
 every run since, which is why their tables now carry the numbers of the current
 model rather than of the one they were written on.
 
@@ -506,6 +506,64 @@ prices the rule.
 **Falsified by.** A token that loses its heavier assignment and still answers
 correctly, or one that keeps it and does not: either would mean this column is not
 the heavy assignment's survival rate.
+
+---
+
+## D17 · 2026-11-28 · The ordering has a floor, three rules reach it, and only the bucket's shape moves it
+
+**Claim.** Keeping each token's heavier assignment and shedding its light one is
+the *same rule* as keeping the largest gate in each expert: at every capacity
+factor the two shed the same assignments and cost the same answers — 11 heavy
+assignments at 0.75, none from 1.00 up. That is arithmetic, not a tuning result: a
+token's two gates sum to 1, so its heavy assignment holds at least half of its
+routed weight and its light one at most half, and no bucket can prefer one token's
+light assignment to another token's heavy one. The bucket's ordering is therefore
+solved on this dispatch. Each expert must shed `Σ_e max(0, heavy_e − capacity)`
+heavy assignments whatever the order (11 at a bucket of 12), heaviest-first sheds
+exactly that, and arrival order sheds 217 — 206 that no bucket size forced. What
+moves the number is the constraint, not the order: one global token budget of the
+same size sheds no heavy assignment at 0.75 and costs no answer, where the
+per-expert rules cost 11, because it does not leave an underfull expert's slots
+unused. It reaches answer-lossless on 25.0% of dense FLOPs where heaviest-first
+needs 30.0% (factor 1.00), and pays with a peak expert bucket of 18 against the 12
+that factor reserves.
+
+**Method.** As D16 — `synth.plantPairRouter` and `synth.plantAnswerExperts` at
+`micro`, 768 routed tokens, 8 experts, 2 per token — with the buckets filled four
+ways. `capacityDrops` gains an `order: 'token'` (heavy assignments first inside
+each bucket, the gate deciding inside each group) and carries a `heavy` mask, so
+every row reports `heavyDropped` beside `heavyDropFloor`.
+`globalCapacityDrops` keeps `round(factor · tokens · top-k)` assignments across all
+experts in one heavy-first order and reports the largest bucket it actually used
+(`peakBucket`). The equivalence is measured, not asserted: the study prints both
+rules' rows and the test file compares them row for row.
+
+| Factor | Rule | Answers lost | Heavy dropped | Heavy floor | Served FLOPs / dense | Peak bucket |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.75 | arrival order | 217 of 768 (28.3%) | 217 | 11 | 24.1% | 12 |
+| 0.75 | heaviest first | 11 of 768 (1.4%) | 11 | 11 | 24.1% | 12 |
+| 0.75 | token heavy first | 11 of 768 (1.4%) | 11 | 11 | 24.1% | 12 |
+| 0.75 | global budget | 0 of 768 (0.0%) | 0 | 0 | 25.0% | 18 |
+| 1.00 | arrival order | 79 of 768 (10.3%) | 79 | 0 | 30.0% | 16 |
+| 1.00 | heaviest first | 0 of 768 (0.0%) | 0 | 0 | 30.0% | 16 |
+| 1.00 | token heavy first | 0 of 768 (0.0%) | 0 | 0 | 30.0% | 16 |
+| 1.00 | global budget | 0 of 768 (0.0%) | 0 | 0 | 33.3% | 24 |
+
+**Read.** The requested rule was expected to beat heaviest-first by protecting the
+assignment the answer needs; it does protect it, and heaviest-first was already
+protecting it. The floor column says why that had to happen: the heavy assignments
+an expert cannot hold are lost before any ordering starts, so the only rule with
+headroom was one that gives up the bucket. That is the useful part of the result —
+the served FLOPs needed to keep every answer are 33.3% (arrival order, 1.50), 30.0%
+(heaviest-first and the token rule, 1.00) and 25.0% (global budget, 0.75), and the
+last column shows what the 25.0% costs: an expert holding 18 tokens where the
+factor reserves 12. An ordering search cannot buy the 4.5 points; a bucket-shaped
+one can, and it is the bucket, not the rule, that a router's balance has to
+protect.
+
+**Falsified by.** A factor at which the token rule and heaviest-first shed
+different heavy assignments on a top-2 plant whose gates sum to 1, or a per-expert
+ordering that drops fewer heavy assignments than `Σ_e max(0, heavy_e − capacity)`.
 
 ---
 

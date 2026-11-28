@@ -128,9 +128,10 @@ gate-mass error, active-to-dense FLOP ratio, and — for capacity factors of 0.7
 1.00, 1.25, 1.50 and 2.00 — the tokens a GShard bucket of that size would drop,
 the per-expert drop counts, and which classes they come from. The same study runs
 again at `micro` on a top-2 pair plant, where each token owns two experts: there
-the bucket is filled under two drop rules (arrival order, and heaviest gate
-first), and the gate mass thrown away, the tokens left with no expert at all and
-the tokens left with one are reported separately, because at top-2 they differ. The capacity rule is
+the bucket is filled four ways (arrival order, heaviest gate first, each token's
+heavy assignment first, and one global token budget with no per-expert bucket),
+and the gate mass thrown away, the tokens left with no expert at all and the
+tokens left with one are reported separately, because at top-2 they differ. The capacity rule is
 applied to the assignments the organ actually made (`capacityDrops`), never inside
 the organ's own pass, so the dispatch the model computed and the cost of a capacity
 policy are reported side by side instead of one hiding the other; at top-2 the
@@ -190,29 +191,65 @@ normaliser arrives at √d and would otherwise saturate both sigmoids.
 | Active FLOPs / dense | 33.3% |
 | Smallest lossless capacity factor | 1.50 |
 
-A bucket of that size can be filled two ways, and the difference is the reason
+A bucket of that size can be filled four ways, and the difference is the reason
 top-2 has anything to say. `fifo` is GShard's rule, first come first served;
-`heaviest first` keeps the largest gate in each expert and drops the rest. Both
-shed exactly the same number of assignments — each expert loses
-`max(0, load − capacity)` under either — so the count column is a property of the
-dispatch and only the gate mass is a property of the rule.
+`heaviest first` keeps the largest gate in each expert and drops the rest;
+`token heavy first` keeps every token's heavier assignment ahead of every token's
+lighter one and lets the gate decide inside each group; and `global budget` drops
+the per-expert bucket altogether and keeps the same factor's worth of assignments
+across all experts, heavy ones first. The first three shed exactly the same number
+of assignments — each expert loses `max(0, load − capacity)` under any of them —
+so that count is a property of the dispatch; the global budget serves one budget
+instead of eight buckets, so its count differs by whatever the underfull buckets
+could not use. The `heavy` column is the count that matters for answers, and the
+floor beside it is `Σ_e max(0, heavy_e − capacity)`: the heavy assignments the
+bucket size itself forces out, whatever the order.
 
-| Factor | Rule | Assignments dropped | Gate mass dropped | Tokens with no expert | Drop by class |
-| --- | --- | --- | --- | --- | --- |
-| 0.75 | fifo | 424 of 1,536 (27.6%) | 27.7% | 135 whole · 154 partial | 12.8% · 21.1% · 18.6% · 15.5% |
-| 0.75 | heaviest first | 424 of 1,536 (27.6%) | 15.0% | 2 whole · 420 partial | 0.0% · 0.9% · 0.0% · 0.0% |
-| 1.00 | fifo | 153 of 1,536 (10.0%) | 10.0% | 34 whole · 85 partial | 1.9% · 6.2% · 5.5% · 2.7% |
-| 1.00 | heaviest first | 153 of 1,536 (10.0%) | 4.7% | 0 whole · 153 partial | 0.0% · 0.0% · 0.0% · 0.0% |
-| 1.25 | fifo | 27 of 1,536 (1.8%) | 1.7% | 1 whole · 25 partial | 0.0% · 0.4% · 0.0% · 0.0% |
-| 1.25 | heaviest first | 27 of 1,536 (1.8%) | 0.8% | 0 whole · 27 partial | 0.0% · 0.0% · 0.0% · 0.0% |
-| 1.50 | either rule | 0 of 1,536 | 0.0% | 0 · 0 | 0.0% · 0.0% · 0.0% · 0.0% |
+| Factor | Rule | Assignments dropped | Heavy dropped | Heavy floor | Gate mass dropped | Tokens with no expert | Drop by class |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.75 | arrival order | 424 of 1,536 (27.6%) | 217 | 11 | 27.7% | 135 whole · 154 partial | 12.8% · 21.1% · 18.6% · 15.5% |
+| 0.75 | heaviest first | 424 of 1,536 (27.6%) | 11 | 11 | 15.0% | 2 whole · 420 partial | 0.0% · 0.9% · 0.0% · 0.0% |
+| 0.75 | token heavy first | 424 of 1,536 (27.6%) | 11 | 11 | 15.0% | 2 whole · 420 partial | 0.0% · 0.9% · 0.0% · 0.0% |
+| 0.75 | global budget | 384 of 1,536 (25.0%) | 0 | 0 | 11.8% | 0 whole · 384 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.00 | arrival order | 153 of 1,536 (10.0%) | 79 | 0 | 10.0% | 34 whole · 85 partial | 1.9% · 6.2% · 5.5% · 2.7% |
+| 1.00 | heaviest first | 153 of 1,536 (10.0%) | 0 | 0 | 4.7% | 0 whole · 153 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.00 | token heavy first | 153 of 1,536 (10.0%) | 0 | 0 | 4.7% | 0 whole · 153 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.00 | global budget | 0 of 1,536 | 0 | 0 | 0.0% | 0 whole · 0 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.25 | arrival order | 27 of 1,536 (1.8%) | 14 | 0 | 1.7% | 1 whole · 25 partial | 0.0% · 0.4% · 0.0% · 0.0% |
+| 1.25 | heaviest first | 27 of 1,536 (1.8%) | 0 | 0 | 0.8% | 0 whole · 27 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.25 | token heavy first | 27 of 1,536 (1.8%) | 0 | 0 | 0.8% | 0 whole · 27 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.25 | global budget | 0 of 1,536 | 0 | 0 | 0.0% | 0 whole · 0 partial | 0.0% · 0.0% · 0.0% · 0.0% |
+| 1.50 | every rule | 0 of 1,536 | 0 | 0 | 0.0% | 0 · 0 | 0.0% · 0.0% · 0.0% · 0.0% |
 
-**Read.** At factor 1.00 the two rules drop the same 153 of 1,536 assignments,
-and the gate mass separates them: 10.0% against 4.7%, with 34 tokens left with no
-expert under FIFO and none under heaviest-first. First-come-first-served is not
-paying for its drops; it is choosing the wrong ones. The same reading at factor
-0.75 is starker — 135 whole tokens against 2 — and at 1.25 the FIFO rule still
-loses twice the mass.
+**Read.** At factor 1.00 the ordering rules drop the same 153 of 1,536
+assignments, and the gate mass separates them: 10.0% against 4.7%, with 34 tokens
+left with no expert under FIFO and none under heaviest-first. First-come-first-
+served is not paying for its drops; it is choosing the wrong ones. The same
+reading at factor 0.75 is starker — 135 whole tokens against 2 — and at 1.25 the
+FIFO rule still loses twice the mass.
+
+The token rule is the one this study was asked for, and it is the same rule: at
+every factor it sheds the same heavy assignments and the same count as
+heaviest-first, 11 heavy at 0.75 and none from 1.00 up. That is arithmetic rather
+than a tuning result. A token's two gates sum to 1, so its heavy assignment
+carries at least half of its routed weight and its light one at most half; no
+bucket can therefore prefer one token's light assignment to another token's heavy
+one, and "keep the token's heavy assignment" and "keep the largest gates in the
+bucket" are the same instruction. Measuring it is what makes that a fact about
+this dispatch instead of an assumption about it.
+
+It is also optimal for answers, which the floor column shows: at 0.75 each expert
+must shed 11 heavy assignments at a bucket of 12, heaviest-first sheds exactly
+11, and arrival order sheds 217 — 206 of them that no bucket size forced. So the
+remaining cost at that factor is the bucket, not the ordering, and no drop rule
+that honours one bucket per expert can better it.
+
+Only a different *constraint* does. The global budget keeps the same factor's
+worth of assignments without a per-expert bucket and spends them on heavy
+assignments first: at 0.75 it sheds 25.0% of the assignments and not one heavy
+one, so it costs no answer, where the per-expert rules at that factor cost 11.
+The price is the payload: its largest expert holds 18 tokens against the 12 that
+factor reserves. That trade is the finding — the ordering was never the problem.
 
 There is one thing the gate mass does *not* buy, and it is stated here so the
 column is not over-read. Every token's two gates sum to 1, so a rule that drops
@@ -240,14 +277,21 @@ and rule, with no token that keeps its heavy assignment wrong — is checked by
 replaying every row inside the forward pass in the test file rather than by
 replaying it here. 59 measurements in the run.
 
-| Factor | Rule | Answers still right | Tokens whose heavy assignment went | Assignments dropped | Gate mass dropped |
-| --- | --- | --- | --- | --- | --- |
-| 0.75 | fifo | 71.7% | 217 of 768 (28.3%) | 424 (27.6%) | 27.7% |
-| 0.75 | heaviest first | 98.6% | 11 of 768 (1.4%) | 424 (27.6%) | 15.0% |
-| 1.00 | fifo | 89.7% | 79 of 768 (10.3%) | 153 (10.0%) | 10.0% |
-| 1.00 | heaviest first | 100.0% | 0 of 768 (0.0%) | 153 (10.0%) | 4.7% |
-| 1.25 | fifo | 98.2% | 14 of 768 (1.8%) | 27 (1.8%) | 1.7% |
-| 1.25 | heaviest first | 100.0% | 0 of 768 (0.0%) | 27 (1.8%) | 0.8% |
+| Factor | Rule | Answers lost | Served FLOPs / dense | Peak per-expert bucket |
+| --- | --- | --- | --- | --- |
+| 0.75 | arrival order | 217 of 768 (28.3%) | 24.1% | 12 (cap 12) |
+| 0.75 | heaviest first | 11 of 768 (1.4%) | 24.1% | 12 (cap 12) |
+| 0.75 | token heavy first | 11 of 768 (1.4%) | 24.1% | 12 (cap 12) |
+| 0.75 | global budget | 0 of 768 (0.0%) | 25.0% | 18 (cap 12) |
+| 1.00 | arrival order | 79 of 768 (10.3%) | 30.0% | 16 (cap 16) |
+| 1.00 | heaviest first | 0 of 768 (0.0%) | 30.0% | 16 (cap 16) |
+| 1.00 | token heavy first | 0 of 768 (0.0%) | 30.0% | 16 (cap 16) |
+| 1.00 | global budget | 0 of 768 (0.0%) | 33.3% | 24 (cap 16) |
+| 1.25 | arrival order | 14 of 768 (1.8%) | 32.7% | 20 (cap 20) |
+| 1.25 | heaviest first | 0 of 768 (0.0%) | 32.7% | 20 (cap 20) |
+| 1.25 | token heavy first | 0 of 768 (0.0%) | 32.7% | 20 (cap 20) |
+| 1.25 | global budget | 0 of 768 (0.0%) | 33.3% | 24 (cap 20) |
+| 1.50 | every rule | 0 of 768 (0.0%) | 33.3% | 24 (cap 24) |
 
 **Read.** At factor 1.00 arrival order costs 79 of 768 answers (10.3%) and keeping
 the heavier assignment first costs none, on the same 153 dropped assignments. The
@@ -257,6 +301,14 @@ nothing at all. It also corrects a reading the mass column invites: 4.7% of mass
 bought zero lost answers, because every assignment heaviest-first sheds is the
 partner's, and the answer is the heavy expert's. Mass is a proxy for the count of
 *heavy* assignments, not for the cost.
+
+What it costs in machine time is set by the factor, not by the rule: the bucket
+sheds the same count however it is filled, so all three per-expert rules sit on
+the same served-FLOPs row. The price of keeping every answer therefore falls only
+when the constraint changes: arrival order needs 1.50 (33.3% of dense FLOPs),
+heaviest-first and the token rule need 1.00 (30.0%), and the global budget needs
+0.75 (25.0%) — and the last of those is paid for by a peak bucket of 18 where the
+factor reserves 12.
 
 What the readout buys is the attribution, not a second statistic, and the first
 version of this table overpaid for it: a replay of all six buckets printed
@@ -269,9 +321,13 @@ dispatch already computed.
 **What it can show.** That the dispatch mechanism is exact, what selectivity
 costs, and what a capacity policy would throw away to buy it; at top-2, that the
 rule which fills a bucket — not the bucket — decides about half of what the drop
-costs in gate mass, and *all* of what it costs in answers. **What it cannot show.** That a learned router would find the classes, what a
-better drop rule than these two would buy, or that this answer rule — a plant's
-signature map — is representative of language. It prices two policies on one
+costs in gate mass, and *all* of what it costs in answers, and that the ordering
+is a solved problem here: four rules, two of them arrived at independently, land on
+the same heavy-assignment floor. **What it cannot show.** That a learned router would find the classes, what the
+bucket's size itself costs once the ordering is optimal — this table prices the
+floor but does not search for a bucket shape that lowers it — or that this answer
+rule — a plant's signature map — is representative of language. It prices
+dispatch policies on one
 constructed dispatch, which is a price list, not a search.
 
 ---

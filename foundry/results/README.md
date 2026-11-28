@@ -21,7 +21,8 @@ including the ones that are wrong.
 | `run45` | superseded by `run46` | the top-2 study as first printed: one drop rule, so its gate-mass column still repeated the assignment count (the same shape of mistake as `run43`) |
 | `run46` | superseded by `2026-11-28-run01` | the top-2 dispatch study without an answer readout: it counted the assignments and weighed the gate mass, and could not say what a drop cost the answer |
 | `2026-11-28-run01` | superseded by `2026-11-28-run02` | the answer cost as first delivered: every bucket row replayed inside the forward pass, printing accuracy, MRR and a kept/dropped split — all three exact functions of which assignments survived, so the replays bought a restatement |
-| `2026-11-28-run02` | **current, `nano` + `micro`** | the same numbers with the instrument cut to what they support: one answer-cost column derived from the mask, the intact accuracy measured, and the identity checked by a replay over every row in the test file |
+| `2026-11-28-run02` | superseded by `2026-11-28-run03` | the same numbers with the instrument cut to what they support — one answer-cost column derived from the mask, the identity checked by a replay in the test file — but its top-2 table still printed two drop rules, so it could not say whether the ordering had a floor |
+| `2026-11-28-run03` | **current, `nano` + `micro`** | four ways to fill the same bucket: arrival order, heaviest first, the token rule (keep the heavy assignment, shed the light one) and one global token budget with no per-expert bucket. Every row now carries the heavy-assignment count beside the floor no ordering can beat, and the served-FLOPs and peak-bucket price of the one rule that moves it |
 | `run39` | **current, `micro`** | the same suite at d = 160, including the arbitration study |
 | the `--sizes` / `--ablations` runs (no `.md`) | partial | a partial study writes a JSON only: no Markdown, no ledger row, because it is not a comparable run |
 

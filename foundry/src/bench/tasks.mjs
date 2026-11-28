@@ -337,12 +337,46 @@ export function evaluateDepth(model, sequences, register, options = {}) {
  * assignment, in the order `assignment` holds it — so a study can re-run the
  * forward pass with the bucket in place and read what the answer became, instead
  * of inferring it from the gate mass that went missing.
+ *
+ * `order: 'token'` is the token-centric rule: every token's *heavier* assignment
+ * is served before any token's lighter one, and within each group the gate
+ * decides. On a top-2 dispatch this is the same rule as `'heaviest'`, and not by
+ * accident: a token's two gates sum to 1, so its heavier assignment carries at
+ * least ½ and its lighter at most ½, which means no bucket can prefer one token's
+ * light assignment to another token's heavy one. The study measures the
+ * equivalence instead of asserting it.
+ *
+ * `heavyDropped` is how many of those heavier assignments a rule lost, and
+ * `heavyDropFloor` is the number any rule must lose: each expert sheds
+ * `max(0, heavy - capacity)` of them whatever the order, so the sum over experts
+ * is a floor. A rule that attains its own floor has done everything an ordering
+ * can do — the rest of the answer loss is the bucket's size, not the rule's
+ * choice.
  */
 export function capacityDrops(assignments, gates, tokens, experts, topK, factor, order = 'fifo') {
   const capacity = Math.ceil((factor * tokens * topK) / experts)
   const byExpert = new Int32Array(experts)
   const served = new Uint8Array(tokens)
   const lost = new Int32Array(tokens)
+  // Which assignment is its token's heavier one. A rule that protects the heavy
+  // assignment needs this, and so does the floor.
+  const heavy = new Uint8Array(assignments.length)
+  const heavyByExpert = new Int32Array(experts)
+  for (let t = 0; t < tokens; t++) {
+    let best = -1
+    let bestGate = -Infinity
+    for (let s = 0; s < topK; s++) {
+      const i = t * topK + s
+      if (gates[i] > bestGate) {
+        bestGate = gates[i]
+        best = i
+      }
+    }
+    if (best >= 0) {
+      heavy[best] = 1
+      heavyByExpert[assignments[best]] += 1
+    }
+  }
   let keep
   if (order === 'fifo') {
     const filled = new Int32Array(experts)
@@ -351,12 +385,14 @@ export function capacityDrops(assignments, gates, tokens, experts, topK, factor,
       filled[e]++
       return true
     }
-  } else if (order === 'heaviest') {
+  } else if (order === 'heaviest' || order === 'token') {
     const alive = new Uint8Array(assignments.length)
     for (let e = 0; e < experts; e++) {
       const bucket = []
       for (let i = 0; i < assignments.length; i++) if (assignments[i] === e) bucket.push(i)
-      bucket.sort((a, b) => gates[b] - gates[a] || a - b)
+      // 'token' puts each token's heavy assignment ahead of every light one;
+      // 'heaviest' ignores that and sorts on the gate alone.
+      bucket.sort((a, b) => (order === 'token' ? heavy[b] - heavy[a] : 0) || gates[b] - gates[a] || a - b)
       for (let k = 0; k < Math.min(capacity, bucket.length); k++) alive[bucket[k]] = 1
     }
     keep = (i) => alive[i] === 1
@@ -364,6 +400,7 @@ export function capacityDrops(assignments, gates, tokens, experts, topK, factor,
     throw new Error(`no capacity order named ${order}`)
   }
   let assignmentsDropped = 0
+  let heavyDropped = 0
   let massDropped = 0
   let massTotal = 0
   const assignmentDropped = new Uint8Array(assignments.length)
@@ -374,12 +411,15 @@ export function capacityDrops(assignments, gates, tokens, experts, topK, factor,
       served[(i / topK) | 0] = 1
     } else {
       assignmentsDropped++
+      if (heavy[i]) heavyDropped++
       assignmentDropped[i] = 1
       byExpert[e]++
       massDropped += gates[i]
       lost[(i / topK) | 0]++
     }
   }
+  let heavyDropFloor = 0
+  for (let e = 0; e < experts; e++) heavyDropFloor += Math.max(0, heavyByExpert[e] - capacity)
   let tokensDropped = 0
   let tokensPartial = 0
   for (let t = 0; t < tokens; t++) {
@@ -392,11 +432,101 @@ export function capacityDrops(assignments, gates, tokens, experts, topK, factor,
     tokensDropped,
     tokensPartial,
     byExpert: Array.from(byExpert),
+    heavyDropped,
+    heavyDropFloor,
     massDropped,
     massTotal,
     // which single assignments the bucket removes, in `assignment` order
     assignmentDropped,
     // token t lost every routed assignment
+    dropped: Uint8Array.from(served, (s) => (s ? 0 : 1)),
+  }
+}
+
+/**
+ * Capacity as one token budget instead of one bucket per expert.
+ *
+ * The per-expert bucket is where a bucket's answer cost comes from: an expert that
+ * receives more heavy assignments than its bucket holds must drop some of them,
+ * and no ordering rule can avoid it. This policy keeps the same *total* served
+ * count — `factor * tokens * topK` — and spends it on heavy assignments first,
+ * across every expert, then on the heaviest light ones. So it cannot lose a heavy
+ * assignment unless the budget is smaller than the number of tokens, which at
+ * top-2 means any factor at or above 0.5.
+ *
+ * It pays for that with the thing the per-expert bucket exists to bound: the
+ * largest per-expert payload, returned as `peakBucket`. That is the whole trade,
+ * and it is why this is a different *constraint* and not a different order — the
+ * ordering rules above all honour the bucket, and so all of them share its floor.
+ */
+export function globalCapacityDrops(assignments, gates, tokens, experts, topK, factor) {
+  const budget = Math.round(factor * tokens * topK)
+  const heavy = new Uint8Array(assignments.length)
+  for (let t = 0; t < tokens; t++) {
+    let best = -1
+    let bestGate = -Infinity
+    for (let s = 0; s < topK; s++) {
+      const i = t * topK + s
+      if (gates[i] > bestGate) {
+        bestGate = gates[i]
+        best = i
+      }
+    }
+    if (best >= 0) heavy[best] = 1
+  }
+  const rank = Array.from({ length: assignments.length }, (_, i) => i)
+  rank.sort((a, b) => heavy[b] - heavy[a] || gates[b] - gates[a] || a - b)
+
+  const served = new Uint8Array(tokens)
+  const lost = new Int32Array(tokens)
+  const byExpert = new Int32Array(experts)
+  const perExpert = new Int32Array(experts)
+  const assignmentDropped = new Uint8Array(assignments.length)
+  let assignmentsDropped = 0
+  let heavyDropped = 0
+  let massDropped = 0
+  let massTotal = 0
+  for (let k = 0; k < rank.length; k++) {
+    const i = rank[k]
+    const e = assignments[i]
+    massTotal += gates[i]
+    if (k < budget) {
+      served[(i / topK) | 0] = 1
+      perExpert[e] += 1
+    } else {
+      assignmentsDropped++
+      if (heavy[i]) heavyDropped++
+      assignmentDropped[i] = 1
+      byExpert[e]++
+      massDropped += gates[i]
+      lost[(i / topK) | 0]++
+    }
+  }
+  let tokensDropped = 0
+  let tokensPartial = 0
+  for (let t = 0; t < tokens; t++) {
+    if (!served[t]) tokensDropped++
+    else if (lost[t] > 0) tokensPartial++
+  }
+  let peakBucket = 0
+  for (let e = 0; e < experts; e++) peakBucket = Math.max(peakBucket, perExpert[e])
+  return {
+    capacity: budget,
+    // The per-expert cap this factor would have reserved, so a row can be read
+    // next to the rule it is being compared with.
+    reserved: Math.ceil((factor * tokens * topK) / experts),
+    peakBucket,
+    assignmentsDropped,
+    heavyDropped,
+    // Every token's heavy assignment is one of `tokens` candidates and the budget
+    // is shared, so at most `budget` of them can be served.
+    heavyDropFloor: Math.max(0, tokens - budget),
+    tokensDropped,
+    tokensPartial,
+    byExpert: Array.from(byExpert),
+    massDropped,
+    massTotal,
+    assignmentDropped,
     dropped: Uint8Array.from(served, (s) => (s ? 0 : 1)),
   }
 }
@@ -469,7 +599,9 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
     if (!capacity) {
       experts = report.experts
       topK = report.topK
-      rules = topK > 1 ? ['fifo', 'heaviest'] : ['fifo']
+      // At top-1 every gate is 1, so there is no heavy assignment to protect and
+      // no second assignment to shed: one rule says all there is to say.
+      rules = topK > 1 ? ['fifo', 'heaviest', 'token', 'global'] : ['fifo']
       capacity = new Map()
       for (const rule of rules) {
         for (const factor of CAPACITY_FACTORS) {
@@ -481,6 +613,9 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
             massTotal: 0,
             byExpert: new Int32Array(experts),
             positionsLostPrimary: 0,
+            heavyDropped: 0,
+            heavyDropFloor: 0,
+            peakBucket: 0,
             capacity: 0,
           })
           classDropped.set(`${rule}:${factor}`, new Float64Array(classes.length))
@@ -528,14 +663,19 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
     for (const rule of rules) {
       for (const factor of CAPACITY_FACTORS) {
         const key = `${rule}:${factor}`
-        const row = capacityDrops(report.assignment, report.gates, sequence.length, report.experts, report.topK, factor, rule)
+        const row = rule === 'global'
+          ? globalCapacityDrops(report.assignment, report.gates, sequence.length, report.experts, report.topK, factor)
+          : capacityDrops(report.assignment, report.gates, sequence.length, report.experts, report.topK, factor, rule)
         const acc = capacity.get(key)
         acc.assignmentsDropped += row.assignmentsDropped
         acc.tokensDropped += row.tokensDropped
         acc.tokensPartial += row.tokensPartial
         acc.massDropped += row.massDropped
         acc.massTotal += row.massTotal
-        acc.capacity = row.capacity
+        acc.heavyDropped += row.heavyDropped
+        acc.heavyDropFloor += row.heavyDropFloor
+        acc.peakBucket = Math.max(acc.peakBucket, row.peakBucket ?? row.capacity)
+        acc.capacity = row.reserved ?? row.capacity
         row.byExpert.forEach((n, e) => (acc.byExpert[e] += n))
         // Which classes lose their tokens — the composition of the drop, not just
         // its size. Same mask the count came from, so the two cannot disagree.
@@ -581,6 +721,9 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
       tokensPartial: acc.tokensPartial,
       positionsLostPrimary: acc.positionsLostPrimary,
       answerLossRate: routed ? acc.positionsLostPrimary / routed : 0,
+      heavyDropped: acc.heavyDropped,
+      heavyDropFloor: acc.heavyDropFloor,
+      peakBucket: acc.peakBucket,
       massDropped: acc.massDropped,
       massDropRate: acc.massTotal ? acc.massDropped / acc.massTotal : 0,
       byExpert: Array.from(acc.byExpert),
@@ -601,6 +744,12 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
   // it: the bucket is the same and so is the number of assignments it sheds.
   const heaviest = rules.includes('heaviest')
     ? rowsFor('heaviest').filter((r) => reported.some((x) => x.factor === r.factor))
+    : null
+  const token = rules.includes('token')
+    ? rowsFor('token').filter((r) => reported.some((x) => x.factor === r.factor))
+    : null
+  const global = rules.includes('global')
+    ? rowsFor('global').filter((r) => reported.some((x) => x.factor === r.factor))
     : null
   return {
     sequences: observed,
@@ -632,6 +781,12 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
       losslessFactor: exactCapacity ? exactCapacity.factor : null,
       heaviest: heaviest
         ? { rows: heaviest, losslessFactor: heaviest.find((r) => r.assignmentsDropped === 0)?.factor ?? null }
+        : null,
+      token: token
+        ? { rows: token, losslessFactor: token.find((r) => r.assignmentsDropped === 0)?.factor ?? null }
+        : null,
+      global: global
+        ? { rows: global, losslessFactor: global.find((r) => r.assignmentsDropped === 0)?.factor ?? null }
         : null,
     },
   }

@@ -176,19 +176,40 @@ under arrival order at a factor of 1.00 against 0.0% under heaviest-first, on th
 same 153 dropped assignments. Suite cost 1.27 × 10¹⁰ FLOP in 59 measurements, 0
 GPU seconds.
 
-**Tests.** 30 passing: ten invariants (online softmax, cached decode, cached
+**Asked for a third drop rule, same day.** The request: keep each token's heavier
+assignment, shed the light one, and compare answer loss and served FLOPs against
+arrival order and heaviest-first at the same factors. A probe answered half of it
+before any code moved — on the top-2 plant the rule changed no assignment at any
+factor — so it was implemented as `order: 'token'` and the study measures the tie
+instead of asserting it. Two instruments came with it. The first is the heavy
+mask: every row now prints `heavyDropped`, the count the answers actually follow,
+beside `heavyDropFloor = Σ_e max(0, heavy_e − capacity)`, the number any order must
+lose. The second is `globalCapacityDrops`, which keeps one token budget instead of
+eight buckets. The numbers: at 0.75 arrival order sheds 217 heavy assignments and
+206 of those are above the floor, heaviest-first and the token rule shed exactly
+the 11 the bucket forces, and the global budget sheds none and costs no answer, on
+25.0% of dense FLOPs against the 30.0% heaviest-first needs at 1.00 to reach the
+same zero — paid for by a peak bucket of 18 where the factor reserves 12. So the
+ordering has a floor and these rules sit on it; what is left to buy is the bucket's
+shape, not the rule's choice.
+
+**Tests.** 32 passing: ten invariants (online softmax, cached decode, cached
 decode through the fused pair, causality, equal-parameter ablation, latent KV at
 full rank, cache flatness, finiteness, the register-map width check, the budget),
-eighteen circuit floors, two kernel-algorithm checks. Four of the floors belong to
+twenty circuit floors, two kernel-algorithm checks. Six of the floors belong to
 the dispatch plants: that every token's assignment pair is the planted one and its
 two gates are unequal; that the two drop rules shed the same count while losing
 different gate mass; that dropping the heavier assignment turns every answer into
 the partner's token, while no token is its own answer; and that an empty mask is
 bit-identical to the intact pass and a replayed bucket costs an answer exactly
-when it takes the primary, at every tabulated row of both drop rules.
+when it takes the primary, at every tabulated row of both drop rules; that the
+token rule sheds the same heavy assignments as heaviest-first at every factor and
+that heaviest-first attains the heavy floor while arrival order does not; and that
+a global budget reaches answer-lossless at a smaller factor than a per-expert
+bucket, at a peak bucket larger than the cap it forgoes.
 
 **Recorded.** `results/2026-11-27-run26..run46.{json,md}` and
-`results/2026-11-28-run01..run02.{json,md}`. Runs 26, 28 and 30 are
+`results/2026-11-28-run01..run03.{json,md}`. Runs 26, 28 and 30 are
 kept although two of them hold the cache bug and one an unequal parameter table:
 they are the runs in which the errors were visible.
 

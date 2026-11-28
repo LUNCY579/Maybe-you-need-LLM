@@ -22,6 +22,7 @@ import {
   evaluateInduction,
   evaluateMoe,
   capacityDrops,
+  globalCapacityDrops,
   evaluateRetrieval,
   evaluateTrap,
   inductionSequences,
@@ -375,6 +376,67 @@ test('the answer column is the heavy assignment, and the model agrees at every r
   const tight = study.dispatch.rows[0]
   assert.ok(tight.positionsLostPrimary > 0, 'a tight bucket must take some heavier assignment')
   assert.ok(tight.answerLossRate > 0.1, `a bucket this tight must cost more than a rounding, got ${tight.answerLossRate}`)
+})
+
+test('keeping each token\'s heavy assignment is the same rule as heaviest-first', () => {
+  // Two tokens, two experts, one slot each: arrival order serves the light one
+  // that came first, and the token rule serves the other token's heavy one.
+  const assignments = new Uint8Array([0, 1, 0, 1])
+  const gates = new Float64Array([0.1, 0.9, 0.8, 0.2])
+  const fifo = capacityDrops(assignments, gates, 2, 2, 2, 0.5, 'fifo')
+  const token = capacityDrops(assignments, gates, 2, 2, 2, 0.5, 'token')
+  const heaviest = capacityDrops(assignments, gates, 2, 2, 2, 0.5, 'heaviest')
+  assert.equal(fifo.capacity, 1)
+  assert.equal(fifo.heavyDropped, 1, 'arrival order spends the slot on a light assignment')
+  assert.equal(fifo.heavyDropFloor, 0, 'and no slot was forced to drop a heavy one')
+  assert.equal(token.heavyDropped, 0, 'the token rule keeps both heavy assignments')
+  assert.deepEqual(Array.from(token.assignmentDropped), [1, 0, 0, 1])
+  assert.deepEqual(Array.from(token.assignmentDropped), Array.from(heaviest.assignmentDropped))
+
+  // On a planted top-2 dispatch, the two rules cannot disagree at any factor: a
+  // token's gates sum to 1, so its heavy assignment carries at least half.
+  const { classes, model, primary, secondary, answerOf } = pairPlantModel()
+  const sequences = inductionSequences({ n: 4, length: 48, alphabet: 26, seed: 3 })
+  const study = evaluateMoe(model, sequences, classes, { primary, secondary }, { answerOf })
+  assert.ok(study.dispatch.token, 'the study reports the token rule')
+  for (const [i, row] of study.dispatch.token.rows.entries()) {
+    const heavy = study.dispatch.heaviest.rows[i]
+    const where = `token:${row.factor.toFixed(2)}`
+    assert.equal(row.heavyDropped, heavy.heavyDropped, `${where} sheds the same heavy assignments`)
+    assert.equal(row.assignmentsDropped, heavy.assignmentsDropped, `${where} sheds the same count`)
+    assert.equal(row.positionsLostPrimary, heavy.positionsLostPrimary, `${where} costs the same answers`)
+    // It is also the floor: no ordering of this bucket can lose fewer.
+    assert.equal(row.heavyDropped, row.heavyDropFloor, `${where} attains the floor`)
+  }
+  const tightest = study.dispatch.rows[0]
+  assert.ok(tightest.heavyDropped > tightest.heavyDropFloor, 'arrival order wastes heavy assignments above the floor')
+})
+
+test('a global token budget saves the heavy assignments a per-expert bucket must shed', () => {
+  const { classes, model, primary, secondary, answerOf } = pairPlantModel()
+  const sequences = inductionSequences({ n: 4, length: 48, alphabet: 26, seed: 3 })
+  const study = evaluateMoe(model, sequences, classes, { primary, secondary }, { answerOf })
+  const global = study.dispatch.global
+  assert.ok(global, 'the study reports the global budget')
+  const tight = global.rows[0]
+  const perExpert = study.dispatch.heaviest.rows[0]
+  assert.equal(tight.factor, perExpert.factor)
+  // The same factor's worth of assignments, no per-expert bucket: nothing heavy
+  // has to go, so no answer does either.
+  assert.equal(tight.heavyDropped, 0, 'the budget has room for every heavy assignment')
+  assert.equal(tight.positionsLostPrimary, 0, 'so no answer is lost at the tightest factor')
+  assert.ok(perExpert.positionsLostPrimary > 0, 'which the per-expert bucket at that factor cannot manage')
+  // The price is the payload one expert must hold.
+  assert.ok(tight.peakBucket > tight.bucket, `peak ${tight.peakBucket} must exceed the reserved cap ${tight.bucket}`)
+  assert.equal(perExpert.peakBucket, perExpert.bucket, 'the per-expert rule never exceeds its bucket')
+  // And the FLOPs at which each rule keeps every answer: the budget needs less.
+  const noLoss = global.rows.find((r) => r.positionsLostPrimary === 0)
+  const perExpertNoLoss = study.dispatch.heaviest.rows.find((r) => r.positionsLostPrimary === 0)
+  assert.ok(noLoss.factor < perExpertNoLoss.factor, 'the budget reaches answer-lossless at a smaller factor')
+  assert.equal(
+    globalCapacityDrops(new Uint8Array([0, 1, 0, 1]), new Float64Array([0.1, 0.9, 0.8, 0.2]), 2, 2, 2, 0.5).heavyDropped,
+    0,
+  )
 })
 
 test('a compiled model is mostly zeros, and the accounting says so', () => {
