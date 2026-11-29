@@ -1,15 +1,16 @@
 # The kernels
 
-Two kernels, written for this architecture and **not compiled**. The GPU budget
+Three kernels, written for this architecture and **not compiled**. The GPU budget
 of this repository is zero seconds, so `nvcc` has never seen `mosaic_window_attn.cu`
-and Triton has never seen `mosaic_moe_dispatch.triton.py`. What *is* verified is
-their algorithms, in JavaScript, against the naive form.
+and Triton has never seen `mosaic_moe_dispatch.triton.py` or
+`mosaic_pair_fused.triton.py`. What *is* verified is their algorithms, in
+JavaScript, against the naive form or against the organ they replace.
 
 This file exists to keep that distinction impossible to blur.
 
 ---
 
-## 1. Why these two kernels, and not others
+## 1. Why these three kernels, and not others
 
 A MOSAIC decode step is memory-bound at long context and compute-bound at short
 context, and its two hot spots are not the usual ones:
@@ -18,10 +19,15 @@ context, and its two hot spots are not the usual ones:
 | --- | --- | --- |
 | Windowed GQA + sink + optional latent KV | dominant at short context | four variants of attention folded into one tile loop; a naive implementation materialises an N×N matrix that the window never needs |
 | Sparse dispatch + grouped expert contraction | dominant at long context | the dense form computes every expert for every token and multiplies seven eighths of it by zero |
+| The retrieval pair's arbitration | one extra pass over `T × d` per layer, which is the whole decode cost at d = 4096 | two organs, two buffers, one elementwise mix: three round trips to decide something that needs two maxima and one sigmoid |
 
-The linear organ needs no kernel: its recurrence is O(1) per token and a fused
-`elementwise` update is already bandwidth-optimal. The conv organ is three taps.
-Saying so is part of the design — an organ that needs no kernel is a feature.
+The linear organ's *recurrence* needs no kernel of its own: it is O(1) per token
+and a fused elementwise update is already bandwidth-optimal. What needs one is
+the **pair** — the window organ's vote and the linear organ's vote are compared
+per position, and computing them into two buffers to add them up later is the
+traffic this kernel removes. The conv organ is three taps. Saying so is part of
+the design: an organ that needs no kernel is a feature, and an organ whose cost is
+its *interface* is a different kind of entry.
 
 ---
 
@@ -67,7 +73,43 @@ to `< 1e−12`.
 
 ---
 
-## 3. `mosaic_moe_dispatch.triton.py`
+## 3. `mosaic_pair_fused.triton.py`
+
+**Structure.** One program per (query tile, query head). It computes the window
+vote from the tile with the sink seeded *before* the first block, loads the
+linear organ's vote for the same positions, computes both shares over the answer
+register, and writes one mixed row normalised to top-1 mass 1. The arbitration
+temperature is the same constructed 12 as the organ's.
+
+**What it removes.** Two `T × d` buffers and the elementwise pass over them. At
+d = 4096 and a 2k window that is 32 MiB of traffic per layer to compute two
+maxima, two sums and one sigmoid — the half of the decode that the ladder calls
+memory-bound.
+
+**What it does not contain.** The delta-rule state update. A chunked form of it
+(the WY representation, as in Gated DeltaNet / Kimi Linear) is a separate scan
+whose output this kernel reads; the file says so in its first paragraph. It is a
+complete epilogue and an incomplete layer.
+
+**Verified in JavaScript (`pairFusedEpilogue`):** the epilogue formula, written
+a second time from the equation, reproduces `organs/hybrid.mjs`'s output on the
+planted pair to `< 1e−12` and its arbitration weights to the same, and is
+invariant to a constant scaling of either vote — the property the kernel exists
+to preserve (`test/transplant.test.mjs`).
+
+**Not verified:**
+
+- the answer-block write-back is written as a 3-D broadcast over a 2-D tile, which
+  a real Triton program cannot express; a real implementation keeps the answer
+  block in registers as its own `[TILE_Q, ANSWER_LEN]` tile;
+- `tl.sigmoid` against the reference's `1 / (1 + exp(−x))` — not guaranteed
+  bit-identical;
+- the tile-to-register mapping when `headDim < 32`;
+- launch geometry, shared-memory budget, fp16 accumulation order, occupancy.
+
+---
+
+## 4. `mosaic_moe_dispatch.triton.py`
 
 **Structure.** Three passes: `_route` (sigmoid router, additive load bias, top-k,
 renormalise over the selection), `_bucket` (counting sort of tokens by expert, so
@@ -106,7 +148,7 @@ implementation is the part that is true.
 
 ---
 
-## 4. The roofline, and what the kernels are for
+## 5. The roofline, and what the kernels are for
 
 From the ladder (`docs/BENCHMARKS.md`), at each rung's stated context:
 

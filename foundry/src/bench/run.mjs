@@ -16,6 +16,7 @@ import path from 'node:path'
 
 import { assertCpuOnly } from '../guard.mjs'
 import { inductionStudy, retrievalStudy, depthStudy, moeStudy, sizeStudy, systemStudy, sweepStudy, runAll } from './suite.mjs'
+import { renderSurgery, renderSizeClass, renderLanes, renderSchedule } from './render.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const resultsDir = path.resolve(here, '../../results')
@@ -33,7 +34,11 @@ function table(headers, rows) {
 function renderMarkdown(report, runId) {
   const parts = []
   parts.push(`# MOSAIC run ${runId}`)
-  parts.push(`Preset **${report.preset}** · generated ${report.generatedAt} · GPU seconds used: **0** · FLOPs accounted: ${sci(report.budget.flops)}`)
+  parts.push(`Preset **${report.preset}** · generated ${report.generatedAt} · GPU seconds used: **0** · FLOPs accounted: ${sci(report.budget.flops)} of the ${sci(report.budget.budget.maxFlopsPerRun)} per-run ceiling (${((report.budget.flops / report.budget.budget.maxFlopsPerRun) * 100).toFixed(0)}% used, ${report.budget.refusals.length} refusals)`)
+  if (report.grid) {
+    parts.push(`Measure grid: **${report.grid.reduced ? `reduced for ${report.preset}` : 'default'}** — ${report.grid.note}`)
+    if (report.grid.reduced) parts.push(`\n\`\`\`json\n${JSON.stringify(report.grid.declared, null, 2)}\n\`\`\``)
+  }
   parts.push('')
   parts.push('## Induction, by organ')
   parts.push(
@@ -183,24 +188,37 @@ function renderMarkdown(report, runId) {
     for (const [label, set] of [['heaviest first', cap2.heaviest], ['token heavy first', cap2.token], ['global budget', cap2.global]]) {
       if (set) byRule.push([label, set.rows])
     }
-    for (const factor of cap2.factors) {
+        // One factor's rows, with a factor at which every rule renders the same
+    // numbers collapsed to a single row: the label was the only difference, and
+    // three copies of one row is the repetition this table was cut for.
+    const ruleCells = (r) => [
+      String(r.bucket),
+      `${num(r.assignmentsDropped)} of ${num(m2.routedTokens * m2.topK)} (${pct(r.assignmentDropRate)})`,
+      num(r.heavyDropped),
+      pct(r.massDropRate),
+      `${num(r.tokensDropped)} whole · ${num(r.tokensPartial)} partial`,
+      r.byClass.map((c) => pct(c.dropped)).join(' · '),
+    ]
+    const answerCells = (r) => [
+      pct(1 - r.answerLossRate),
+      `${num(r.positionsLostPrimary)} (${pct(r.answerLossRate)})`,
+      pct(r.denseFlopsFraction),
+      `${num(r.peakBucket)} (cap ${num(r.bucket)})`,
+    ]
+    const rowsAt = (factor, cells) => {
+      const pairs = []
       for (const [label, rows] of byRule) {
         const r = rows.find((x) => x.factor === factor)
         // A rule is tabulated only up to its own lossless factor. The global
         // budget stops at 1.00 here; above that every factor drops nothing it
         // has not already shown, so those rows would repeat each other.
-        if (!r) continue
-        ruleRows.push([
-          factor.toFixed(2),
-          label,
-          String(r.bucket),
-          `${          num(r.assignmentsDropped)} of ${num(m2.routedTokens * m2.topK)} (${pct(r.assignmentDropRate)})`,
-          num(r.heavyDropped),
-          pct(r.massDropRate),
-          `${num(r.tokensDropped)} whole · ${num(r.tokensPartial)} partial`,
-          r.byClass.map((c) => pct(c.dropped)).join(' · '),
-        ])
+        if (r) pairs.push([label, r])
       }
+      const same = pairs.length > 1 && pairs.every(([, r]) => cells(r).join('|') === cells(pairs[0][1]).join('|'))
+      return same ? [['every per-expert rule', pairs[0][1]]] : pairs
+    }
+    for (const factor of cap2.factors) {
+      for (const [label, r] of rowsAt(factor, ruleCells)) ruleRows.push([factor.toFixed(2), label, ...ruleCells(r)])
     }
     parts.push(
       table(
@@ -282,22 +300,7 @@ function renderMarkdown(report, runId) {
       table(
         ['Factor', 'Rule', 'Answers still right', 'Answers lost', 'Served FLOPs / dense', 'Peak per-expert bucket'],
         cap2.factors.flatMap((factor) =>
-          byRule.flatMap(([label, rows]) => {
-            const r = rows.find((x) => x.factor === factor)
-            // Same cut as the rule table: a rule that has no row here is one
-            // whose lossless row is the last honest one it has.
-            if (!r) return []
-            return [
-              [
-                factor.toFixed(2),
-                label,
-                pct(1 - r.answerLossRate),
-                `${num(r.positionsLostPrimary)} (${pct(r.answerLossRate)})`,
-                pct(r.denseFlopsFraction),
-                `${num(r.peakBucket)} (cap ${num(r.bucket)})`,
-              ],
-            ]
-          }),
+          rowsAt(factor, answerCells).map(([label, r]) => [factor.toFixed(2), label, ...answerCells(r)]),
         ),
       ),
     )
@@ -342,6 +345,27 @@ function renderMarkdown(report, runId) {
     )
   }
   parts.push('')
+  parts.push('## The same motif, stacked (measured)')
+  if (report.motifs) {
+    parts.push(
+      table(
+        ['Motifs', 'Blocks', 'Params (held / non-zero)', 'Accuracy', 'Rule oracle', 'Cache @ 512 tokens'],
+        report.motifs.rows.map((r) => [
+          String(r.motifs),
+          String(r.blocks),
+          `${num(r.params)} / ${num(r.activeParams)}`,
+          pct(r.accuracy),
+          pct(r.ruleOracle),
+          bytes(r.cacheAt512),
+        ]),
+      ),
+    )
+  }
+  parts.push('')
+  parts.push(...renderSurgery(report))
+  parts.push(...renderSizeClass(report))
+  parts.push(...renderLanes(report))
+  parts.push(...renderSchedule(report))
   parts.push('## The measured presets (accounted, not run)')
   if (report.sizes.presets) {
     parts.push(
@@ -405,13 +429,22 @@ async function main() {
     report = runAll(presetArg ?? 'nano')
   }
 
-  const jsonPath = path.join(resultsDir, `${runId}.json`)
-  await writeFile(jsonPath, `${JSON.stringify(report, null, 2)}\n`)
-
   // The Markdown renderer is the *full* report; a partial study (--sizes,
   // --ablations) has no sections for it to render, so it prints its own table
   // rather than tripping over the ones it does not have.
   const fullReport = Boolean(report.induction && report.retrieval && report.depth)
+
+  // A partial study writes nothing unless asked. It used to write a JSON with no
+  // ledger row, which is exactly how `results/run09.json` became an orphan: a
+  // file that looks like a run, is not in the ledger, and cannot be quoted. The
+  // repo's rule is one artifact per ledger row, so `--write` is the only way to
+  // keep a partial one, and it says so.
+  let jsonPath = null
+  if (fullReport || args.has('--write')) {
+    jsonPath = path.join(resultsDir, `${runId}.json`)
+    await writeFile(jsonPath, `${JSON.stringify(report, null, 2)}\n`)
+  }
+
   let markdownPath = null
   if (fullReport) {
     markdownPath = path.join(resultsDir, `${runId}.md`)

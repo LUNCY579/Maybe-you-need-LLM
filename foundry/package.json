@@ -6,6 +6,8 @@
   "description": "MOSAIC: a CPU-only, gradient-free architecture foundry. Weights are synthesised, never trained; every capability claim is measured.",
   "scripts": {
     "test": "node --test",
+    "families": "node src/families.mjs --write",
+    "check:families": "node src/families.mjs --check",
     "bench": "node src/bench/run.mjs",
     "sizes": "node src/bench/run.mjs --sizes",
     "ablate": "node src/bench/run.mjs --ablations"

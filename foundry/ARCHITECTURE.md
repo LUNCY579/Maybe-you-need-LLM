@@ -252,3 +252,174 @@ this shape is making.
 - Width does not improve a constructed circuit (100% at d = 96, 160 and 320).
   Accuracy is a property of the wiring; capacity is a property of width, and
   capacity is only worth something to a learner.
+
+## 8. The transplant ABI
+
+The architecture was assembled from organs borrowed from other families, and the
+question that decides whether a borrowing is real is: **what crosses the
+boundary, a tensor or a specification?**
+
+A tensor crosses only if the two models agree about four things at once — the
+residual width, the head geometry, the query/KV group, and the positional scheme.
+The first is the ABI and cannot be negotiated: two models of different widths
+have no shared register map, so a transplant across widths is a projection and a
+different question. The other three were measured (`src/surgery.mjs`, D18–D21),
+and the answer is asymmetric:
+
+| Difference | What it costs a transplanted circuit |
+| --- | --- |
+| head width, 32 → 64 / 96 / 128 / 256 | nothing, if the register still fits in the head |
+| query/KV group, 3:1 → 1:1 or 2:1 | nothing on this circuit; the cache bill moves up to 3× |
+| window, 24 → 128 / 512 | nothing inside the span; the retrieval sweep (D2) prices the edge |
+| logit softcap | 1.2 points at most (Gemma, 49.7% against 50.9%) |
+| sink | nothing measurable on a task with an answer |
+| **positional rotation** | **the register's lane**: no unrotated lane and there is no guarantee at all; 31 unrotated lanes and it is exact |
+| **residual width** | **nothing**: tested at 128, 200, 384 and 512, and the rule does not move (D22) |
+
+So the rule this architecture adopts, and the reason its own numbers are what
+they are:
+
+```
+rotaryDim + register_width ≤ headDim
+```
+
+The register is `3V` lanes for the token/shifted/answer blocks plus two scalars,
+and the widest block is `V`, so a head must be at least `V` lanes wider than its
+rotation. At `V = 31` and `headDim = 32`, MOSAIC-nano satisfies this by **one
+lane**. That is a genuine constraint on the vocabulary: two more symbols and the
+nano geometry would have no room for its own circuit, and the fix would be a
+wider head — which is why the ladder's head widths (64, 96, 128) are chosen
+against `V` and not against a parameter budget.
+
+### 8.1 The rule at four widths
+
+D18–D20 measured this at one residual width, 384, which left the rule open to the
+objection that it was a fact about one geometry. `src/surgery.mjs` now builds
+every host at **128, 200, 384 and 512**. The second is deliberately not a multiple
+of any host's head width, so the head set has to over- or under-cover the residual
+stream: `qDim − width` is −32 for Phi at 128 and 512, +56 for Qwen at 200, +128
+for Gemma at 128 and 384. Eight hosts, five plantings each — the four the study
+already had, plus `r@best`, which plants the register at the last legal lane
+(`headDim − 31`) so that a host with no unrotated window reports a number instead
+of an `n/a`.
+
+| Width | hosts exact at lane R | of those, closed hosts | ceiling below 100% | cache spread over the eight |
+| --- | --- | --- | --- | --- |
+| 128 | 3 of 8 (MOSAIC, Phi, StableLM) | 5 of 5 recover at `r@best` | none | 7 KB – 513 KB |
+| 200 | 3 of 8 | 5 of 5 | none | 14 KB – 770 KB |
+| 384 | 3 of 8 | 5 of 5 | none | 21 KB – 1.50 MiB |
+| 512 | 3 of 8 | 5 of 5 | none | 28 KB – 2.00 MiB |
+
+Thirty-two host-width cells, and the answer is the same column at every width:
+**12 of 32 are exact at lane R, and they are the three hosts whose head leaves 31
+lanes outside its rotation.** No host fails with its rotation off at any width, so
+no width turns this into a capacity failure. The bill moves as the geometry
+predicts — cache 7 KB to 2.00 MiB across hosts at a fixed width, and 4× across
+widths — and the rule does not move at all.
+
+**Why the width cannot enter it.** The width decides `heads = round(width /
+headDim)`: how many heads carry the answer. It decides `qDim − width`: whether the
+output projection has columns left over. It decides nothing about the lanes inside
+a head, and the circuit addresses `(head, lane)`. So a partial head at the end of
+the stream — the case width 200 exists to exercise — is one more or one fewer
+place the answer is written, not a different place for the register to sit. That is
+the geometric reason the rule holds, and it is why 200 produces no new row in the
+failure column rather than merely no failure.
+
+**And the numbers are comparable across runs.** Every cell is measured on one task
+instance, named by a digest above the table (3 sequences × 32 tokens, alphabet 26,
+seed 1, `f830c40c`). v0.4 compared a run on 6 × 40 tokens against one on 3 × 32
+and read the difference as nondeterminism; it was a different task, not a
+different process (D25). `node src/bench/verify.mjs` re-runs this matrix twice
+with the hosts in a different order and compares all ten columns of all 32 cells
+at full precision — one digest, `c69dc2a6`, in three separate processes.
+
+**The canonical instance.** `3 × 32` is it: `CANONICAL_TASK` in `src/surgery.mjs`,
+and the instance `results/2026-11-28-run21` actually ran — at the **`milli`** size
+class (d = 320). The architecture is measured at three classes, each its own dated
+run through this same path and — since v0.10 — on **one identical grid**: `nano` 96
+(`run19`), `micro` 160 (`run20`) and `milli` 320 (`run21`, current). `docs/SIZES.md`
+is generated from those three artifacts by `node src/sizes.mjs --write` and is where
+the cross-class comparison lives (D28, D29). Every matrix, lane and size-class figure in this
+document, in `DISCOVERIES.md` and in `SURGERY.md` is stated on it — the 12-of-32
+count, the 20-cell recovery, the four-width cache spreads, the lane table below and
+the eight hosts at each class's own width — and the lane sweep runs it too, so a
+lane offset and a planting are the same measurement seen two ways. Two things are
+declared separately rather than pretending to share it: the bill (parameters,
+FLOPs, cache) is accounting over a shape and carries no task at all, and the
+schedule's one signal column declares its own probe (`7e6ea278`). The **task
+digest did not change when the class did** — `f830c40c` before and after, at all
+three classes — because a size class is a width, not a new question: if adding a
+class had moved a lane figure, that would be a size effect to state, not a drift to
+explain. The one column that does move is the copy, and only at d = 96 — the
+three-class statement is D27 read as an axis (D28), and with the grid held equal no
+*study* row moves with width at all (D29).
+
+### 8.2 The correction: sufficient, not necessary
+
+v0.3 concluded that "a family which rotates its whole head cannot receive a
+hand-built circuit at all". The sweep produced **20 counterexamples** to that, five
+at each width: every closed host recovers to 100% at the last legal lane, which
+overlaps the rotation it was supposed to be refused by. The rule survives as a
+*guarantee*, and the guarantee is stronger than the necessary condition:
+
+```
+rotaryDim + register_width ≤ headDim          sufficient: no rotation reaches the register
+θ(L) · (T − 1) ≤ ~1 rad                       sufficient, and weaker: the rotation is too slow to resolve
+
+θ(L) = base^(−2L/headDim)                     radians per token, at lane L
+```
+
+RoPE's rotation decays geometrically across a head, so at the bottom of a 128-lane
+head it is about a thousandth of a radian per token — over the canonical 32-token
+task, 0.03 radians, which no cosine can resolve. The lane sweep walks the register
+up each head one offset at a time to find where that stops being true. It runs the
+**same canonical instance as the matrix** (3 × 32 tokens, `f830c40c`, width 384):
+
+| Host | head | R | accuracy by lane offset | first exact lane | θ · (T−1) there |
+| --- | --- | --- | --- | --- | --- |
+| Qwen3 | 128 | 128/128 | 0:64% · 8:64% · 16:97% · 24:100% · 97:100% | 24 | 0.980 |
+| Llama 3 | 64 | 64/64 | 0:81% · 8:98% · 16:100% · 24:100% · 33:100% | 16 | 0.310 |
+| Phi-4 | 96 | 48/96 | 0:59% · 8:86% · 16:100% · 24:100% · 48:100% | 16 | 1.439 |
+| Gemma 3 | 256 | 256/256 | 0:48% · 8:52% · 16:52% · 24:69% · 225:100% | 225 | 0.000 |
+| StableLM | 64 | 32/64 | 0:81% · 8:98% · 16:100% · 24:100% · 32:100% | 16 | 0.310 |
+| InternLM | 64 | 34/64 | 0:81% · 8:98% · 16:100% · 24:100% · 33:100% | 16 | 0.310 |
+
+Every cell at `θ · (T−1) ≤ 0.98 rad` is exact, and the fastest lane — one radian
+per token — is inexact on every rotated host (48–81%). The boundary is a **band,
+not a number**: the lowest inexact cell is at 3.10 rad, and the single cell between
+the two (Phi at lane 16, 1.44 rad) is exact, because on a derangement the nearest
+match is one or two tokens back and the accumulation over the whole task never
+applies to it. Within a host the accuracy is monotone in the lane, which is the
+part that matters: the knee is the head's own frequencies, not the residual width.
+This architecture therefore keeps the conservative branch — the guarantee — and
+states the weaker one as the reason a host that breaks it can still work.
+
+### 8.3 The one borrowing that is ABI-compatible: OpenELM's width schedule
+
+Of the 33 mechanisms in `docs/FAMILIES.md`, exactly one can be adopted without
+touching a register: a different feed-forward width per layer. It changes `dFf`,
+which no register indexes, so it cannot break the map. At an equal total width it
+is **free in every register the foundry has** — parameters, FLOPs per token and
+decode cache identical to the byte, because a mixture's bill is linear in `dFf`
+and nothing else — and it moves the residual RMS at the output by at most 1.3%
+(front-loaded +1.3%, back-loaded −1.2%, four mixtures at `micro`).
+
+What it buys is not measurable here. Whether width early is worth more than width
+late is a question about quality, and this foundry has no training run; the
+accounting prices the shape and stops at the edge of what it can see.
+
+### 8.4 The design conclusion
+
+The design conclusion is not that MOSAIC is better than the families it borrows
+from. It is that the *positional scheme* is the interface that decides whether a
+hand-built circuit can be received at all, and that it decides it per head, at
+every width: Phi's 48 unrotated lanes hold the register and score 100.0% while the
+same circuit in the same geometry at lane 0 scores 58.6%, and Qwen's 128-lane head
+— four times the register and no lane the rotation leaves alone — scores 63.8% at
+lane 0 and is exact from lane 24 up. A family that leaves a slow lane can still
+host the circuit and merely loses the guarantee; a family whose head has no slow
+lane at all cannot host it. Everything else
+that people call "combining the strengths of different models" is either a
+specification transfer, which is what this foundry does, or a training run, which
+it may not.

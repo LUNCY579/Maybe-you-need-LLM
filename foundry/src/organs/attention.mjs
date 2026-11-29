@@ -27,10 +27,26 @@
 import { matrix, zeros, project, l2Normalize, dot, ropeInPlace, softmaxRowWithSink } from '../linalg.mjs'
 
 export function windowConfig(cfg) {
-  const headDim = Math.floor(cfg.dModel / cfg.heads)
+  // The head width is explicit when the config names one. It used to be derived
+  // from `dModel / heads`, which makes the geometry a consequence of width —
+  // fine for one model, useless for a transplant: Qwen's 128, Llama's 64,
+  // Gemma's 256 and Phi's 96 are *chosen*, not derived, and a surgery that
+  // cannot state a head width cannot compare two of them. `surgery.mjs` is the
+  // reason this is a field.
+  const headDim = cfg.headDim ?? Math.floor(cfg.dModel / cfg.heads)
+  const kvHeads = cfg.kvHeads ?? cfg.heads
+  // The organ indexes a KV head as `floor(h / group)` with `group = floor(heads /
+  // kvHeads)`, which is only a partition when the KV count divides the query
+  // count. With 8 query heads and 3 KV heads it reads past the KV buffer —
+  // silently, because a Float64Array read out of bounds is `undefined` and the
+  // score becomes NaN rather than an error. Every family that ships GQA uses a
+  // divisor; this refuses the configurations that are not.
+  if (cfg.heads % kvHeads !== 0) {
+    throw new Error(`kvHeads ${kvHeads} does not divide heads ${cfg.heads}: there is no grouping`)
+  }
   return {
     heads: cfg.heads,
-    kvHeads: cfg.kvHeads ?? cfg.heads,
+    kvHeads,
     headDim,
     window: cfg.window ?? cfg.contextLength ?? 64,
     rotaryDim: cfg.rotaryDim ?? 0,
@@ -39,6 +55,8 @@ export function windowConfig(cfg) {
     qkNorm: cfg.qkNorm ?? true,
     qkGain: cfg.qkGain ?? 8,
     vNorm: cfg.vNorm ?? true,
+    /** Logit softcap (Gemma 2/3): a monotone squash of the score, 0 = off. */
+    softcap: cfg.softcap ?? 0,
   }
 }
 
@@ -82,14 +100,24 @@ export function circuitAttention(cfg, dModel, register, options = {}) {
   const vFrom = options.vBlock ?? register.token
   const outTo = options.outBlock ?? register.answer
   const gain = options.gain ?? 1
+  // Which lane of the head the register starts at. Partial RoPE rotates lanes
+  // `[0, rotaryDim)` of every head, so a register that has to match a token at
+  // another position must sit at a lane the rotation never touches: `laneOffset`
+  // >= `rotaryDim`, and `laneOffset + width <= headDim`. That is the whole of
+  // the rule in `docs/SURGERY.md` §2.6, and it is why this is an option and not
+  // a constant zero.
+  const lane = options.laneOffset ?? 0
+  if (lane + width > c.headDim) {
+    throw new Error(`the register needs ${width} lanes at offset ${lane}, and the head is ${c.headDim} wide`)
+  }
 
   for (let h = 0; h < c.heads; h++) {
     const kvHead = Math.floor(h / group)
     for (let i = 0; i < width; i++) {
-      W.wq.data[(h * c.headDim + i) * dModel + (qFrom + i)] = 1
-      W.wk.data[(kvHead * c.headDim + i) * dModel + (kFrom + i)] = 1
-      W.wv.data[(kvHead * c.headDim + i) * dModel + (vFrom + i)] = 1
-      W.wo.data[(outTo + i) * qDim + (h * c.headDim + i)] = gain / c.heads
+      W.wq.data[(h * c.headDim + lane + i) * dModel + (qFrom + i)] = 1
+      W.wk.data[(kvHead * c.headDim + lane + i) * dModel + (kFrom + i)] = 1
+      W.wv.data[(kvHead * c.headDim + lane + i) * dModel + (vFrom + i)] = 1
+      W.wo.data[(outTo + i) * qDim + (h * c.headDim + lane + i)] = gain / c.heads
     }
     W.sinkLogit[h] = options.sinkLogit ?? -Infinity
   }
@@ -210,7 +238,9 @@ export function attentionForward(x, T, d, W, cfg, cache) {
         const idx = j - cache.absBase
         materialiseK(kFull, cache.kRows[idx], W, kvDim)
         if (c.rotaryDim > 0) ropeInPlace(kFull, kvHead * c.headDim, c.headDim, j, c.rotaryDim, c.ropeBase)
-        scores[j - lo] = dot(qRow, 0, kFull, kvHead * c.headDim, c.headDim) * c.qkGain
+        let score = dot(qRow, 0, kFull, kvHead * c.headDim, c.headDim) * c.qkGain
+        if (c.softcap > 0) score = c.softcap * Math.tanh(score / c.softcap)
+        scores[j - lo] = score
       }
       softmaxRowWithSink(scores, 0, n, W.sinkLogit[h], probs)
 

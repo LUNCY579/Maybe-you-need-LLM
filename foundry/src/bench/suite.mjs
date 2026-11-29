@@ -12,6 +12,8 @@ import { V, VOCAB, run, decodeTokenByToken, makeModel, preset, registerFor, newC
 import * as S from '../synth.mjs'
 import * as T from './tasks.mjs'
 import * as A from '../accounting.mjs'
+import { surgeryStudy, laneSweepStudy, taskSignature } from '../surgery.mjs'
+import { SCHEDULES, widthsFor, balanceToBudget } from '../schedule.mjs'
 
 function rmsOf(x) {
   let s = 0
@@ -22,6 +24,75 @@ function rmsOf(x) {
 function prefillFlops(model, tokens) {
   return A.flopsPerToken(model, tokens).total * tokens
 }
+
+/**
+ * The measure grid: one grid, matched across every size class.
+ *
+ * v0.9 let each class run its own grid — `nano` the full one, `micro` and `milli`
+ * reduced ones — which made every cross-class difference smaller than the largest
+ * grid difference unmeasurable, and left rows labelled "moves with width" that were
+ * as likely to be grid artefacts. v0.10 retires that: all three classes run
+ * **the same case counts**, declared once here, so a difference between classes is
+ * a difference between widths.
+ *
+ * The shared grid is the one `milli` can afford, because `milli` is the binding
+ * class: a forward pass at d = 320 costs (320/96)² ≈ 11× what it costs at `nano`,
+ * and `milli` must also carry the preset-independent sections (the four-width
+ * surgery matrix, the lane sweep) that every run carries at full size.  What each
+ * class gives up, stated plainly:
+ *
+ *   - `nano` gives up the most: the full grid's 24 induction sequences become 2,
+ *     its 20 retrieval cases become 6, its 4 pair counts become 2, its 12
+ *     arbitration cases become 2, its 8 depth sequences become 2, its 8 × 96 motif
+ *     study becomes 2 × 32. Its full-grid numbers remain in `run15` — superseded as
+ *     canonical, never deleted.
+ *   - `micro` gives up 8 of 10 induction sequences, 4 of 10 retrieval cases, 4 of 6
+ *     arbitration cases, half its motifs (and 96 → 32 tokens); depth it keeps at 2
+ *     here where it ran 8 before.
+ *   - `milli` keeps exactly what `run17` ran, because the shared grid *is* its grid.
+ *
+ * The reductions are all over *cases*, never over the task: sequence length,
+ * alphabet and seed are untouched, so the three classes still answer the same
+ * question about the same data with the same number of draws of it.
+ *
+ * `runAll` copies this table into the artifact twice — `declared` and `effective` —
+ * and `test/sizes.test.mjs` asserts that all three classes ran byte-identical
+ * grids and that the grid equals what the studies actually executed.
+ */
+/**
+ * The grid every study runs when a class declares nothing. `PRESET_GRID` overrides
+ * it per class, and `docs/SIZES.md` prints the effective grid by merging the two —
+ * so the page shows the case counts a number actually came from rather than the
+ * word "default". `test/sizes.test.mjs` checks this table against what the nano
+ * studies really run, which is what keeps it from drifting.
+ */
+export const BASE_GRID = Object.freeze({
+  induction: { sequences: 24, trapCases: 8 },
+  retrieval: { cases: 20, pairCounts: [3, 6, 9, 12] },
+  arbitration: { cases: 12 },
+  depth: { sequences: 8 },
+  motifs: { sequences: 8, length: 96 },
+})
+
+/**
+ * The matched grid. Every class runs this and only this, so the size axis is
+ * measured rather than inferred: the largest class sets the case counts, because
+ * it is the one whose budget binds, and `nano` inherits them at 1/11 the cost.
+ */
+export const MATCHED_GRID = Object.freeze({
+  induction: { sequences: 2, trapCases: 2 },
+  retrieval: { cases: 6, pairCounts: [3, 6] },
+  arbitration: { cases: 2 },
+  depth: { sequences: 2 },
+  motifs: { sequences: 2, length: 32 },
+})
+
+/** Every class declares the same grid. The table exists so a class cannot quietly keep its own. */
+export const PRESET_GRID = Object.freeze({
+  nano: MATCHED_GRID,
+  micro: MATCHED_GRID,
+  milli: MATCHED_GRID,
+})
 
 /** The headline study: which organ buys which part of the induction task. */
 export function inductionStudy(presetName = 'nano', options = {}) {
@@ -60,7 +131,7 @@ export function inductionStudy(presetName = 'nano', options = {}) {
   // memories apart.
   const traps = []
   for (const repeats of [1, 2, 4, 8]) {
-    const cases = T.trapSequences({ n: 8, repeats, filler: 40, seed: 7 })
+    const cases = T.trapSequences({ n: options.trapCases ?? 8, repeats, filler: 40, seed: 7 })
     const row = { repeats }
     for (const [label, delta] of [['additive', false], ['delta', true]]) {
       const model = S.buildInductionModel({ presetName, organs: ['conv', 'linear'], delta })
@@ -77,8 +148,8 @@ export function inductionStudy(presetName = 'nano', options = {}) {
  * Distance study: the same circuit with the window widened and narrowed, so the
  * crossover between a window and an accumulator is visible rather than argued.
  */
-export function retrievalStudy(presetName = 'nano') {
-  const pairCounts = [3, 6, 9, 12]
+export function retrievalStudy(presetName = 'nano', options = {}) {
+  const pairCounts = options.pairCounts ?? [3, 6, 9, 12]
   const variants = [
     { label: 'linear, delta rule (W n/a)', organs: ['conv', 'linear'], overrides: {} },
     { label: 'window only (W=8)', organs: ['conv', 'window'], overrides: { window: 8 } },
@@ -91,7 +162,7 @@ export function retrievalStudy(presetName = 'nano') {
     const model = S.buildInductionModel({ presetName, organs: variant.organs, overrides: variant.overrides })
     const byPairs = []
     for (const pairs of pairCounts) {
-      const cases = T.retrievalSequences({ n: 20, pairs, seed: 2 })
+      const cases = T.retrievalSequences({ n: options.cases ?? 20, pairs, seed: 2 })
       const flops = prefillFlops(model, cases[0].tokens.length) * cases.length
       const { value } = measure(`retrieval:${variant.label}:${pairs}`, flops, () => T.evaluateRetrieval(model, cases))
       byPairs.push({ pairs, accuracy: value.accuracy, mrr: value.mrr, tokens: cases[0].tokens.length })
@@ -102,8 +173,8 @@ export function retrievalStudy(presetName = 'nano') {
 }
 
 /** Depth study: exact counting, with and without a memory, against the window bound. */
-export function depthStudy(presetName = 'nano') {
-  const sequences = T.parenSequences({ n: 8, length: 128, openBias: 0.55, seed: 3 })
+export function depthStudy(presetName = 'nano', options = {}) {
+  const sequences = T.parenSequences({ n: options.sequences ?? 8, length: 128, openBias: 0.55, seed: 3 })
   const variants = [
     { label: 'accumulator (γ = 1 − 2e−9)', organs: ['linear'], gateBias: 20 },
     { label: 'forgetting (γ = 0.98)', organs: ['linear'], gateBias: logit(0.98) },
@@ -374,14 +445,15 @@ export function systemStudy(presetName = 'nano') {
  * sum's answer is set by the ratio of the two organs' gains, and the policy's
  * is not.
  */
-export function arbitrationStudy(presetName = 'nano') {
+export function arbitrationStudy(presetName = 'nano', options = {}) {
+  const casesPer = options.cases ?? 12
   const layouts = [
     { label: 'copies inside the window', copies: 6, layout: 'in-window' },
     { label: 'copies behind the filler', copies: 6, layout: 'out-of-window' },
   ]
   const rows = []
   for (const spec of layouts) {
-    const cases = T.collisionSequences({ n: 12, copies: spec.copies, layout: spec.layout, seed: 13 })
+    const cases = T.collisionSequences({ n: casesPer, copies: spec.copies, layout: spec.layout, seed: 13 })
     for (const mode of ['sum', 'policy']) {
       const model = S.buildInductionModel({ presetName, organs: ['conv', 'hybrid'], mode })
       const flops = prefillFlops(model, cases[0].tokens.length) * cases.length
@@ -390,7 +462,7 @@ export function arbitrationStudy(presetName = 'nano') {
     }
   }
 
-  const cases = T.collisionSequences({ n: 12, copies: 6, layout: 'in-window', seed: 13 })
+  const cases = T.collisionSequences({ n: casesPer, copies: 6, layout: 'in-window', seed: 13 })
   const sweep = []
   for (const windowGain of [0.25, 0.5, 1, 2, 4]) {
     const row = { windowGain }
@@ -406,19 +478,176 @@ export function arbitrationStudy(presetName = 'nano') {
   return { preset: presetName, tokens: cases[0].tokens.length, rows, sweep }
 }
 
+/**
+ * Depth, with the width held fixed.
+ *
+ * The width sweep says a constructed circuit does not improve with width (100%
+ * at d = 96, 160 and 320): accuracy is a property of the wiring. This asks the
+ * complementary question, which nobody had measured: does the wiring survive
+ * being stacked? The register map is what should make it survive — a register is
+ * a fixed block of the residual stream, so a second motif reads the same block a
+ * first one wrote — and the cache is the thing that should pay, because a second
+ * motif brings a second window.
+ */
+export function motifStudy(presetName = 'nano', options = {}) {
+  const length = options.length ?? 96
+  const sequences = T.automatonSequences({ n: options.sequences ?? 8, length, alphabet: 26, seed: 1 })
+  const rows = []
+  for (const motifs of [1, 2, 3]) {
+    const model = S.buildInductionModel({ presetName, organs: ['conv', 'hybrid'], motifs })
+    const flops = prefillFlops(model, length) * sequences.length
+    const { value, seconds } = measure(`motifs:${motifs}`, flops, () => T.evaluateInduction(model, sequences, 26))
+    const breakdown = A.paramBreakdown(model)
+    rows.push({
+      motifs,
+      blocks: model.blocks.length,
+      params: breakdown.total,
+      activeParams: breakdown.active,
+      accuracy: value.overall.model,
+      ruleOracle: value.overall.rule,
+      cacheAt512: A.cacheBytes(model, 512).total,
+      seconds,
+    })
+  }
+  return { preset: presetName, sequences: sequences.length, length, rows }
+}
+
+/**
+ * OpenELM's mechanism, priced: a different feed-forward width in every layer.
+ *
+ * It is the one mechanism in the family ledger that is *ABI-compatible* with this
+ * architecture — it changes the mixture's inner width, which no register indexes,
+ * so it cannot break the register map. At an equal total budget the three
+ * schedules are arithmetically identical in parameters, FLOPs and cache, because
+ * a mixture's cost is linear in `dFf`: what a schedule moves is the
+ * *distribution*, not the bill. So the only thing left to measure is whether the
+ * distribution changes the signal the stack carries, and that is what the
+ * residual RMS by depth reports.
+ *
+ * It cannot measure quality. Whether spending the width early is worth more than
+ * spending it late is a question about training, and this foundry may not train.
+ * The table prices the shape and says so.
+ */
+export function widthScheduleStudy(presetName = 'micro', { motifs = 4 } = {}) {
+  const p = preset(presetName)
+  // Four mixtures, so a schedule has somewhere to go: at one motif the
+  // front-loaded and back-loaded shapes are single numbers and measure nothing.
+  const layers = motifs * 3
+  const mixtures = motifs
+  const budget = mixtures * p.dFf
+  // The schedule's bill is accounting over a shape and reads no task at all; only
+  // its signal column runs a forward pass, and that one sequence is declared so
+  // the 1.3% is traceable to what produced it.
+  const probeCases = T.inductionSequences({ n: 1, length: 32, seed: 4 })
+  const short = probeCases[0]
+  const rows = []
+  for (const schedule of SCHEDULES) {
+    const weights = schedule.weights(mixtures)
+    const widths = balanceToBudget(widthsFor(p.dFf, weights), budget)
+    const model = S.buildSpectralModel({ presetName, dFfPerLayer: widths, layers, randomiseRect: true })
+    const breakdown = A.paramBreakdown(model)
+    const flops = A.flopsPerToken(model, 512).total
+    const norms = []
+    for (let k = 0; k <= model.blocks.length; k++) {
+      const truncated = { ...model, blocks: model.blocks.slice(0, k), readoutActive: false }
+      const { residual } = run(truncated, short)
+      let total = 0
+      for (let t = 0; t < short.length; t++) {
+        total += rmsOf(residual.subarray(t * model.cfg.dModel, (t + 1) * model.cfg.dModel))
+      }
+      norms.push(total / short.length)
+    }
+    const first = norms[0]
+    const last = norms[norms.length - 1]
+    rows.push({
+      id: schedule.id,
+      label: schedule.label,
+      describe: schedule.describe,
+      widths,
+      minWidth: Math.min(...widths),
+      maxWidth: Math.max(...widths),
+      meanWidth: widths.reduce((a, b) => a + b, 0) / widths.length,
+      params: breakdown.total,
+      activeParams: breakdown.active,
+      flopsPerToken: flops,
+      cacheAt8192: A.cacheBytes(model, 8192).total,
+      rms: norms.map((x) => Number(x.toFixed(6))),
+      finalRms: last,
+      rmsDrift: first === 0 ? 0 : (last - first) / first,
+    })
+  }
+  // The identity, stated as the spread the table actually shows.
+  const paramSpread = (Math.max(...rows.map((r) => r.params)) - Math.min(...rows.map((r) => r.params))) / Math.max(...rows.map((r) => r.params))
+  const flopSpread = (Math.max(...rows.map((r) => r.flopsPerToken)) - Math.min(...rows.map((r) => r.flopsPerToken))) / Math.max(...rows.map((r) => r.flopsPerToken))
+  // What the schedule can move, once the bill is fixed: the residual signal at
+  // the output, measured against the uniform stack's own final RMS.
+  const uniformFinal = rows.find((r) => r.id === 'uniform').finalRms
+  for (const row of rows) row.finalRmsVsUniform = uniformFinal === 0 ? 0 : (row.finalRms - uniformFinal) / uniformFinal
+  const signalSpread = Math.max(...rows.map((r) => Math.abs(r.finalRmsVsUniform)))
+  return {
+    preset: presetName,
+    motifs,
+    layers,
+    mixtures,
+    budget,
+    dFf: p.dFf,
+    probe: taskSignature({ cases: probeCases, alphabet: 10, seed: 4 }),
+    paramSpread,
+    flopSpread,
+    signalSpread,
+    rows,
+  }
+}
+
+/**
+ * The same matrix at the size class's own residual width.
+ *
+ * The four-width sweep is deliberately preset-independent — it builds its own
+ * hosts at 128, 200, 384 and 512, which is what lets one artifact compare widths
+ * without re-running the suite four times. The consequence is that a `milli` run
+ * would otherwise contain no milli-width surgery at all. This calls the same
+ * study with one width, the class's own `dModel` (320 for `milli`): same eight
+ * host geometries, same canonical task and digest, same five plantings, same
+ * `measure` accounting. Only the label differs, and the artifact carries it, so a
+ * reader knows which class the width belongs to.
+ */
+export function sizeClassStudy(presetName = 'milli') {
+  const p = preset(presetName)
+  const study = surgeryStudy({ widths: [p.dModel] })
+  return { preset: presetName, dModel: p.dModel, ...study }
+}
+
 /** Everything, in one object, for the results file. */
 export function runAll(presetName = 'nano') {
   assertCpuOnly()
+  const grid = PRESET_GRID[presetName] ?? {}
+  const effective = Object.fromEntries(
+    Object.keys(BASE_GRID).map((study) => [study, { ...BASE_GRID[study], ...(grid[study] ?? {}) }]),
+  )
+  const reduced = Object.keys(grid).length > 0
   return {
     generatedAt: new Date().toISOString(),
     preset: presetName,
-    induction: inductionStudy(presetName),
-    arbitration: arbitrationStudy(presetName),
-    retrieval: retrievalStudy(presetName),
-    depth: depthStudy(presetName),
+    grid: {
+      declared: grid,
+      effective,
+      reduced,
+      note: reduced
+        ? `the ${presetName} class runs the matched grid shared by all three classes (recorded here, not lifted from the guard): fewer cases per study than the full grid, over the same tasks, lengths, alphabets and seeds`
+        : 'the default grid: nothing was reduced for this class',
+    },
+    induction: inductionStudy(presetName, grid.induction),
+    arbitration: arbitrationStudy(presetName, grid.arbitration),
+    retrieval: retrievalStudy(presetName, grid.retrieval),
+    depth: depthStudy(presetName, grid.depth),
     moe: moeStudy(),
     moeTop2: moeTop2Study(),
     sweep: sweepStudy(),
+    motifs: motifStudy(presetName, grid.motifs),
+    surgery: surgeryStudy(),
+    sizeClass: sizeClassStudy(presetName),
+    lanes: laneSweepStudy(),
+    schedule: widthScheduleStudy(),
     sizes: sizeStudy(),
     systems: systemStudy(presetName),
     budget: ledgerSnapshot(),

@@ -214,6 +214,15 @@ global mass reads 90.4870182279628 where run03 had 90.48701822796279. The run is
 worth doing anyway, because the tables are shorter by two rows each and a column
 and the numbers under them are the same numbers.
 
+One repetition survived that pass, one factor down: at 1.50 the three per-expert
+rules print rows that differ only in the rule label, because a bucket wide enough
+for every expert cannot care how it is filled. So a factor whose rules render the
+same cells is collapsed to one `every per-expert rule` row — what `BENCHMARKS.md`
+had already printed — and the renderer decides it by comparing the rows it was
+about to print rather than by naming 1.50. That is `2026-11-28-run06`, and its JSON
+is run05's field for field apart from the timestamp, the wall clock and the RSS:
+another run because the record is dated, not because a number moved.
+
 **Tests.** 32 passing: ten invariants (online softmax, cached decode, cached
 decode through the fused pair, causality, equal-parameter ablation, latent KV at
 full rank, cache flatness, finiteness, the register-map width check, the budget),
@@ -231,7 +240,7 @@ bucket, at a peak bucket larger than the cap it forgoes; and that each table sto
 at the factor above which it can only repeat its lossless row.
 
 **Recorded.** `results/2026-11-27-run26..run46.{json,md}` and
-`results/2026-11-28-run01..run05.{json,md}`. Runs 26, 28 and 30 are
+`results/2026-11-28-run01..run06.{json,md}`. Runs 26, 28 and 30 are
 kept although two of them hold the cache bug and one an unequal parameter table:
 they are the runs in which the errors were visible.
 
@@ -263,3 +272,401 @@ Ordered by what would change a decision, not by what is easy.
    cannot see a confidently wrong organ. A signal that could — the age of each
    organ's evidence, say — would need the linear organ to carry a write time, and
    that is a state change, not a rule change.
+
+---
+
+## 2026-11-28 · v0.3 — the family ledger, and a surgery that is measured rather than described
+
+**Built.** Three things, all of them answering the same question — *what can
+actually be combined between families, and what only looks combinable?*
+
+1. **The family ledger** (`src/families.mjs`, 26 families, 33 mechanisms):
+   every family in the donor pool, graded `adopt` / `adapt` / `watch` / `reject`,
+   with each mechanism stated as reads → writes → cost. `docs/FAMILIES.md` is
+   generated from it and a test fails if the page and the file disagree — the
+   same discipline as the collection's own index. Nine adopt, two adapt, ten
+   watch, five reject.
+2. **The surgery** (`src/surgery.mjs`): six hosts at one residual width — the
+   geometry each family publishes (head width, query/KV group, window, softcap,
+   sink, rotation), scaled to a shared ABI — and one induction circuit planted in
+   each of them four ways: a lane-aligned **copy**, a **re-plant** at lane 0, a
+   re-plant at lane `rotaryDim`, and a **ceiling** with the rotation off.
+3. **The motif study** (`suite.motifStudy`): the same circuit stacked 1, 2 and 3
+   motifs, which is the depth question the width sweep never asked.
+
+**Measured (run07, 82 measures, 2.35 × 10¹⁰ FLOP, 0 GPU seconds).** The six-host
+table is in `SURGERY.md` §4 and D18–D20; the depth table is D21. In one line: a
+transplant is refused by the host's **positional rotation** and by nothing else.
+Phi holds the register in 48 unrotated lanes and scores 100.0%, and the same
+geometry with the register at lane 0 scores 68.7%. Qwen's head is 128 lanes wide
+and has *no* lane to give. Every host reaches 100.0% with its rotation off, so the
+failure is an interface failure and not a capacity one. At one width the geometry
+charges 1.27× on parameters, 1.49× on FLOPs and **72×** on decode cache.
+
+**Architecture.** `ARCHITECTURE.md` §8 states the resulting rule —
+`rotaryDim + register_width ≤ headDim` — and the fact it exposes: MOSAIC-nano
+satisfies it by exactly one lane (31-lane register, 32-wide head), so the
+vocabulary is a width constraint and not only a vocabulary.
+
+**Kernel.** A third GPU kernel, `mosaic_pair_fused.triton.py`: the arbitration
+between the window and the linear vote as one epilogue, removing two `T × d`
+buffers per layer. Authored, never compiled. Its algorithm is verified as a second
+implementation of the organ's own arithmetic (`pairFusedEpilogue`, equal to
+`< 1e−12`), which is the only part of it that can be verified here.
+
+### Corrections, in the order they were found
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 15 | `windowConfig` describes geometry, not width; the transplant read the width off it | every host's matrices came out empty, and the copy scored **0% on the one host whose geometry it matched exactly** — a control that falsifies itself | take the width from the register (`bias + 1`) and say why in the comment | run07, copy 100.0% on the control |
+| 16 | The ceiling column re-wrapped a re-plant whose `rotaryDim` override was then thrown away by the host config | the "rotation off" control would have measured a rotation | build each column with one `replant(host, {laneOffset, rotaryDim})` call, so the model and its geometry cannot disagree | run07, ceiling 100.0% on all six |
+| 17 | The study's `interfaces` list inferred failure from `window < span`, and flagged MOSAIC's 24-token window on a task it scores 100% on | a table whose "failing interface" column contradicts its own accuracy column | list only what *differs* from the donor, and report the window, softcap and sink as `scheme` — carried, and shown harmless by the ceiling | run07, MOSAIC `interfaces: none` |
+| 18 | `docs/KERNELS.md` said the linear organ needs no kernel, which stopped being true when the pair got an epilogue | a claim that a new file contradicts | the recurrence still needs none; the *pair* does, because its cost is its interface | KERNELS.md §1 |
+
+**Tests.** 40 passing, up from 32. The eight new ones: the family page is the
+ledger; every family states a mechanism as reads/writes/cost; the lane rule
+(`headDim − rotaryDim ≥ 31`) and which four hosts fail it; a copy into its own
+geometry is bit-exact and scores 100%; the lane offset is the whole difference
+under a rotation (Phi, 68.7% → 100.0%); every host's ceiling is exact; a head
+narrower than the register refuses it loudly; and the fused epilogue equals the
+organ to `< 1e−12` and is invariant to a vote's gain.
+
+---
+
+## 2026-11-28 · v0.4 — the rule at four widths, and the two places it was wrong
+
+**Built.** The surgery was one measurement at one residual width, which made the
+central claim of `ARCHITECTURE.md` §8 an artifact of a single geometry until it
+survived other sizes. Three things changed.
+
+1. **The sweep** (`src/surgery.mjs`): eight hosts at **128, 200, 384 and 512**.
+   200 is not a multiple of any host's head width, so the head set over- or
+   under-covers the residual stream and the output projection is not square. Two
+   hosts were added as a bracket on the 31-lane threshold — StableLM (32 unrotated
+   lanes) and InternLM (30) — and a fifth planting, `replant@best` (lane
+   `headDim − 31` when the head has no unrotated window), so a closed host reports
+   a number instead of an `n/a`.
+2. **The lane sweep** (`laneSweepStudy`): the register walked up each head one
+   offset at a time, beside the per-token rotation `θ(L) = base^(−2L/headDim)` and
+   its accumulation over the task. This is what explains the counterexamples
+   instead of filing them.
+3. **The width schedule** (`src/schedule.mjs`, `widthScheduleStudy`): OpenELM's
+   per-layer feed-forward width, in three shapes at an equal total width, priced in
+   parameters, FLOPs, cache and residual RMS.
+
+**Measured (run08, 229 measures, 3.61 × 10¹⁰ FLOP, 0 GPU seconds, 0 gradient
+steps).**
+
+- **The rule has no width term.** 12 of 32 host-width cells are exact at lane R and
+  they are the same three hosts at every width; no host fails with its rotation off
+  at any width. The residual width decides how many heads carry the answer, not
+  where inside a head the register sits (D22).
+- **The rule is sufficient, not necessary.** All twenty closed cells recover to
+  100% at the last legal lane. v0.3's "structurally closed" was too strong (D22).
+- **The boundary is a band.** Every cell at `θ·(T−1) ≤ 0.727 rad` is exact and the
+  fastest lane is inexact everywhere, but four cells at 2.300 rad are still exact,
+  so the knee depends on the head's frequencies (0.73–2.3 rad) rather than on a
+  single threshold (D23).
+- **The schedule is free.** At an equal budget the three shapes are identical to the
+  byte in parameters, FLOPs and cache, and differ by 1.3% of residual RMS at the
+  output. It is `adapt` in the ledger because the benefit needs a training run
+  (D24).
+
+**Architecture.** §8 now carries the measured form: the sweep table, the two
+branches (exact lane rule; slow-lane rule), why the width cannot enter the rule
+(the circuit addresses `(head, lane)`, and a partial head is one more place the
+answer is written), the correction to "structurally closed", and the schedule as
+the one ABI-compatible borrowing.
+
+### Corrections, in the order they were found
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 19 | The KV count was derived as `round(heads / group)` | 8 query heads over 3 KV heads at width 512, so the organ's `floor(h / (heads/kvHeads))` read past the KV buffer: NaN, and **0% including the rotation-off ceiling** — a counterexample that zeroed its own control | walk the count down to a divisor, which is what a family does (8/2, not 8/3), and refuse a non-dividing layout in `windowConfig` | run08, all 32 ceilings 100.0% |
+| 20 | "A family which rotates its whole head cannot receive a hand-built circuit at all" | twenty closed cells also scored 100% — five hosts × four widths — at the last legal lane | the rule is a **guarantee**; §8 states two branches and the band between them | D22, D23 |
+| 21 | `registerLanes` used `headDim − rotaryDim`, but `ropeInPlace` rotates lane *pairs* | an odd `rotaryDim` counted one lane as free that the rotation moves | count effective lanes: `2 · ceil(rotaryDim / 2)` | `test/transplant.test.mjs`, the bracket pair at 32/30 |
+| 22 | The schedule study built its models with a neutral mixture (all-zero expert weights) | all three schedules reported the same residual RMS to 15 digits — a comparison of two identical models | fill rectangular operators at `1/sqrt(fan-in)` behind a flag, and use four mixtures so the shape has somewhere to go | run08, the schedules differ by 1.3% |
+| 23 | `families.mjs` imported `SURGERY_D` after the sweep replaced it with `PRIMARY_WIDTH`, and printed heads for a fixed width | the page's q/kv column would have been a constant across a sweep | resolve each host at `PRIMARY_WIDTH` through `hostAt`, the same function the study uses | `node src/families.mjs --check` |
+
+**Tests.** 46 passing, up from 40. New: the sweep tests four widths, one of them a
+non-multiple of every head width, and both directions of partial tiling; the KV
+count is refused when it does not divide; a copy into its own geometry is exact at
+every width; the rotation and not the width decides, in all 32 cells; accuracy is
+monotone in the lane offset on every rotated host, and every cell at ≤ 0.75 rad is
+exact; the three schedules are mirrors, spend the budget exactly, and cost
+the identical parameters, FLOPs and cache; and `accountShape`'s uniform path is
+unchanged by the per-layer branch.
+
+---
+
+## 2026-11-28 · v0.5 — a score does not carry its task
+
+**Built.** The reproducibility defect v0.4 recorded is closed, and the diagnosis in
+that entry was wrong in a way worth writing down: the drift was never in the
+process.
+
+1. **The root cause.** run07 scored **6 sequences × 40 tokens**; run08 scored **3 ×
+32**. Phi-4 at 384 with the register at lane 0 is `0.6871165644171779` on the first
+and `0.5862068965517241` on the second — run07's 68.7% and run08's 58.6%, to the
+last digit. Scored three times in a row and interleaved with the other task, each
+instance reproduces itself exactly, so there is no state to carry: the two runs
+were never measuring the same thing.
+2. **The task is now part of the identity.** `surgeryStudy` and `laneSweepStudy`
+return a `task` signature — alphabet, seed, sequence count, length and an FNV-1a
+digest of the token stream — the run artifact prints it above the table, and
+`assertSameTask` throws rather than let two studies be compared when it differs.
+   This is the actual fix: the numbers were reproducible; the *comparison* was not
+   checked.
+3. **`src/bench/verify.mjs`.** The whole four-width matrix, twice, with the host
+   order an argument (natural / reversed / shuffled), comparing all ten columns of
+   every cell at full precision and printing one digest. A fixed permutation is
+   written down so the shuffle is reproducible too.
+
+**Proved.**
+
+- One process, natural then reversed order: digests `c69dc2a6` and `c69dc2a6`, 32
+  cells identical at full precision, 3.593 × 10¹⁰ FLOP of the 4.0 × 10¹⁰ ceiling.
+- Three fresh processes at natural, reversed and shuffled order: one digest,
+  `c69dc2a6`, task `f830c40c`, 32 cells each.
+- run09 against run08, cell by cell: **0 differences** across 32 surgery cells, 39
+  lane cells and the whole schedule table, including parameters, FLOPs and cache.
+- A cell re-scored twice in one process, a width order reversed, and a lane sweep
+  with the hosts reversed: all identical (`test/reproducibility.test.mjs`).
+
+**No ceiling was raised.** One full pass is 1.8 × 10¹⁰, so two fit in a process;
+the cross-process check needed three passes and therefore three processes, which is
+the stronger test anyway. `BUDGET.maxFlopsPerRun` stays at 4 × 10¹⁰ (since raised to
+6 × 10¹⁰ — correction 28) and the CPU-only, zero-gradient constraint is untouched.
+
+### Corrections, in the order they were found
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 24 | The cross-run caveat in D22 said the lane-0 scores were "not reproducible between run07 and run08 with the same hosts, task and seed" | they were not the same task: run07 ran 6 × 40 tokens, run08 3 × 32, and the two files said so in their own `sequences`/`length` fields | a score now carries its task: `task` signature with a token-stream digest, printed in the artifact, enforced by `assertSameTask`, and re-runnable with `verify.mjs` | Phi lane 0 = 0.6871165644171779 (6×40) and 0.5862068965517241 (3×32); three orders, three processes, digest `c69dc2a6` |
+| 25 | `run.mjs` wrote a results JSON for a partial study (`--sizes`, `--ablations`) but no ledger row and no Markdown | `results/2026-11-28-run09.json` sat in the directory looking like a run: no ledger row, no `.md`, and it would have taken the run number of the next real run | a partial study now prints and writes **nothing** unless `--write` is passed; the orphan was removed and its number reused by the real run09. Five partial dumps from 2026-11-27 that had **no** ledger row (`run23`, `run36`, `run37`, `run38`, `run42`) went the same way; `run17` and `run18` from that era are left in place because they *do* have rows, and a ledger is appended and never edited | a test now fails if any `results/*.json` has no ledger row: 34 files, 0 orphans |
+
+**Tests.** 55 passing, up from 46. New: a cell scored twice in one process is
+identical; the host order (reversed and shuffled) does not move a cell; the width
+order does not either; scoring does not mutate the task; `assertSameTask` refuses
+the exact 3×32 / 6×40 pair that was misread as drift; the fingerprint separates
+tasks that differ by one token and is stable otherwise; the lane sweep carries the
+same identity; a host order must be a permutation, not a list; and every
+`results/*.json` must have a ledger row, so an orphan artifact fails the suite
+rather than sitting in the directory looking like a run.
+
+**Docs.** D25 records the root cause and the demonstration, D22 and D18 now point
+at it instead of claiming irreproducibility, §8.1 prints the task identity, and
+`STATUS.md` and `results/README.md` no longer tell the reader that columns cannot
+be compared across runs.
+
+---
+
+## 2026-11-28 · v0.6 — one canonical instance, and every figure traced to it
+
+**Built.** An audit of every figure the docs quote for the four-width matrix, the
+lane sweep and the schedule, re-derived from the run artifact rather than trusted
+from the prose. Two things had to become true first:
+
+1. **A canonical instance, in code.** `CANONICAL_TASK = {sequences: 3, length: 32,
+alphabet: 26, seed: 1}` → digest `f830c40c`. `surgeryStudy` and `laneSweepStudy`
+both default to it, so a lane offset and a planting are the same measurement seen
+two ways; `results/2026-11-28-run10` is the artifact that ran it.
+2. **The schedule declares its probe.** Its bill is accounting over a shape and
+reads no task; only its signal column runs a sequence, and that one is now named
+(1 × 32 of `inductionSequences`, seed 4, digest `7e6ea278`).
+
+**What the audit found, and it was not all bookkeeping.**
+
+- **The lane sweep was quoted from a different instance.** v0.4–v0.5 ran it on
+  2 × 24 tokens while the matrix ran 3 × 32, and the docs quoted those numbers as
+  if they belonged to the same study. They are the same physics — `θ·(T−1)` has `T`
+  in it — but they are not the same numbers: at 3 × 32 the first exact lane moves
+  from 8 to 16 on four hosts, the safe bound moves 0.73 → 0.98 rad, and the lowest
+  inexact cell moves 2.30 → 3.10 rad. Re-running it on the canonical instance also
+  produced a cross-check the old arrangement could not: the lane sweep's lane-0
+  column now equals the matrix's re-plant-at-0 column to the last digit on all
+  eight hosts, which is now asserted.
+- **The cache span was 73×, not 72×.** 21 KB against 1.50 MiB is 73.3×, and the
+  artifact has said so since run07. A transcription that four documents inherited.
+- **One claim did not survive.** §8.4 said Qwen "scores 63.8% at every lane it
+  has". The sweep says 63.8% at lanes 0 and 8, 96.6% at lane 16, and 100% at lanes
+  24 and 97. Corrected.
+- **Everything headline held**: 12 of 32 exact at lane R, 20 of 20 closed cells
+  recovered at the last legal lane, 0 ceilings below 100%, the four per-width
+  cache spreads, 1.27× / 1.49× / 73× on the bill, and the schedule's byte-identical
+  parameters, FLOPs and cache with +1.3% / −1.2% of residual RMS.
+
+**Guarded.** `test/figures.test.mjs` loads the newest full-matrix artifact, checks
+it ran the canonical instance, re-derives each headline count, and fails if the
+named documents stop quoting them — including a ban on `72×` outside this history.
+A doc figure that stops matching the artifact now breaks the suite instead of
+growing a footnote.
+
+### Corrections, in the order they were found
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 26 | Lane figures were quoted from the lane sweep's 2 × 24 instance while the matrix ran 3 × 32, the cache span was written as 72× when it is 73.3×, and §8.4 claimed Qwen is 63.8% "at every lane it has" | re-deriving each quoted figure from the artifact: the lane table did not match any artifact's numbers for the canonical instance, `1,572,864 / 21,504 = 73.1`, and the lane table itself contradicts the Qwen sentence | declare `CANONICAL_TASK` in code, run the lane sweep on it, re-quote every figure from the artifact, label run07's `6 × 40` table with its instance, fix §8.4, and add `test/figures.test.mjs` | run10: 12 of 32, 20 of 20, 0 ceilings below 100%, lane bracket 0.98/3.10 rad, Phi 58.6% → 100.0%, cache 21 KB → 1.50 MiB (73.3×) |
+
+---
+
+## 2026-11-28 · v0.7 — one instance for every figure, and room in the budget
+
+**Built.** Two follow-ups the v0.6 audit left on the table, both of them small and
+both of them about the same thing: a document should not be the place where a
+number is stored.
+
+1. **D18 re-quoted.** It was the last table in the docs still stated on run07's
+   `6 × 40` instance, which meant a reader comparing it to §8.1 was comparing two
+   tasks. It now reads from `results/2026-11-28-run11` on the canonical instance,
+   and every figure in `DISCOVERIES.md` is on one task. The ordering and the
+   finding are unchanged; Phi at lane 0 moves 68.7% → 58.6% with the shorter task,
+   and the softcap gap D19 measures moves 1.2 → 1.7 points. run07's originals stay
+   in its artifact, which is what an artifact is for.
+2. **Budget headroom.** The suite had reached 3.96 × 10¹⁰ of a 4.0 × 10¹⁰ per-run
+   ceiling — 1% of room. `BUDGET.maxFlopsPerRun` is now 6 × 10¹⁰, with the reason
+   written where the constant is: a guard that close to the work it guards refuses
+   the next honest experiment rather than a dishonest one. The suite now has 34%.
+   `gpuSeconds` stays 0, no other ceiling moved, and nothing about the CPU-only,
+   zero-gradient constraint changed.
+
+**A consequence worth naming.** With 6 × 10¹⁰, a full `milli` pass (4.4 × 10¹⁰)
+would now fit; before, the guard refused it and that refusal is where the figure
+came from. It is still not run, and `results/README.md` now says why: every number
+the docs quote is `nano` (with `micro` for the schedule), so a `milli` matrix is a
+separate dated run and not a bigger one.
+
+### Corrections, in the order they were found
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 27 | D18's table was still the `6 × 40` instance while every other figure had moved to the canonical `3 × 32` | a reader following §8.1's table into D18 met 68.7% where the sweep says 58.6% — the exact confusion that produced the v0.5 "drift" | re-quote D18 (and D19's gap) from `run11`, keep run07's originals in the artifact and name them in the pointer | run11: Qwen 63.8 / Llama 81.0 / Phi 58.6 / Gemma 46.6 / gpt-oss 81.0, every ceiling 100.0% |
+| 28 | The per-run FLOP ceiling was 4 × 10¹⁰ and the suite spent 3.96 × 10¹⁰ of it | 1% of headroom: the next honest measurement would have been refused by the guard, not by the hardware | raise `maxFlopsPerRun` to 6 × 10¹⁰ with the reason recorded beside the constant, and keep every other ceiling where it was | run11: 3.964 × 10¹⁰ of 6 × 10¹⁰, 229 measures, 0 refusals, 0 GPU seconds |
+
+**Preserved from v0.4, which is where this was written** (v0.7's insertion put it
+here; correction 29). The absolute lane-0 scores moved between run07 and run08
+(Qwen 65.6 → 63.8, Llama 77.3 → 81.0, Phi 68.7 → 58.6, Gemma 49.7 → 46.6) and v0.4
+recorded the cause as unidentified. It was identified next pass and it was not
+nondeterminism: run07 scored 6 × 40-token sequences and run08 scored 3 × 32-token
+ones (correction 24). The paragraph also said the next study would need "a decision
+about the cap rather than a bigger study": that decision was made in v0.7
+(correction 28) and spent in v0.8.
+
+---
+
+## 2026-11-28 · v0.8 — the third size class, run rather than described
+
+**Built.** `milli` (d = 320) is now a dated run (`results/2026-11-28-run12`), not a
+row in an accounting table. Three things had to be true for it to mean anything:
+
+1. **The same machinery.** The size class is not a script. `runAll('milli')` runs
+the studies `nano` runs, and `sizeClassStudy` calls the *same* `surgeryStudy` with
+one width — the class's own `dModel` — so the eight hosts, the canonical task and
+the five plantings are measured by the function the 12-of-32 claim comes from. The
+result is in the artifact as its own section, rendered from its own rows (D27).
+2. **A grid that fits, declared.** A full-grid `milli` pass does not fit and was
+refused in this pass's first attempt: the guard stopped it at 6.106 × 10¹⁰ during
+its *second* section. So `PRESET_GRID.milli` declares what the class gives up
+(induction 24 → 2 sequences, retrieval 20 → 6 cases and 4 → 2 pair counts,
+arbitration 12 → 2 cases, depth 8 → 2 sequences, motifs 8 × 96 → 2 × 32 — the
+last one because `motifs:2` at 8 × 96 is 9.17 × 10⁹ FLOP, over the *per-forward*
+ceiling of 6 × 10⁹). `nano` and `micro` keep `{}`, so no earlier artifact's shape
+changed. The artifact prints the grid it ran under.
+3. **Under the ceiling, with room.** 4.571 × 10¹⁰ of 6 × 10¹⁰ = **76.2%**, 251
+measures, 0 refusals, 0 GPU seconds, RSS 243 MiB. The verdicts did not move for it:
+every accuracy object at 320 is byte-identical to 384's.
+
+**What the class bought.** A fifth width for the matrix at no extra design work, a
+bill that does not scale by a single factor (cache spread 73.3× → **88.4×**; MOSAIC
+43,776 B → 1,310,208 B at 8k for 10.5× the parameters), and the finding that the
+partial depth and retrieval rows move with the *grid*, not with the width — stated
+as unseparated rather than claimed either way.
+
+### Corrections, in the order they were found
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 29 | v0.7's insertion split v0.6's section and left v0.4's closing paragraph at the end of the file, still saying the suite "now spends 3.61 × 10¹⁰ of the 4.0 × 10¹⁰ per-run ceiling" after the paragraph that raised it | reading the file top to bottom: a v0.7 entry was followed by a stale v0.4 sentence about a ceiling v0.7 had already changed | retitle the paragraph as v0.4's, keep its history, and point its cap sentence at correction 28 | the file ends at v0.8 with one dated section per pass |
+| 30 | `results/README.md` said a `milli` matrix "is not part of the suite ... what keeps it out is documentation, not the guard" | true when v0.7 wrote it and false as of this pass, which runs it: the sentence would have told a reader the opposite of what `run12` did | the row now points at `run12` and the paragraph explains the reduced grid instead | run12: preset `milli`, 251 measures, 4.571 × 10¹⁰ of 6 × 10¹⁰ |
+| 31 | "`milli` needs 4.4 × 10¹⁰ FLOP" — the figure `results/README.md` and `BENCHMARKS.md` carried | the guard refused the first full-grid attempt at 6.106 × 10¹⁰ while it was still in its *second* section, so the estimate was low by more than 2× (the studies it never reached add ~5 × 10¹⁰ more) | delete the estimate, state the measured refusal and the declared grid that replaced it | refusal message: `arbitration:policy:out-of-window: the run's total would reach 6.106e+10 FLOP, over the ceiling of 6.0e+10` |
+
+---
+
+## 2026-11-28 · v0.9 — the third class, and the axis written down once
+
+**Built.** `micro` (d = 160) is a dated run — `results/2026-11-28-run18`, produced by
+`runAll('micro')`, the same `surgeryStudy` and the same canonical task as the other
+two — and the size axis is a generated page rather than a paragraph: `src/sizes.mjs`
+reads the newest full artifact of each class and writes `docs/SIZES.md`, with
+`--check` and `test/sizes.test.mjs` so the page cannot drift from the artifacts. Three
+decisions had to be made, and each of them is recorded where it lives:
+
+1. **`micro`'s grid.** Its full grid fits — 5.873 × 10¹⁰, 97.9% of the ceiling — and
+   was reduced anyway, to 4.488 × 10¹⁰ (74.8%). A class that leaves 2% of the ceiling
+   is one whose next honest measurement the guard refuses, which is the defect v0.7
+   existed to fix. Declared in `PRESET_GRID.micro`: induction 24 → 10 sequences,
+   retrieval 20 → 10 cases, arbitration 12 → 6, motifs 8 → 4; depth stays full at 8.
+2. **The effective grid.** `BASE_GRID` now names the default, and every artifact
+   records both `declared` and `effective`, so "default" is never a case count nobody
+   can check. The page prints the effective one; the test asserts it equals what the
+   studies ran.
+3. **The axis's honest shape.** On one digest, the lane verdicts hold at 96, 160, 320
+   and 384; the bill moves by 10.49× / 29.93× / 40.91× for a 3.33× wider stream; the
+   tiling regime changes at every class; and the two rows that move across classes
+   (depth's partial rows, the window-of-8 retrieval row) are labelled as grid effects
+   rather than size effects (D28).
+
+**What the pass retired.** The claim, implicit in `results/README.md`, that `micro`'s
+figures were already representative: they came from `run39`, whose surgery section
+predated the four-width sweep and whose harness predated the class study. `run18`
+replaces them, and `run39` now says so.
+
+### Corrections, in the order they were found
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 32 | The docs stated the suite's cost as 3.96 × 10¹⁰ FLOP in 229 measurements | that was `run11`'s figure; adding the class study to `runAll` made every run 261 measurements and 4.014 × 10¹⁰ at `nano`, so a reader comparing a quoted cost to an artifact would have found neither | the per-class figures are now quoted per class, from each class's artifact | `nano` 4.014e10 / 261, `micro` 4.488e10 / 261, `milli` 4.571e10 / 251 |
+| 33 | `results/README.md` listed `run39` as the current `micro` run | its surgery section predates the sweep and its harness predates the class study, so its micro numbers were not this harness's numbers | `run39` is marked superseded by `run18`, and D28 says which claim it retires | `run18`: preset `micro`, d = 160, digest `f830c40c`, 261 measures |
+| 34 | The first class passes (`run13`/`run14`) recorded the *declared* grid but not the effective one, so a milli figure's case counts were only inferable from `BASE_GRID` | reading a run13 artifact: `grid.declared` was `{}` for nano, and nothing said what `{}` meant in case counts | `BASE_GRID` + `grid.effective` in every artifact; `run15`/`run16`/`run17`/`run18` re-run under it, and `test/sizes.test.mjs` fails if a class's declared grid and its studies disagree | every current artifact prints its effective grid: `{"induction":{"sequences":…},"retrieval":{"cases":…},…}` |
+
+---
+
+## 2026-11-28 · v0.10 — one grid for all three classes
+
+**Built.** The size axis is now measured at a single grid. `MATCHED_GRID` in
+`src/bench/suite.mjs` is executed by all three classes — induction 2 sequences and 2
+trap cases, retrieval 6 cases over 2 pair counts, arbitration 2 cases, depth 2
+sequences, motifs 2 × 32 — and every artifact records it twice, `declared` and
+`effective`, so the declaration and the studies can be compared. Three dated runs,
+251 measures each, canonical instance `f830c40c`:
+
+| class | run | d | spend | share of 6 × 10¹⁰ |
+| --- | --- | --- | --- | --- |
+| `nano` | `run19` | 96 | 3.131 × 10¹⁰ | 52.2% |
+| `micro` | `run20` | 160 | 3.393 × 10¹⁰ | 56.5% |
+| `milli` | `run21` (current) | 320 | 4.571 × 10¹⁰ | 76.2% |
+
+`milli` sets the grid because it is the binding class: it carries the same
+preset-independent sections as the others at 11× the per-token cost, so only the thin
+grid keeps it under the 80% line. `nano` pays 52.2% for the same case counts. Nothing
+was raised, exempted or special-cased: `gpuSeconds` is 0, the ceilings are untouched,
+and no class ran a wider grid than another.
+
+**What the matched grid found.** With case counts held equal, **no study row moves
+with width**: the induction organ table, the frequency trap, exact depth, motif
+composition, arbitration and retrieval are identical at 96, 160 and 320, and the
+lane verdicts are identical at those widths and at the 384 canvas (D29). The three
+rows v0.9 published as "moves with width" were the grid, not the width.
+
+`docs/SIZES.md` now computes that retirement itself: it loads the per-class-grid
+artifacts (`SUPERSEDED_GRID_RUNS`), re-derives the three rows from both artifact
+sets, and labels them grid artefacts only when the prior values differ and the
+matched values agree. It also refuses to render across differing task digests *or*
+differing grids.
+
+### Corrections, in the order they were found
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 35 | v0.9 attributed three rows to width — depth's forgetting row (12.6 / 12.6 → 10.5%), depth's neutral row (2.8 / 2.8 → 1.2%) and the window-of-8 retrieval row (50 / 30 / 33%) — and called them "unseparated" | the per-class grids ran 8 / 8 / 2 depth sequences and 20 / 10 / 6 retrieval cases, so the difference tracked the grid, not the width; the matched grid returns 10.5%, 1.2% and 33.3% at all three widths | run all three classes on one declared grid and relabel those rows as grid artefacts, computed from both artifact sets rather than asserted | `run19`/`run20`/`run21`: depth 100.0 / 10.5 / 1.2 and W=8@6 33.3% at 96, 160 and 320 |
+| 36 | v0.9 let `nano` keep the full 24-sequence grid while the larger classes ran thinner ones, so the axis compared evidence of different depth | reading `PRESET_GRID`: `nano: {}`, `micro` four overrides, `milli` five — three classes, three grids | one `MATCHED_GRID` for all three, with `nano`'s full grid preserved in `run15` and its give-ups stated in the artifact and in `SIZES.md` | `run19`/`run20`/`run21` all record `{"induction":{"sequences":2,…},"depth":{"sequences":2},…}` as both declared and effective |

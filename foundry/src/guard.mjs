@@ -24,8 +24,17 @@ export const BUDGET = Object.freeze({
   gpuSeconds: 0,
   /** Largest single forward pass, in floating-point operations. */
   maxFlopsPerForward: 6e9,
-  /** Largest total for one benchmarking process. */
-  maxFlopsPerRun: 4e10,
+  /**
+   * Largest total for one benchmarking process.
+   *
+   * Raised from 4e10 in v0.7, deliberately and for one reason: the suite grew
+   * to 3.96e10 when the lane sweep moved onto the canonical 3 × 32 instance, which
+   * left 1% of headroom — a guard that close to the work it guards refuses the
+   * next honest experiment rather than a dishonest one. 6e10 gives the suite 34%
+   * of room. The other ceilings are unchanged, `gpuSeconds` is still 0, and this
+   * is a CPU budget: no accelerator, no gradient, no checkpoint (correction 28).
+   */
+  maxFlopsPerRun: 6e10,
   /** Largest wall-clock time for one measurement, in seconds. */
   maxSecondsPerMeasurement: 120,
   /** Largest resident set the process may reach, in MiB. */
@@ -50,7 +59,7 @@ export function assertCpuOnly() {
   return true
 }
 
-const ledger = { flops: 0, measurements: 0, refusals: [] }
+const ledger = { flops: 0, measurements: 0, refusals: [], reuses: 0, flopsReused: 0 }
 
 /** Refuse a config that is too large, before running it. */
 export function checkForward(flops, label = 'forward') {
@@ -72,6 +81,20 @@ export function checkForward(flops, label = 'forward') {
   return flops
 }
 
+/**
+ * Record work that was *not* done, because a cell resumed from a shared prefix.
+ *
+ * This is not a discount on the bill: `flops` keeps counting only the arithmetic
+ * that ran, and this counts the arithmetic that would have run. The two together
+ * are what a run without the shared prefix would have spent, so a reader can see
+ * the saving as a number rather than a claim (correction 37).
+ */
+export function creditReuse(label, flops) {
+  ledger.reuses += 1
+  ledger.flopsReused += flops
+  return flops
+}
+
 /** Record work that was actually done, and time it. */
 export function measure(label, flops, fn) {
   checkForward(flops, label)
@@ -90,6 +113,7 @@ export function ledgerSnapshot() {
   return {
     ...ledger,
     refusals: ledger.refusals.slice(),
+    avoided: { reuses: ledger.reuses, flops: ledger.flopsReused },
     rssMb: Math.round(process.memoryUsage().rss / 1048576),
     budget: BUDGET,
   }

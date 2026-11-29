@@ -41,9 +41,9 @@ append-only: a run that is later contradicted stays visible.
 | --- | --- | --- |
 | GPU seconds | **0** | the run aborts if `CUDA_VISIBLE_DEVICES` or its peers expose an accelerator |
 | FLOPs per forward | 6 × 10⁹ | a config that would exceed it is refused *before* the arithmetic |
-| FLOPs per run | 4 × 10¹⁰ | the whole suite uses 1.27 × 10¹⁰ in 59 measurements |
+| FLOPs per run | 6 × 10¹⁰ | `nano` uses 4.01 × 10¹⁰ in 261 measurements, `micro` 4.49 × 10¹⁰ in 261, `milli` 4.57 × 10¹⁰ in 251 — 67%, 75% and 76% of the ceiling. Raised from 4 × 10¹⁰ in v0.7 (correction 28) |
 | Wall clock per measurement | 120 s | a measurement that slow is a bug |
-| RSS | 1200 MiB | this laptop runs other things; the suite peaks at 72 MiB |
+| RSS | 1200 MiB | this laptop runs other things; the suite reports 216–302 MiB across the last two runs (measured and recorded, not enforced) |
 
 A refusal is recorded with the number that caused it, so "the budget stopped me"
 is a fact in the results file rather than a guess in a chat.
@@ -52,7 +52,8 @@ is a fact in the results file rather than a guess in a chat.
 
 ## Task 1 · Induction
 
-**Data.** 24 sequences × 96 tokens from a deterministic automaton: a random
+**Data.** 24 sequences × 96 tokens from a deterministic automaton (the default
+`BASE_GRID`; every dated artifact runs the matched grid, 2 sequences — Task 10): a random
 *derangement* of 26 letters, so the token after any occurrence of `x` is always
 `f(x)`, and the walk has no fixed point to collapse into.
 
@@ -87,7 +88,8 @@ recent — which is task 6.
 ## Task 3 · Retrieval by distance
 
 **Data.** Unique key→value lists, keys and values from disjoint halves of the
-alphabet so a query key occurs exactly once, query last; 20 cases per size.
+alphabet so a query key occurs exactly once, query last; 20 cases per size on the
+default grid, 6 cases over 2 pair counts on the matched grid.
 
 **Prediction.** The value. **Rule.** The follower of the query key. **Chance.**
 1/13.
@@ -102,7 +104,8 @@ Both would need a corpus, which would confound the architecture with the data.
 
 ## Task 4 · Exact depth
 
-**Data.** 8 sequences × 128 parentheses, biased open so the depth wanders rather
+**Data.** 8 sequences × 128 parentheses on the default grid (2 at the matched grid),
+biased open so the depth wanders rather
 than hovering at zero.
 
 **Prediction.** The depth read by a fixed probe on the depth register, rounded.
@@ -281,7 +284,7 @@ the bucket removes. On this plant a token is cost an answer exactly when that
 assignment went, and the identity — accuracy is one minus this rate at every factor
 and rule, with no token that keeps its heavy assignment wrong — is checked by
 replaying every row inside the forward pass in the test file rather than by
-replaying it here. 59 measurements in the run.
+replaying it here. This study's run has 82 measurements in it.
 
 | Factor | Rule | Answers lost | Served FLOPs / dense | Peak per-expert bucket |
 | --- | --- | --- | --- | --- |
@@ -406,6 +409,143 @@ share-based arbitration and is stated as such in `ARCHITECTURE.md` §5.
 
 ---
 
+## Task 7 · Depth: the same motif, stacked
+
+**What it asks.** The three-width sweep (below) answers "does a constructed
+circuit improve with width?" and gets no. It cannot answer "does it survive
+being stacked?", because every preset is a different width as well as a different
+depth. This study holds the width fixed at `nano` and stacks the motif 1, 2 and 3
+times, with each motif's mixture present and neutral — a stack that skips its
+mixture is a cheaper model, and the table would then be measuring the cheaper one.
+
+**Task.** The automaton of Task 1, unchanged: 8 sequences × 96 tokens on the default
+grid (2 × 32 at the matched grid), rule oracle 100%, chance 3.8%.
+
+| Motifs | Blocks | Params (held / non-zero) | Accuracy | Rule oracle | Cache @512 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2 | 93,060 / 1,108 | 100.0% | 100.0% | 43 KB |
+| 2 | 6 | 727,760 / 2,250 | 100.0% | 100.0% | 86 KB |
+| 3 | 9 | 1,085,496 / 3,296 | 100.0% | 100.0% | 128 KB |
+
+**What it can show.** That the register map survives depth: a second motif's query
+reads the same named block the embedding wrote, so the second circuit is the first
+one again and the answer register only doubles in gain. And what depth costs: one
+window per motif, linear in the cache — 43 → 86 → 128 KB.
+
+**What it cannot show.** That a *trained* stack would keep its registers separable.
+Nothing here is trained, and a constructed circuit that repeats itself exactly is
+the easiest case a depth test can be given. The parameter jump (93k → 728k) is
+mostly the two neutral mixtures, which cost and do nothing: it is the price of
+measuring the architecture's motif rather than a cheaper stack.
+
+---
+
+## Task 8 · The surgery: one circuit, eight family geometries, four widths
+
+**What it asks.** The request was to combine the advantages of different open-weight
+families by surgery. This task asks the only question that can be answered without
+their weights: **which interface refuses a transplanted circuit, and which is free?**
+
+**Method.** Eight hosts — the six families whose mechanism is in the stack, plus
+a bracket pair either side of the 31-lane threshold (StableLM leaves 32 lanes
+outside its rotation, InternLM 30) — at **four residual widths: 128, 200, 384 and
+512**. Each carries one family's published geometry: head width, query/KV group,
+window, logit cap, sink, and positional rotation. The head count is derived from
+the width (`heads = round(width / headDim)`), which is what a family does when it
+scales; 200 is deliberately not a multiple of any head width, so the head set
+over- or under-covers the stream and the projection is not square. The donor is
+the induction circuit in MOSAIC's geometry, planted five ways: a lane-aligned
+**copy**; a **re-plant** at lane 0; a re-plant at lane `rotaryDim`; a re-plant at
+the **best** lane the head offers (`headDim − 31` when there is no unrotated one);
+and a **ceiling** with the rotation off. The task is the automaton, 3 × 32 tokens.
+
+Eight hosts at 384, for continuity with run07 (the full 32-row table is in
+`results/2026-11-28-run21.md`, which ran the canonical instance `3 × 32`,
+digest `f830c40c`, at the `milli` size class):
+
+| Host | head | q/kv | rotation | lanes left | copy | @0 | @R | @best | ceiling |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| MOSAIC | 32 | 12/3 | none | 32 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| Qwen3 | 128 | 3/1 | 128/128 | 0 | 63.8% | 63.8% | n/a | 100.0% | 100.0% |
+| Llama 3 | 64 | 6/2 | 64/64 | 0 | 81.0% | 81.0% | n/a | 100.0% | 100.0% |
+| Phi-4 | 96 | 4/4 | 48/96 | 48 | 58.6% | 58.6% | 100.0% | 100.0% | 100.0% |
+| Gemma 3 | 256 | 2/1 | 256/256 | 0 | 46.6% | 48.3% | n/a | 100.0% | 100.0% |
+| gpt-oss | 64 | 6/2 | 64/64 | 0 | 81.0% | 81.0% | n/a | 100.0% | 100.0% |
+| StableLM | 64 | 6/3 | 32/64 | 32 | 81.0% | 81.0% | 100.0% | 100.0% | 100.0% |
+| InternLM | 64 | 6/6 | 34/64 | 30 | 81.0% | 81.0% | n/a | 100.0% | 100.0% |
+
+And by width, the whole claim in four rows:
+
+| Width | exact at R | closed hosts recovered at `@best` | ceiling below 100% | cache over the eight |
+| --- | --- | --- | --- | --- |
+| 128 | 3 of 8 | 5 of 5 | none | 7 KB – 513 KB |
+| 200 | 3 of 8 | 5 of 5 | none | 14 KB – 770 KB |
+| 384 | 3 of 8 | 5 of 5 | none | 21 KB – 1.50 MiB |
+| 512 | 3 of 8 | 5 of 5 | none | 28 KB – 2.00 MiB |
+
+**What it can show.** Four things. The rotation is the only fatal interface —
+Phi's 41.4-point gap between lane 0 and lane 48 is the same weights in the same
+geometry. Every host can carry the circuit once the rotation is off, at every
+width, so width, group, window, cap and sink are not the obstacle. The residual
+width is not an input to the rule at all: the same 12 of 32 cells are exact, and
+they are the three hosts with 31 unrotated lanes. And the rule is *sufficient*,
+not necessary: all twenty closed cells recover at `@best`, which is the
+counterexample that amends §8 and D23's lane sweep (accuracy is monotone in the
+lane, and a lane whose rotation is under a radian per token works).
+
+**The bill.** Parameters 1.27× across hosts at a fixed width, FLOPs 1.49×, and
+cache **73×** at 384 (21 KB to 1.50 MiB, D20) and 4× more across widths. The bill
+is accounting over a shape, so it carries no task instance; the scores beside it
+are the canonical `3 × 32`, digest `f830c40c`.
+
+**What it cannot show.** Anything about a real checkpoint. No weight of any family
+is copied, and no host is a verified config — they are the families' *ratios*
+scaled to four widths. A copy of the donor's matrices also cannot be read as
+evidence of a mechanism transfer: the 31-lane register fits in one head, so the
+copy is one bet that one head aligns, and the table reports when that bet pays
+(D19). Every column is tagged with the task instance it was measured on —
+3 sequences × 32 tokens, digest `f830c40c` — so two runs are comparable exactly
+when those match, and `node src/bench/verify.mjs` re-runs the matrix twice to
+prove they do (D25).
+
+---
+
+## Task 9 · The width schedule: what a per-layer mixture costs
+
+**What it asks.** Of the 33 mechanisms in the family ledger, exactly one can be
+adopted without touching a register: OpenELM's different feed-forward width per
+layer. It changes `dFf`, and no register indexes `dFf`. So it is ABI-safe by
+construction — and the only question left is what it costs.
+
+**Method.** `micro` stretched to 12 blocks (four mixtures, 1,280 of total width),
+three schedules at the *same* total width: uniform, front-loaded (1.75× at the
+first mixture decaying to 0.55× at the last) and back-loaded (the mirror). Each
+model's mixture projections are filled at `1/sqrt(fan-in)`, which is what makes a
+width change a distribution change rather than a gain change. The signal measured
+is the residual RMS at every block of a real forward pass, on a declared probe:
+**1 × 32 tokens** of `inductionSequences`, alphabet 10, seed 4, digest `7e6ea278`.
+The parameters, FLOPs and cache columns are accounting over the shape and would be
+the same number on any probe.
+
+| Schedule | widths | params | FLOPs/token | cache @8k | final RMS vs uniform |
+| --- | --- | --- | --- | --- | --- |
+| uniform | 256 · 256 · 384 · 384 | 6,432,184 | 5.88 × 10⁶ | 437 KB | — |
+| front-loaded | 512 · 384 · 256 · 128 | 6,432,184 | 5.88 × 10⁶ | 437 KB | +1.3% |
+| back-loaded | 128 · 256 · 384 · 512 | 6,432,184 | 5.88 × 10⁶ | 437 KB | −1.2% |
+
+**What it can show.** That at an equal budget the schedule is free: identical
+parameters, FLOPs and cache to the byte, because a mixture's bill is linear in
+`dFf` and nothing else. The test asserts that identity exactly rather than within
+a tolerance. And that its only visible effect on the signal is 1.3% of residual
+RMS at the output (D24).
+
+**What it cannot show.** Whether the distribution is worth anything. Front-loaded
+versus back-loaded is a quality question and this foundry has no training run. The
+result is a price list with a null benefit, which is why the ledger grades the
+mechanism `adapt` and not `adopt`.
+
+---
+
 ## The ablation matrix (nano)
 
 | Variant | held params | non-zero | Accuracy | Rule | Chance |
@@ -481,7 +621,73 @@ cache column is at each rung's stated context, at 4 bytes per element.
 | The fused pair holds the same parameters as the pair in two blocks | exact | `test/circuits.test.mjs` |
 | Fused kernel row vs naive row (the CUDA algorithm) | < 1e−12 | `test/kernels.test.mjs` |
 | MoE bucket build is a partition; gather equals scatter | exact | same |
+| The fused pair's epilogue, written from the equation, vs the organ's own output | < 1e−12 | `test/transplant.test.mjs` |
+| The arbitration is invariant to a constant scaling of either vote | < 1e−12 | same |
+| A copy into the donor's own geometry is bit-identical to a re-plant there | exact | same |
+| The four-width matrix, run twice in one process with the host order reversed | identical digest `c69dc2a6`, 32 cells, all ten columns at full precision | `src/bench/verify.mjs` |
+| The same matrix in three fresh processes (natural / reversed / shuffled order) | one digest, `c69dc2a6` | same |
+| A cell re-scored in the same process | identical to the last digit | `test/reproducibility.test.mjs` |
 
 These are the tests that a GPU implementation would have to keep passing. They
 are cheap, they are exact, and they catch the class of bug that a kernel rewrite
 introduces — which is the only reason to have them before the kernel exists.
+
+---
+
+## Task 10 · The size axis: three classes of the same suite
+
+**What it measures.** Everything above, run at three residual widths — 96, 160 and
+320 — plus the surgery matrix at each class's own width. Each class is a dated run
+through the same `runAll`/`surgeryStudy` path: `node src/bench/run.mjs
+--preset=nano`, `--preset=micro`, `--preset=milli` produce `run19`, `run20` and
+`run21`. The canonical task instance is unchanged (`3 × 32`, `f830c40c`) at all
+three, which is what makes a comparison between classes a size effect rather than a
+task effect. `docs/SIZES.md` is generated from those three artifacts by
+`node src/sizes.mjs --write`; the table below is a summary of it, not a second
+source.
+
+**The grid is matched, and it is part of the measurement.** All three classes run
+one identical effective grid, `MATCHED_GRID` in `src/bench/suite.mjs` — induction
+2 sequences and 2 trap cases, retrieval 6 cases over 2 pair counts, arbitration 2
+cases, depth 2 sequences, motifs 2 × 32. It is the grid `milli` can afford, and
+`milli` sets it because it is the binding class: it carries the same
+preset-independent sections (the 32-cell surgery matrix, the lane sweep) as the
+others at 11× the per-token cost. What each class gives up for that comparability:
+`nano` 22 of its 24 induction sequences, 14 of 20 retrieval cases, 2 of 4 pair
+counts, 10 of 12 arbitration cases, 6 of 8 depth sequences and 6 × 64 of its motif
+study; `micro` 8 of 10 induction sequences, 4 of 10 retrieval cases, 4 of 6
+arbitration cases and 6 of 8 motif sequences; `milli` nothing — the shared grid is
+its own. `nano`'s full-grid numbers stay in `run15`, superseded as canonical and
+never deleted. The artifact records `declared` and `effective`; `test/sizes.test.mjs`
+fails if the three grids differ or if a class's declared grid and the studies it ran
+disagree.
+
+| | `nano` (`run19`) | `micro` (`run20`) | `milli` (`run21`) |
+| --- | --- | --- | --- |
+| residual width | 96 | 160 | 320 |
+| parameters (MOSAIC) | 93,060 (1,108 non-zero) | 247,238 (1,618) | 975,755 (2,987) |
+| decode cache at 8k | 43,776 B | 223,744 B | 1,310,208 B |
+| FLOPs per token | 4.30 × 10⁵ | 2.95 × 10⁶ | 1.76 × 10⁷ |
+| effective grid | 2 / 6 / 2 / 2 / 2 × 32 | **identical** | **identical** |
+| induction organ table | 0, 0, 0, 100 ×6 | **the same nine numbers** | **the same nine numbers** |
+| frequency trap | additive 0%, delta 100% at 4 and 8 | **identical** | **identical** |
+| exact depth | 100.0% / 10.5% / 1.2% | **identical** | **identical** |
+| motif depth 1 / 2 / 3 | 100.0% each | **identical** | **identical** |
+| the matrix at the class width | 3 of 8 exact at R, 0 ceilings below 100%, 5 of 5 recovered | **the same verdicts** | **the same verdicts** |
+| cache spread across hosts at that width | 76.0× | **106.1×** | 88.4× |
+| whole-suite spend | 3.13 × 10¹⁰ in 251 (52.2%) | 3.39 × 10¹⁰ in 251 (56.5%) | 4.57 × 10¹⁰ in 251 (76.2%) |
+
+**What it establishes.** With the case counts held equal, **no study row moves with
+width**: the induction organ table, the frequency trap, exact depth, motif
+composition, arbitration and retrieval return identical numbers at 96, 160 and 320,
+and the lane verdicts are identical at all three plus the 384 canvas (D29). What
+moves is the bill — and not by one factor, since the host cache spread is 76.0× /
+106.1× / 88.4× and not monotone in width. The three rows v0.9 published as "moves
+with width" (depth's forgetting and neutral rows, the window-of-8 retrieval row)
+are retired as grid artefacts: at a matched grid all three widths agree.
+
+**What it does not establish.** Anything about quality, and nothing about a
+*smaller* difference than the grid resolves: the matched grid is deliberately thin
+(2 induction sequences, 6 retrieval cases), so a width effect larger than the grid's
+noise is ruled out, not measured. Three classes are three points on a price curve,
+not three models that know anything.

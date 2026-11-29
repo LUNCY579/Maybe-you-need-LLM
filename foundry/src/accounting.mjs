@@ -90,8 +90,22 @@ export function flopsPerToken(model, context = 1) {
   return { rows, head, readout, total }
 }
 
-/** Cache bytes this model needs for one sequence of `context` tokens. */
-export function cacheBytes(model, context, bytesPerElement = 4) {
+/**
+ * The FLOPs of a contiguous block range, at a context, with no head and no
+ * readout.
+ *
+ * A prefix run recomputes the embed and the blocks before the cut and nothing
+ * else, so that is exactly what it must be charged for; a cell that resumes from
+ * the prefix pays the remaining blocks (plus, conservatively, the head, which the
+ * copy does not actually cost). Charging either side more than it computes would
+ * make the measurement a discount rather than a saving.
+ */
+export function flopsOfBlocks(model, context = 1, from = 0, to = model.blocks.length) {
+  const { rows } = flopsPerToken(model, context)
+  return rows.filter((r) => r.index >= from && r.index < to).reduce((n, r) => n + r.flops, 0)
+}
+
+/** Cache bytes this model needs for one sequence of `context` tokens. */export function cacheBytes(model, context, bytesPerElement = 4) {
   const rows = model.blocks.map((block, index) => ({
     index,
     organ: block.organ,
@@ -180,24 +194,45 @@ export function deriveShape(spec) {
  * organ, and a mixture of experts.
  */
 export function accountShape(input) {
-  const shape = input.dFf ? input : deriveShape(input)
+  const shape = input.dFf || input.dFfPerLayer ? input : deriveShape(input)
   const d = shape.dModel
   const layers = shape.layers
   const vocab = shape.vocab ?? V
   const motif = ['linear', 'window', 'conv', 'moe']
   const qDim = shape.heads * shape.headDim
   const kvDim = shape.kvHeads * shape.headDim
-  const perOrganParams = {
-    linear: 5 * d * d + d,
-    window: d * qDim + 2 * d * kvDim + qDim * d + (shape.latentRank ? 4 * shape.latentRank * kvDim : 0),
-    conv: 3 * d + 2 * d * d + d,
-    moe: (shape.moeExperts + 1) * 3 * d * shape.dFf + shape.moeExperts * d,
+  // A layer-wise schedule (OpenELM) gives every mixture its own width; at
+  // `dFfPerLayer` absent this is exactly the uniform shape it always was.
+  const widths = shape.dFfPerLayer ?? null
+  let moeOrdinal = 0
+  const widthOf = (organ) => (organ === 'moe' && widths ? widths[moeOrdinal++] : shape.dFf)
+  const paramsFor = (organ, dFf) => {
+    switch (organ) {
+      case 'linear':
+        return 5 * d * d + d
+      case 'window':
+        return d * qDim + 2 * d * kvDim + qDim * d + (shape.latentRank ? 4 * shape.latentRank * kvDim : 0)
+      case 'conv':
+        return 3 * d + 2 * d * d + d
+      case 'moe':
+        return (shape.moeExperts + 1) * 3 * d * dFf + shape.moeExperts * d
+      default:
+        return 0
+    }
   }
-  const perOrganFlops = {
-    linear: 2 * 4 * d * d + 8 * d * d,
-    window: 2 * (d * qDim + 2 * d * kvDim + qDim * d) + 2 * shape.heads * Math.min(shape.window, shape.contextLength) * shape.headDim,
-    conv: 2 * 3 * d + 4 * d * d,
-    moe: 2 * d * shape.moeExperts + (1 + shape.moeTopK) * 6 * d * shape.dFf,
+  const flopsFor = (organ, dFf) => {
+    switch (organ) {
+      case 'linear':
+        return 2 * 4 * d * d + 8 * d * d
+      case 'window':
+        return 2 * (d * qDim + 2 * d * kvDim + qDim * d) + 2 * shape.heads * Math.min(shape.window, shape.contextLength) * shape.headDim
+      case 'conv':
+        return 2 * 3 * d + 4 * d * d
+      case 'moe':
+        return 2 * d * shape.moeExperts + (1 + shape.moeTopK) * 6 * d * dFf
+      default:
+        return 0
+    }
   }
   let params = vocab * d + 2 * d
   let flops = 2 * vocab * d
@@ -206,15 +241,18 @@ export function accountShape(input) {
   const perLayer = { params: {}, flops: {} }
   for (let l = 0; l < layers; l++) {
     const organ = motif[l % motif.length]
-    params += perOrganParams[organ] + 2 * d
-    flops += perOrganFlops[organ]
+    const dFf = widthOf(organ)
+    const organParams = paramsFor(organ, dFf)
+    const organFlops = flopsFor(organ, dFf)
+    params += organParams + 2 * d
+    flops += organFlops
     if (organ === 'moe') {
-      const all = shape.moeExperts * 3 * d * shape.dFf
+      const all = shape.moeExperts * 3 * d * dFf
       moeParams += all
-      moeActive += shape.moeTopK * 3 * d * shape.dFf
+      moeActive += shape.moeTopK * 3 * d * dFf
     }
-    perLayer.params[organ] = (perLayer.params[organ] ?? 0) + perOrganParams[organ]
-    perLayer.flops[organ] = (perLayer.flops[organ] ?? 0) + perOrganFlops[organ]
+    perLayer.params[organ] = (perLayer.params[organ] ?? 0) + organParams
+    perLayer.flops[organ] = (perLayer.flops[organ] ?? 0) + organFlops
   }
   const storedPerToken = shape.latentRank > 0 ? 2 * shape.latentRank * 4 : 2 * kvDim * 4
   const motifs = Math.ceil(layers / motif.length)
@@ -232,6 +270,7 @@ export function accountShape(input) {
     intensity: flops / (cacheAtContext || 1),
     layers,
     dFf: shape.dFf,
+    dFfPerLayer: widths ? widths.slice() : null,
     context: shape.contextLength,
     vocab,
     perLayer,

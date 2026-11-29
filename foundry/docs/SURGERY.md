@@ -54,7 +54,7 @@ model.
 
 ---
 
-## 2. The five invariants, and what each is worth
+## 2. The six invariants, and what each is worth
 
 ### 2.1 Scale-free scores: QK-norm
 
@@ -83,6 +83,9 @@ function rather than loudness, and the emitted answer is on a known scale.
 ### 2.3 Registers outside the rotation
 
 Measured on retrieval, window 24, identical weights, only `rotaryDim` changed:
+
+Measured on the default grid (`run15`); the matched grid every class now runs carries
+the 3- and 6-pair columns only, at 83% and 50% for the rotated variant.
 
 | Variant | 3 pairs | 6 pairs | 9 pairs | 12 pairs |
 | --- | --- | --- | --- | --- |
@@ -142,6 +145,39 @@ input with a vote taken on another and call the result a decision.
 
 The *results* of the comparison are in `ARCHITECTURE.md` §5.
 
+### 2.6 A lane window outside the rotation
+
+A rotation of `R` lanes at the front of every head is a rotation of whatever sits
+there. So a register that must match a token at another position needs
+
+```
+rotaryDim + register_width ≤ headDim
+```
+
+in the *host*, not only in the donor. The register is 31 lanes, so a host needs a
+head that leaves 31 lanes unrotated; four of the six published schemes in the
+donor pool rotate the whole head and leave none (`docs/FAMILIES.md`, D18).
+
+| Host | head | rotation | lanes left | can hold the register |
+| --- | --- | --- | --- | --- |
+| MOSAIC | 32 | none | 32 | yes, by one lane |
+| Qwen3 | 128 | 128 | 0 | no |
+| Llama 3 | 64 | 64 | 0 | no |
+| Phi-4 | 96 | 48 | 48 | yes |
+| Gemma 3 | 256 | 256 | 0 | no |
+| gpt-oss | 64 | 64 | 0 | no |
+
+**Price:** one lane of head width, and the discipline of keeping the register out
+of the rotated subspace. **Benefit:** the circuit can be planted at all. Measured:
+Phi at the same geometry scores 58.6% with the register at lane 0 and 100.0% at
+lane 48 — 31.3 points for one integer.
+
+MOSAIC's own numbers show how tight the fit is: `V = 31` and `headDim = 32`, so
+the register fits with exactly one lane to spare. Two more vocabulary symbols and
+the nano geometry would stop being transplantable, which is a real constraint on
+the register map and is why `ARCHITECTURE.md` §8 states it as a rule rather than a
+property of the current vocabulary.
+
 ---
 
 ## 3. The failure log
@@ -166,14 +202,104 @@ successes is not a protocol.
 
 ---
 
-## 4. A checklist for the next organ
+## 4. Eight hosts, four widths, and five columns that mean five things
+
+The study below is `src/surgery.mjs`, run by `node src/bench/run.mjs` and recorded
+in `results/2026-11-28-run21.md`. Every host is built at each of **128, 200, 384 and
+512** dimensions: the residual width is the ABI — two models of different widths
+cannot share a register map at all, so the transplant is measured *inside* each
+width — while the head width and the query/KV group stay the family's published
+constants and the head count is derived from the width. One circuit, one task, one
+sequence set — and the task is named, not assumed: **3 sequences × 32 tokens,
+alphabet 26, seed 1, digest `f830c40c`**, printed above the table in the run
+artifact. A cell is a pure function of (host, width, planting, task, seed):
+`node src/bench/verify.mjs` runs the matrix twice with the host order reversed and
+compares every column at full precision (D25).
+
+**And at each class's own width.** The sweep is preset-independent by construction:
+it builds its own hosts, which is why the same four widths appear in every run. Each
+class's run adds the same study once more at that class's own width — 96, 160 and
+320 — with the eight hosts, the same canonical task and digest and the same five
+plantings. The lane verdicts are the 384 column to the last digit at all three
+widths (D27, D28; `docs/SIZES.md`), while the bill moves: the cache at 512 tokens
+spans 6,912 B to 525,056 B at 96 (**76.0×**), 7,424 B to 787,712 B at 160
+(**106.1×**) and 14,848 B to 1,313,280 B at 320 (**88.4×**), against 73.3× at 384.
+That is what a size class buys this study: another width for free, and a bill that
+is not a scalar multiple of any other class's.
+
+| Host | head | q/kv @384 | rotation | lanes | copy | @0 | @R | @best | ceiling |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| MOSAIC | 32 | 12/3 | none | 32 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% |
+| Qwen3 | 128 | 3/1 | 128/128 | 0 | 63.8% | 63.8% | n/a | 100.0% | 100.0% |
+| Llama 3 | 64 | 6/2 | 64/64 | 0 | 81.0% | 81.0% | n/a | 100.0% | 100.0% |
+| Phi-4 | 96 | 4/4 | 48/96 | 48 | 58.6% | 58.6% | 100.0% | 100.0% | 100.0% |
+| Gemma 3 | 256 | 2/1 | 256/256 | 0 | 46.6% | 48.3% | n/a | 100.0% | 100.0% |
+| gpt-oss | 64 | 6/2 | 64/64 | 0 | 81.0% | 81.0% | n/a | 100.0% | 100.0% |
+| StableLM | 64 | 6/3 | 32/64 | 32 | 81.0% | 81.0% | 100.0% | 100.0% | 100.0% |
+| InternLM | 64 | 6/6 | 34/64 | 30 | 81.0% | 81.0% | n/a | 100.0% | 100.0% |
+
+- **copy** — the donor's matrices resliced lane by lane, output column included
+  as it was. A shape operation with no knowledge of the circuit.
+- **re-plant @0** — the same circuit written again in the host's geometry, with
+  the register at lane 0. Same geometry as the copy, so any difference between
+  these two columns is the copy's fault and nothing else's.
+- **re-plant @R** — the same circuit at lane `rotaryDim`. This is the protocol's
+  step 5 applied to the host, and the only column that is exact on a *rotated*
+  host that also satisfies the rule.
+- **re-plant @best** — at the last legal lane (`headDim − 31`) when the head has
+  no unrotated window. It overlaps the rotation on purpose: it is the measurement
+  that turned "structurally closed" into "outside the guarantee".
+- **ceiling** — the same host with its rotation off. Not a proposal; a control.
+  It separates "this head is too narrow" from "this head is rotated", and it is
+  100.0% on all eight, at all four widths.
+
+**What the table says in one sentence:** a transplant is refused by the host's
+positional scheme, not by its width, its group, its window, its cap or its sink —
+and a copy is not a transplant, because the register fits in one head and one head
+is one bet (D19).
+
+**By width** — the whole claim in four rows (`ARCHITECTURE.md` §8.1):
+
+| Width | exact at R | closed hosts recovered at `@best` | ceiling below 100% | cache over the eight |
+| --- | --- | --- | --- | --- |
+| 128 | 3 of 8 | 5 of 5 | none | 7 KB – 513 KB |
+| 200 | 3 of 8 | 5 of 5 | none | 14 KB – 770 KB |
+| 384 | 3 of 8 | 5 of 5 | none | 21 KB – 1.50 MiB |
+| 512 | 3 of 8 | 5 of 5 | none | 28 KB – 2.00 MiB |
+
+The same twelve host-width cells are exact, and they are the three hosts whose
+head leaves 31 unrotated lanes. Width 200 — the one no head width divides — adds
+no cell to the failure column: a partial head at the end of the stream is one more
+place the answer is written, not a different place for the register to sit.
+
+**The bill, at 384** (accounting over the ceiling model, context 512):
+
+| Host | params | FLOPs / token | cache @512 |
+| --- | --- | --- | --- |
+| MOSAIC | 826,092 | 1.67 × 10⁶ | 21 KB |
+| Qwen3 | 850,691 | 2.09 × 10⁶ | 515 KB |
+| Llama 3 | 850,694 | 2.09 × 10⁶ | 515 KB |
+| Phi-4 | 1,047,556 | 2.48 × 10⁶ | 1.50 MiB |
+| Gemma 3 | 1,047,554 | 2.22 × 10⁶ | 259 KB |
+| gpt-oss | 850,694 | 2.09 × 10⁶ | 515 KB |
+| StableLM | 899,910 | 2.19 × 10⁶ | 771 KB |
+| InternLM | 1,047,558 | 2.48 × 10⁶ | 1.50 MiB |
+
+At one width the parameters move 1.27×, the FLOPs 1.49× and the cache 73× (D20).
+The geometry a family chooses is nearly free in compute and nearly everything in
+decode memory. Across widths the cache grows 4× — geometry again, not the rule.
+
+---
+
+## 5. A checklist for the next organ
 
 - [ ] The mechanism is stated as reads → writes → cost.
 - [ ] Parameters, FLOPs/token and cache/token are in `accounting.mjs`, and the
       cache is scaled by what the organ *spans*, not by the context.
 - [ ] It reads named registers, not the whole stream.
 - [ ] Its scores and values are normalised at the interface.
-- [ ] Its registers are outside the rotated subspace, or `rotaryDim = 0`.
+- [ ] Its registers are outside the rotated subspace, or `rotaryDim = 0` — and
+      the lane window is counted: `rotaryDim + width ≤ headDim`, in the host too.
 - [ ] A neutral version exists with the same shapes.
 - [ ] If it is fused with another organ, both read the same input, and the
       fused block holds exactly the parameters of the separate ones.

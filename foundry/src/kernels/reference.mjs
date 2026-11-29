@@ -77,6 +77,51 @@ export function moeBuckets(assignments, gates, experts) {
   return { counts, offsets, buckets }
 }
 
+/**
+ * The fused pair's epilogue, as the Triton kernel writes it: two votes over the
+ * same answer register, a share for each, one sigmoid, and a mix that is
+ * normalised to top-1 mass 1 before it is written back.
+ *
+ * This is deliberately a second implementation of the arithmetic in
+ * `organs/hybrid.mjs` rather than a call into it. A kernel reference that
+ * imported the organ would check nothing: the point is that the formula can be
+ * written from the equation and land on the organ's output to the last bit, and
+ * the test asserts exactly that on the planted pair.
+ */
+export function pairFusedEpilogue(voteWindow, voteLinear, T, d, register, beta) {
+  const start = register.answer
+  const end = start + register.tokenWidth
+  const out = new Float64Array(T * d)
+  const alpha = new Float64Array(T)
+
+  const peak = (v, base) => {
+    let max = 0
+    let total = 0
+    for (let i = start; i < end; i++) {
+      const x = v[base + i]
+      if (x > max) max = x
+      if (x > 0) total += x
+    }
+    return { max, share: total > 0 ? max / total : 0 }
+  }
+
+  for (let t = 0; t < T; t++) {
+    const base = t * d
+    const pw = peak(voteWindow, base)
+    const pl = peak(voteLinear, base)
+    const a = 1 / (1 + Math.exp(-(beta * (pw.share - pl.share))))
+    alpha[t] = a
+    // Outside the answer register the two votes are mixed as they are; inside
+    // it, each is divided by its own peak first, so neither organ's gain can
+    // decide the answer.
+    for (let j = 0; j < d; j++) out[base + j] = a * voteWindow[base + j] + (1 - a) * voteLinear[base + j]
+    const kw = pw.max > 0 ? a / pw.max : 0
+    const kl = pl.max > 0 ? (1 - a) / pl.max : 0
+    for (let j = start; j < end; j++) out[base + j] = kw * voteWindow[base + j] + kl * voteLinear[base + j]
+  }
+  return { out, alpha }
+}
+
 /** A dense gather of the same dispatch, to compare the bucketed form against. */
 export function moeGather(assignments, gates, expertOutputs) {
   const n = assignments.length

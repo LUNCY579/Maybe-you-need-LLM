@@ -74,11 +74,16 @@ export function distanceBucket(distance) {
  * of the current token. Bucketed by the distance to that occurrence, because
  * the whole claim about a decaying accumulator is a claim about distance.
  */
-export function evaluateInduction(model, sequences, alphabet = 10) {
+export function evaluateInduction(model, sequences, alphabet = 10, options = {}) {
   const buckets = new Map()
   const rows = []
-  for (const tokens of sequences) {
-    const { logits } = run(model, tokens)
+  // `options.prefix[i]` is the residual stream after the first block for sequence
+  // `i`, computed once by the caller and shared by every cell with the same
+  // prefix weights. Absent, this is the plain full pass.
+  const prefix = options.prefix ?? null
+  for (let s = 0; s < sequences.length; s++) {
+    const tokens = sequences[s]
+    const { logits } = run(model, tokens, undefined, prefix ? prefix[s] : null)
     for (let i = 1; i < tokens.length - 1; i++) {
       let previous = -1
       for (let j = i - 1; j >= 0; j--) {

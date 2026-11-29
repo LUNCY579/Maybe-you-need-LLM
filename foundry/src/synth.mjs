@@ -188,6 +188,7 @@ function readoutAnswerToToken(d, register, gain) {
 export function buildInductionModel({
   presetName = 'nano',
   organs = ['conv', 'linear', 'window'],
+  motifs = 1,
   decay = 0.97,
   gain = 32,
   delta = true,
@@ -207,12 +208,21 @@ export function buildInductionModel({
   const d = cfg.dModel
   const blocks = []
   const has = (name) => organs.includes(name)
-  blocks.push(has('conv') ? shiftBlock(cfg, register) : neutralBlock(cfg, 'conv'))
-  if (has('hybrid')) {
-    blocks.push(retrievalPair(cfg, register, { mode, beta, decay, gain, delta, windowGain, linearGain }))
-  } else {
-    blocks.push(has('linear') ? inductionLinear(cfg, register, { decay, gain, delta }) : neutralBlock(cfg, 'linear'))
-    blocks.push(has('window') ? inductionWindow(cfg, register, { gain }) : neutralBlock(cfg, 'window'))
+  // A motif is `shift → pair → mixture`. `motifs > 1` stacks whole motifs, with
+  // the mixture present and neutral between them, so the depth study measures
+  // the same circuits at a depth the presets cannot express (the presets are one
+  // to three motifs; this is *the same* preset at 1, 2 and 3, which isolates
+  // depth from width). At `motifs = 1` the block list is exactly what it was
+  // before this option existed, so every measurement taken earlier still holds.
+  for (let m = 0; m < motifs; m++) {
+    blocks.push(has('conv') ? shiftBlock(cfg, register) : neutralBlock(cfg, 'conv'))
+    if (has('hybrid')) {
+      blocks.push(retrievalPair(cfg, register, { mode, beta, decay, gain, delta, windowGain, linearGain }))
+    } else {
+      blocks.push(has('linear') ? inductionLinear(cfg, register, { decay, gain, delta }) : neutralBlock(cfg, 'linear'))
+      blocks.push(has('window') ? inductionWindow(cfg, register, { gain }) : neutralBlock(cfg, 'window'))
+    }
+    if (motifs > 1) blocks.push(neutralBlock(cfg, 'moe'))
   }
   return makeModel({
     cfg,
@@ -241,7 +251,7 @@ export function buildDepthModel({ presetName = 'nano', organs = ['linear'], gate
  * it carries, which would make "the untrained model does nothing" a claim about
  * the draw rather than about the architecture.
  */
-function randomise(value, rng) {
+function randomise(value, rng, options = {}) {
   if (!value || typeof value !== 'object') return
   if (value.data && value.rows === value.cols) {
     const Q = orthogonal(value.rows, rng, Math.max(2, Math.floor(value.rows / 4)))
@@ -249,9 +259,18 @@ function randomise(value, rng) {
     for (let i = 0; i < Q.data.length; i++) value.data[i] = Q.data[i] * scale
     return
   }
+  // A rectangular operator — the mixture's projections — has no orthogonal
+  // square to reuse. `randomiseRect` fills it at `1/sqrt(fan-in)`, which is the
+  // init that keeps a layer's output variance at 1 for any inner width; without
+  // it the mixture stays all zeros and a width schedule would measure nothing.
+  if (options.rect && value.data && typeof value.rows === 'number' && typeof value.cols === 'number') {
+    const fanIn = 1 / Math.sqrt(value.cols)
+    for (let i = 0; i < value.data.length; i++) value.data[i] = randn(rng) * fanIn
+    return
+  }
   if (value instanceof Float64Array) return
   if (Array.isArray(value)) {
-    for (const item of value) randomise(item, rng)
+    for (const item of value) randomise(item, rng, options)
     return
   }
   for (const [key, child] of Object.entries(value)) {
@@ -259,7 +278,7 @@ function randomise(value, rng) {
       child.fill(key === 'sinkLogit' ? -6 : 0)
       continue
     }
-    randomise(child, rng)
+    randomise(child, rng, options)
   }
 }
 
@@ -270,17 +289,23 @@ function randomise(value, rng) {
  * measured on — it is the motif stack with no capability, which is the honest
  * baseline for "what does the architecture alone do".
  */
-export function buildSpectralModel({ presetName = 'nano', seed = 7 } = {}) {
-  const cfg = { ...preset(presetName) }
+export function buildSpectralModel({ presetName = 'nano', seed = 7, dFfPerLayer = null, layers = null, randomiseRect = false } = {}) {
+  const cfg = { ...preset(presetName), ...(layers ? { layers } : {}) }
   if (cfg.layers % MOTIF.length !== 0) {
     throw new Error(`${cfg.layers} layers is not a whole number of ${MOTIF.length}-stage motifs`)
   }
   const d = cfg.dModel
   const rng = streamFor(seed, 99)
   const blocks = []
+  let mixture = 0
   for (let l = 0; l < cfg.layers; l++) {
-    const block = neutralBlock(cfg, MOTIF[l % MOTIF.length])
-    randomise(block.W, rng)
+    const organ = MOTIF[l % MOTIF.length]
+    // A layer-wise width schedule (OpenELM) changes only the mixture's inner
+    // width. Every other organ's shape is a function of `dModel`, which the
+    // register map fixes, so this is the one width that can vary per layer.
+    const dFf = organ === 'moe' && dFfPerLayer ? dFfPerLayer[mixture++] : cfg.dFf
+    const block = organ === 'moe' ? { organ, W: neutralMoe(cfg, d, dFf, cfg.moeExperts), normGain: ones(d) } : neutralBlock(cfg, organ)
+    randomise(block.W, rng, { rect: randomiseRect })
     blocks.push(block)
   }
   const E = matrix(V, d)

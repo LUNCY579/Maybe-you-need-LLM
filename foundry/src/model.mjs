@@ -194,21 +194,30 @@ function organForward(block, h, T, d, cfg, cache, register) {
  * a prefill. Both take this same path, which is the only honest way to claim
  * that a cached decode equals a full pass.
  */
-export function run(model, tokens, caches) {
+export function run(model, tokens, caches, prefix = null) {
   const { cfg, register } = model
   const d = cfg.dModel
   const T = tokens.length
-  const x = new Float64Array(T * d)
-  for (let t = 0; t < T; t++) {
-    const row = tokens[t]
-    const base = row * d
-    for (let j = 0; j < d; j++) x[t * d + j] = model.embed.data[base + j]
-    x[t * d + register.bias] = 1
+  // `prefix`, when given, is the residual stream after `startBlock` blocks — the
+  // embed plus the blocks before it — computed once and handed to every cell that
+  // shares those weights. Copying it is what makes the reuse exact: the cells then
+  // execute the same ops in the same order on the same bits they would have
+  // produced themselves. Nothing about a cell's answer can change; only the
+  // arithmetic that produced the prefix is not repeated (correction 37).
+  const startBlock = prefix ? prefix.startBlock : 0
+  const x = prefix ? Float64Array.from(prefix.residual) : new Float64Array(T * d)
+  if (!prefix) {
+    for (let t = 0; t < T; t++) {
+      const row = tokens[t]
+      const base = row * d
+      for (let j = 0; j < d; j++) x[t * d + j] = model.embed.data[base + j]
+      x[t * d + register.bias] = 1
+    }
   }
 
   const C = caches ?? newCaches(model)
   const routing = []
-  for (let b = 0; b < model.blocks.length; b++) {
+  for (let b = startBlock; b < model.blocks.length; b++) {
     const block = model.blocks[b]
     // A fused block normalises its own input twice, once per organ, so that the
     // two votes being arbitrated are votes on the same stream. Every other block

@@ -135,7 +135,11 @@ export function hybridForward(x, T, d, W, cfg, cache, register) {
     for (let j = start; j < end; j++) out[base + j] = kw * oWin[base + j] + kl * oLin[base + j]
   }
 
-  return { out, routing: { mode: W.mode, alpha, winNom, linNom } }
+  // The two raw votes are returned beside the trace, not instead of it: the
+  // kernel's epilogue is a function of exactly these two vectors, so a test can
+  // check the fused form against them without re-running either organ. They are
+  // only in the in-memory report; the suite's JSON never holds them.
+  return { out, routing: { mode: W.mode, alpha, winNom, linNom, voteWindow: oWin, voteLinear: oLin } }
 }
 
 export function newHybridCache(cfg, dModel) {
