@@ -1,0 +1,4185 @@
+{
+  "generatedAt": "2026-11-28T20:59:14.440Z",
+  "preset": "nano",
+  "induction": {
+    "preset": "nano",
+    "sequences": 24,
+    "length": 96,
+    "rows": [
+      {
+        "label": "neutral · no circuit",
+        "organs": [],
+        "params": 93060,
+        "activeParams": 577,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.328661
+      },
+      {
+        "label": "shift only",
+        "organs": [
+          "conv"
+        ],
+        "params": 93060,
+        "activeParams": 735,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.2866399
+      },
+      {
+        "label": "linear, no shift",
+        "organs": [
+          "linear"
+        ],
+        "params": 93060,
+        "activeParams": 702,
+        "accuracy": 0,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 0,
+            "rule": 1,
+            "fidelity": 0
+          }
+        ],
+        "seconds": 0.313695
+      },
+      {
+        "label": "shift + linear (gated, additive)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "params": 93060,
+        "activeParams": 860,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.2709213
+      },
+      {
+        "label": "shift + linear (delta rule)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "params": 93060,
+        "activeParams": 860,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.297388
+      },
+      {
+        "label": "shift + window",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "params": 93060,
+        "activeParams": 983,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.2879793
+      },
+      {
+        "label": "MOSAIC pair, side by side and added",
+        "organs": [
+          "conv",
+          "linear",
+          "window"
+        ],
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.3063634
+      },
+      {
+        "label": "MOSAIC pair, fused and summed",
+        "organs": [
+          "conv",
+          "hybrid"
+        ],
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.3048983
+      },
+      {
+        "label": "MOSAIC pair, fused and arbitrated",
+        "organs": [
+          "conv",
+          "hybrid"
+        ],
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "chance": 0.038461538461538464,
+        "buckets": [
+          {
+            "bucket": "9–16",
+            "n": 1166,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "1–8",
+            "n": 547,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          },
+          {
+            "bucket": "17–24",
+            "n": 295,
+            "model": 1,
+            "rule": 1,
+            "fidelity": 1
+          }
+        ],
+        "seconds": 0.2987171
+      }
+    ],
+    "traps": [
+      {
+        "repeats": 1,
+        "additive": 1,
+        "delta": 1
+      },
+      {
+        "repeats": 2,
+        "additive": 1,
+        "delta": 1
+      },
+      {
+        "repeats": 4,
+        "additive": 0,
+        "delta": 1
+      },
+      {
+        "repeats": 8,
+        "additive": 0,
+        "delta": 1
+      }
+    ]
+  },
+  "arbitration": {
+    "preset": "nano",
+    "tokens": 15,
+    "rows": [
+      {
+        "layout": "copies inside the window",
+        "mode": "sum",
+        "n": 12,
+        "accuracy": 1,
+        "windowAccuracy": 0,
+        "linearAccuracy": 1,
+        "disagreement": 1,
+        "windowRightWhenDisagreed": 0,
+        "linearRightWhenDisagreed": 1,
+        "purityWhenDisagreed": 0.5646217011915766,
+        "meanWindowWeight": null,
+        "tokens": 15,
+        "params": 93060
+      },
+      {
+        "layout": "copies inside the window",
+        "mode": "policy",
+        "n": 12,
+        "accuracy": 1,
+        "windowAccuracy": 0,
+        "linearAccuracy": 1,
+        "disagreement": 1,
+        "windowRightWhenDisagreed": 0,
+        "linearRightWhenDisagreed": 1,
+        "purityWhenDisagreed": 0.8260118510878881,
+        "meanWindowWeight": 0.15259932494995274,
+        "tokens": 15,
+        "params": 93060
+      },
+      {
+        "layout": "copies behind the filler",
+        "mode": "sum",
+        "n": 12,
+        "accuracy": 1,
+        "windowAccuracy": 1,
+        "linearAccuracy": 1,
+        "disagreement": 0,
+        "windowRightWhenDisagreed": 0,
+        "linearRightWhenDisagreed": 0,
+        "purityWhenDisagreed": 0,
+        "meanWindowWeight": null,
+        "tokens": 55,
+        "params": 93060
+      },
+      {
+        "layout": "copies behind the filler",
+        "mode": "policy",
+        "n": 12,
+        "accuracy": 1,
+        "windowAccuracy": 1,
+        "linearAccuracy": 1,
+        "disagreement": 0,
+        "windowRightWhenDisagreed": 0,
+        "linearRightWhenDisagreed": 0,
+        "purityWhenDisagreed": 0,
+        "meanWindowWeight": 0.4995761093520965,
+        "tokens": 55,
+        "params": 93060
+      }
+    ],
+    "sweep": [
+      {
+        "windowGain": 0.25,
+        "sum": 1,
+        "sumPurity": 0.8236964294159977,
+        "policy": 1,
+        "policyPurity": 0.8260118510878881
+      },
+      {
+        "windowGain": 0.5,
+        "sum": 1,
+        "sumPurity": 0.7079841354465753,
+        "policy": 1,
+        "policyPurity": 0.8260118510878881
+      },
+      {
+        "windowGain": 1,
+        "sum": 1,
+        "sumPurity": 0.5646217011915766,
+        "policy": 1,
+        "policyPurity": 0.8260118510878881
+      },
+      {
+        "windowGain": 2,
+        "sum": 0,
+        "sumPurity": 0.5770067991674751,
+        "policy": 1,
+        "policyPurity": 0.8260118510878881
+      },
+      {
+        "windowGain": 4,
+        "sum": 0,
+        "sumPurity": 0.6897130393499867,
+        "policy": 1,
+        "policyPurity": 0.8260118510878881
+      }
+    ]
+  },
+  "retrieval": {
+    "preset": "nano",
+    "chance": 0.07692307692307693,
+    "rows": [
+      {
+        "label": "linear, delta rule (W n/a)",
+        "organs": [
+          "conv",
+          "linear"
+        ],
+        "overrides": {},
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 25
+          }
+        ],
+        "params": 93060
+      },
+      {
+        "label": "window only (W=8)",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "overrides": {
+          "window": 8
+        },
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 0.5,
+            "mrr": 0.5555555555555556,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 0.45,
+            "mrr": 0.5111111111111111,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 0.4,
+            "mrr": 0.4666666666666666,
+            "tokens": 25
+          }
+        ],
+        "params": 93060
+      },
+      {
+        "label": "window only (W=24)",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "overrides": {
+          "window": 24
+        },
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 25
+          }
+        ],
+        "params": 93060
+      },
+      {
+        "label": "window only (W=24) + RoPE(4)",
+        "organs": [
+          "conv",
+          "window"
+        ],
+        "overrides": {
+          "window": 24,
+          "rotaryDim": 4
+        },
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 0.85,
+            "mrr": 0.8750000000000002,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 0.75,
+            "mrr": 0.7708333333333334,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 0.85,
+            "mrr": 0.8583333333333332,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 0.95,
+            "mrr": 0.9521739130434783,
+            "tokens": 25
+          }
+        ],
+        "params": 93060
+      },
+      {
+        "label": "MOSAIC hybrid (W=24)",
+        "organs": [
+          "conv",
+          "linear",
+          "window"
+        ],
+        "overrides": {},
+        "byPairs": [
+          {
+            "pairs": 3,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 7
+          },
+          {
+            "pairs": 6,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 13
+          },
+          {
+            "pairs": 9,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 19
+          },
+          {
+            "pairs": 12,
+            "accuracy": 1,
+            "mrr": 1,
+            "tokens": 25
+          }
+        ],
+        "params": 93060
+      }
+    ]
+  },
+  "depth": {
+    "preset": "nano",
+    "sequences": 8,
+    "length": 128,
+    "rows": [
+      {
+        "label": "accumulator (γ = 1 − 2e−9)",
+        "exactRate": 1,
+        "maxError": 0.000003945047755138376,
+        "byDepth": [
+          {
+            "bucket": "1–8",
+            "n": 497,
+            "exact": 1
+          },
+          {
+            "bucket": "9–24",
+            "n": 475,
+            "exact": 1
+          },
+          {
+            "bucket": "25+",
+            "n": 52,
+            "exact": 1
+          }
+        ],
+        "analyticWindowAccuracy": 0.2158203125,
+        "params": 68257
+      },
+      {
+        "label": "forgetting (γ = 0.98)",
+        "exactRate": 0.1259765625,
+        "maxError": 19.374149302678404,
+        "byDepth": [
+          {
+            "bucket": "1–8",
+            "n": 497,
+            "exact": 0.2595573440643863
+          },
+          {
+            "bucket": "9–24",
+            "n": 475,
+            "exact": 0
+          },
+          {
+            "bucket": "25+",
+            "n": 52,
+            "exact": 0
+          }
+        ],
+        "analyticWindowAccuracy": 0.2158203125,
+        "params": 68257
+      },
+      {
+        "label": "neutral · no accumulator",
+        "exactRate": 0.0283203125,
+        "maxError": 31,
+        "byDepth": [
+          {
+            "bucket": "1–8",
+            "n": 497,
+            "exact": 0.05835010060362173
+          },
+          {
+            "bucket": "9–24",
+            "n": 475,
+            "exact": 0
+          },
+          {
+            "bucket": "25+",
+            "n": 52,
+            "exact": 0
+          }
+        ],
+        "analyticWindowAccuracy": 0.2158203125,
+        "params": 68257
+      }
+    ]
+  },
+  "moe": {
+    "preset": "nano",
+    "experts": 4,
+    "topK": 1,
+    "classes": [
+      "aeiou",
+      "bcdfghjk",
+      "lmnpqrst",
+      "vwxyz()"
+    ],
+    "sequences": 12,
+    "tokens": 768,
+    "routedTokens": 768,
+    "purity": 1,
+    "pairRate": null,
+    "primaryGateShare": null,
+    "load": [
+      0.203125,
+      0.2955729166666667,
+      0.30859375,
+      0.19270833333333334
+    ],
+    "imbalance": 1.6013513513513513,
+    "gateSumError": 0,
+    "activeFlopsFraction": 0.4,
+    "answerReadout": null,
+    "dispatch": {
+      "rules": [
+        "fifo"
+      ],
+      "factors": [
+        0.75,
+        1,
+        1.25,
+        1.5,
+        2
+      ],
+      "rows": [
+        {
+          "factor": 0.75,
+          "bucket": 12,
+          "assignmentsDropped": 211,
+          "assignmentDropRate": 0.2747395833333333,
+          "assignedFraction": 0.7252604166666667,
+          "tokensDropped": 211,
+          "tokenDropRate": 0.2747395833333333,
+          "tokensPartial": 0,
+          "positionsLostPrimary": 0,
+          "answerLossRate": 0,
+          "heavyDropped": 211,
+          "heavyDropFloor": 211,
+          "peakBucket": 12,
+          "massDropped": 211,
+          "massDropRate": 0.2747395833333333,
+          "byExpert": [
+            19,
+            83,
+            93,
+            16
+          ],
+          "denseFlopsFraction": 0.2901041666666667,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0.12179487179487179
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.3656387665198238
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.3924050632911392
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0.10810810810810811
+            }
+          ]
+        },
+        {
+          "factor": 1,
+          "bucket": 16,
+          "assignmentsDropped": 86,
+          "assignmentDropRate": 0.11197916666666667,
+          "assignedFraction": 0.8880208333333334,
+          "tokensDropped": 86,
+          "tokenDropRate": 0.11197916666666667,
+          "tokensPartial": 0,
+          "positionsLostPrimary": 0,
+          "answerLossRate": 0,
+          "heavyDropped": 86,
+          "heavyDropFloor": 86,
+          "peakBucket": 16,
+          "massDropped": 86,
+          "massDropRate": 0.11197916666666667,
+          "byExpert": [
+            1,
+            39,
+            45,
+            1
+          ],
+          "denseFlopsFraction": 0.35520833333333335,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0.00641025641025641
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.17180616740088106
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.189873417721519
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0.006756756756756757
+            }
+          ]
+        },
+        {
+          "factor": 1.25,
+          "bucket": 20,
+          "assignmentsDropped": 22,
+          "assignmentDropRate": 0.028645833333333332,
+          "assignedFraction": 0.9713541666666666,
+          "tokensDropped": 22,
+          "tokenDropRate": 0.028645833333333332,
+          "tokensPartial": 0,
+          "positionsLostPrimary": 0,
+          "answerLossRate": 0,
+          "heavyDropped": 22,
+          "heavyDropFloor": 22,
+          "peakBucket": 20,
+          "massDropped": 22,
+          "massDropRate": 0.028645833333333332,
+          "byExpert": [
+            0,
+            12,
+            10,
+            0
+          ],
+          "denseFlopsFraction": 0.3885416666666667,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.05286343612334802
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.04219409282700422
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0
+            }
+          ]
+        },
+        {
+          "factor": 1.5,
+          "bucket": 24,
+          "assignmentsDropped": 5,
+          "assignmentDropRate": 0.006510416666666667,
+          "assignedFraction": 0.9934895833333334,
+          "tokensDropped": 5,
+          "tokenDropRate": 0.006510416666666667,
+          "tokensPartial": 0,
+          "positionsLostPrimary": 0,
+          "answerLossRate": 0,
+          "heavyDropped": 5,
+          "heavyDropFloor": 5,
+          "peakBucket": 24,
+          "massDropped": 5,
+          "massDropRate": 0.006510416666666667,
+          "byExpert": [
+            0,
+            2,
+            3,
+            0
+          ],
+          "denseFlopsFraction": 0.3973958333333334,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.00881057268722467
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.012658227848101266
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0
+            }
+          ]
+        },
+        {
+          "factor": 2,
+          "bucket": 32,
+          "assignmentsDropped": 0,
+          "assignmentDropRate": 0,
+          "assignedFraction": 1,
+          "tokensDropped": 0,
+          "tokenDropRate": 0,
+          "tokensPartial": 0,
+          "positionsLostPrimary": 0,
+          "answerLossRate": 0,
+          "heavyDropped": 0,
+          "heavyDropFloor": 0,
+          "peakBucket": 32,
+          "massDropped": 0,
+          "massDropRate": 0,
+          "byExpert": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "denseFlopsFraction": 0.4,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0
+            }
+          ]
+        }
+      ],
+      "losslessFactor": 2,
+      "heaviest": null,
+      "token": null,
+      "global": null
+    },
+    "denseFlopsPerToken": 227904,
+    "params": 289252
+  },
+  "moeTop2": {
+    "preset": "micro",
+    "experts": 8,
+    "topK": 2,
+    "classes": [
+      "aeiou",
+      "bcdfghjk",
+      "lmnpqrst",
+      "vwxyz()"
+    ],
+    "answers": [
+      "b",
+      "a",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h"
+    ],
+    "answerRule": "a token's successor is its primary expert's signature token; the answer cost of a bucket is the tokens whose heavier assignment went",
+    "sequences": 12,
+    "tokens": 768,
+    "routedTokens": 768,
+    "purity": 1,
+    "pairRate": 1,
+    "primaryGateShare": {
+      "min": 0.6265974878817268,
+      "max": 0.7951488041862453
+    },
+    "load": [
+      0.234375,
+      0.16145833333333334,
+      0.2682291666666667,
+      0.23046875,
+      0.2955729166666667,
+      0.30859375,
+      0.26171875,
+      0.23958333333333334
+    ],
+    "imbalance": 1.911290322580645,
+    "gateSumError": 0,
+    "activeFlopsFraction": 0.3333333333333333,
+    "answerReadout": {
+      "n": 768,
+      "accuracy": 1,
+      "chance": 0.03225806451612903
+    },
+    "dispatch": {
+      "rules": [
+        "fifo",
+        "heaviest",
+        "token",
+        "global"
+      ],
+      "factors": [
+        0.75,
+        1,
+        1.25,
+        1.5
+      ],
+      "rows": [
+        {
+          "factor": 0.75,
+          "bucket": 12,
+          "assignmentsDropped": 424,
+          "assignmentDropRate": 0.2760416666666667,
+          "assignedFraction": 0.7239583333333333,
+          "tokensDropped": 135,
+          "tokenDropRate": 0.17578125,
+          "tokensPartial": 154,
+          "positionsLostPrimary": 217,
+          "answerLossRate": 0.2825520833333333,
+          "heavyDropped": 217,
+          "heavyDropFloor": 11,
+          "peakBucket": 12,
+          "massDropped": 212.5852954716773,
+          "massDropRate": 0.2768037701454132,
+          "byExpert": [
+            41,
+            8,
+            62,
+            36,
+            83,
+            93,
+            57,
+            44
+          ],
+          "denseFlopsFraction": 0.24131944444444442,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0.1282051282051282
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.21145374449339208
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.18565400843881857
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0.1554054054054054
+            }
+          ]
+        },
+        {
+          "factor": 1,
+          "bucket": 16,
+          "assignmentsDropped": 153,
+          "assignmentDropRate": 0.099609375,
+          "assignedFraction": 0.900390625,
+          "tokensDropped": 34,
+          "tokenDropRate": 0.044270833333333336,
+          "tokensPartial": 85,
+          "positionsLostPrimary": 79,
+          "answerLossRate": 0.10286458333333333,
+          "heavyDropped": 79,
+          "heavyDropFloor": 0,
+          "peakBucket": 16,
+          "massDropped": 76.4705832065165,
+          "massDropRate": 0.09957107188348502,
+          "byExpert": [
+            11,
+            0,
+            25,
+            6,
+            35,
+            46,
+            19,
+            11
+          ],
+          "denseFlopsFraction": 0.3001302083333333,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0.019230769230769232
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.06167400881057269
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0.05485232067510549
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0.02702702702702703
+            }
+          ]
+        },
+        {
+          "factor": 1.25,
+          "bucket": 20,
+          "assignmentsDropped": 27,
+          "assignmentDropRate": 0.017578125,
+          "assignedFraction": 0.982421875,
+          "tokensDropped": 1,
+          "tokenDropRate": 0.0013020833333333333,
+          "tokensPartial": 25,
+          "positionsLostPrimary": 14,
+          "answerLossRate": 0.018229166666666668,
+          "heavyDropped": 14,
+          "heavyDropFloor": 0,
+          "peakBucket": 20,
+          "massDropped": 13.278820795068459,
+          "massDropRate": 0.017290131243578723,
+          "byExpert": [
+            1,
+            0,
+            4,
+            0,
+            8,
+            11,
+            3,
+            0
+          ],
+          "denseFlopsFraction": 0.3274739583333333,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0.004405286343612335
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0
+            }
+          ]
+        },
+        {
+          "factor": 1.5,
+          "bucket": 24,
+          "assignmentsDropped": 0,
+          "assignmentDropRate": 0,
+          "assignedFraction": 1,
+          "tokensDropped": 0,
+          "tokenDropRate": 0,
+          "tokensPartial": 0,
+          "positionsLostPrimary": 0,
+          "answerLossRate": 0,
+          "heavyDropped": 0,
+          "heavyDropFloor": 0,
+          "peakBucket": 24,
+          "massDropped": 0,
+          "massDropRate": 0,
+          "byExpert": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "denseFlopsFraction": 0.3333333333333333,
+          "byClass": [
+            {
+              "members": "aeiou",
+              "share": 0.203125,
+              "dropped": 0
+            },
+            {
+              "members": "bcdfghjk",
+              "share": 0.2955729166666667,
+              "dropped": 0
+            },
+            {
+              "members": "lmnpqrst",
+              "share": 0.30859375,
+              "dropped": 0
+            },
+            {
+              "members": "vwxyz()",
+              "share": 0.19270833333333334,
+              "dropped": 0
+            }
+          ]
+        }
+      ],
+      "losslessFactor": 1.5,
+      "heaviest": {
+        "rows": [
+          {
+            "factor": 0.75,
+            "bucket": 12,
+            "assignmentsDropped": 424,
+            "assignmentDropRate": 0.2760416666666667,
+            "assignedFraction": 0.7239583333333333,
+            "tokensDropped": 2,
+            "tokenDropRate": 0.0026041666666666665,
+            "tokensPartial": 420,
+            "positionsLostPrimary": 11,
+            "answerLossRate": 0.014322916666666666,
+            "heavyDropped": 11,
+            "heavyDropFloor": 11,
+            "peakBucket": 12,
+            "massDropped": 115.01502537405298,
+            "massDropRate": 0.1497591476224648,
+            "byExpert": [
+              41,
+              8,
+              62,
+              36,
+              83,
+              93,
+              57,
+              44
+            ],
+            "denseFlopsFraction": 0.24131944444444442,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0.00881057268722467
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ]
+          },
+          {
+            "factor": 1,
+            "bucket": 16,
+            "assignmentsDropped": 153,
+            "assignmentDropRate": 0.099609375,
+            "assignedFraction": 0.900390625,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 153,
+            "positionsLostPrimary": 0,
+            "answerLossRate": 0,
+            "heavyDropped": 0,
+            "heavyDropFloor": 0,
+            "peakBucket": 16,
+            "massDropped": 35.78949533769348,
+            "massDropRate": 0.04660090538762172,
+            "byExpert": [
+              11,
+              0,
+              25,
+              6,
+              35,
+              46,
+              19,
+              11
+            ],
+            "denseFlopsFraction": 0.3001302083333333,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ]
+          },
+          {
+            "factor": 1.25,
+            "bucket": 20,
+            "assignmentsDropped": 27,
+            "assignmentDropRate": 0.017578125,
+            "assignedFraction": 0.982421875,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 27,
+            "positionsLostPrimary": 0,
+            "answerLossRate": 0,
+            "heavyDropped": 0,
+            "heavyDropFloor": 0,
+            "peakBucket": 20,
+            "massDropped": 6.243730107261185,
+            "massDropRate": 0.008129856910496334,
+            "byExpert": [
+              1,
+              0,
+              4,
+              0,
+              8,
+              11,
+              3,
+              0
+            ],
+            "denseFlopsFraction": 0.3274739583333333,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ]
+          },
+          {
+            "factor": 1.5,
+            "bucket": 24,
+            "assignmentsDropped": 0,
+            "assignmentDropRate": 0,
+            "assignedFraction": 1,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 0,
+            "positionsLostPrimary": 0,
+            "answerLossRate": 0,
+            "heavyDropped": 0,
+            "heavyDropFloor": 0,
+            "peakBucket": 24,
+            "massDropped": 0,
+            "massDropRate": 0,
+            "byExpert": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "denseFlopsFraction": 0.3333333333333333,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ]
+          }
+        ],
+        "losslessFactor": 1.5
+      },
+      "token": {
+        "rows": [
+          {
+            "factor": 0.75,
+            "bucket": 12,
+            "assignmentsDropped": 424,
+            "assignmentDropRate": 0.2760416666666667,
+            "assignedFraction": 0.7239583333333333,
+            "tokensDropped": 2,
+            "tokenDropRate": 0.0026041666666666665,
+            "tokensPartial": 420,
+            "positionsLostPrimary": 11,
+            "answerLossRate": 0.014322916666666666,
+            "heavyDropped": 11,
+            "heavyDropFloor": 11,
+            "peakBucket": 12,
+            "massDropped": 115.01502537405298,
+            "massDropRate": 0.1497591476224648,
+            "byExpert": [
+              41,
+              8,
+              62,
+              36,
+              83,
+              93,
+              57,
+              44
+            ],
+            "denseFlopsFraction": 0.24131944444444442,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0.00881057268722467
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ]
+          },
+          {
+            "factor": 1,
+            "bucket": 16,
+            "assignmentsDropped": 153,
+            "assignmentDropRate": 0.099609375,
+            "assignedFraction": 0.900390625,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 153,
+            "positionsLostPrimary": 0,
+            "answerLossRate": 0,
+            "heavyDropped": 0,
+            "heavyDropFloor": 0,
+            "peakBucket": 16,
+            "massDropped": 35.78949533769348,
+            "massDropRate": 0.04660090538762172,
+            "byExpert": [
+              11,
+              0,
+              25,
+              6,
+              35,
+              46,
+              19,
+              11
+            ],
+            "denseFlopsFraction": 0.3001302083333333,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ]
+          },
+          {
+            "factor": 1.25,
+            "bucket": 20,
+            "assignmentsDropped": 27,
+            "assignmentDropRate": 0.017578125,
+            "assignedFraction": 0.982421875,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 27,
+            "positionsLostPrimary": 0,
+            "answerLossRate": 0,
+            "heavyDropped": 0,
+            "heavyDropFloor": 0,
+            "peakBucket": 20,
+            "massDropped": 6.243730107261185,
+            "massDropRate": 0.008129856910496334,
+            "byExpert": [
+              1,
+              0,
+              4,
+              0,
+              8,
+              11,
+              3,
+              0
+            ],
+            "denseFlopsFraction": 0.3274739583333333,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ]
+          },
+          {
+            "factor": 1.5,
+            "bucket": 24,
+            "assignmentsDropped": 0,
+            "assignmentDropRate": 0,
+            "assignedFraction": 1,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 0,
+            "positionsLostPrimary": 0,
+            "answerLossRate": 0,
+            "heavyDropped": 0,
+            "heavyDropFloor": 0,
+            "peakBucket": 24,
+            "massDropped": 0,
+            "massDropRate": 0,
+            "byExpert": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "denseFlopsFraction": 0.3333333333333333,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ]
+          }
+        ],
+        "losslessFactor": 1.5
+      },
+      "global": {
+        "rows": [
+          {
+            "factor": 0.75,
+            "bucket": 12,
+            "assignmentsDropped": 384,
+            "assignmentDropRate": 0.25,
+            "assignedFraction": 0.75,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 384,
+            "positionsLostPrimary": 0,
+            "answerLossRate": 0,
+            "heavyDropped": 0,
+            "heavyDropFloor": 0,
+            "peakBucket": 18,
+            "massDropped": 90.4870182279628,
+            "massDropRate": 0.1178216383176599,
+            "byExpert": [
+              53,
+              15,
+              78,
+              27,
+              49,
+              66,
+              53,
+              43
+            ],
+            "denseFlopsFraction": 0.25,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ]
+          },
+          {
+            "factor": 1,
+            "bucket": 16,
+            "assignmentsDropped": 0,
+            "assignmentDropRate": 0,
+            "assignedFraction": 1,
+            "tokensDropped": 0,
+            "tokenDropRate": 0,
+            "tokensPartial": 0,
+            "positionsLostPrimary": 0,
+            "answerLossRate": 0,
+            "heavyDropped": 0,
+            "heavyDropFloor": 0,
+            "peakBucket": 24,
+            "massDropped": 0,
+            "massDropRate": 0,
+            "byExpert": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "denseFlopsFraction": 0.3333333333333333,
+            "byClass": [
+              {
+                "members": "aeiou",
+                "share": 0.203125,
+                "dropped": 0
+              },
+              {
+                "members": "bcdfghjk",
+                "share": 0.2955729166666667,
+                "dropped": 0
+              },
+              {
+                "members": "lmnpqrst",
+                "share": 0.30859375,
+                "dropped": 0
+              },
+              {
+                "members": "vwxyz()",
+                "share": 0.19270833333333334,
+                "dropped": 0
+              }
+            ]
+          }
+        ],
+        "losslessFactor": 1
+      }
+    },
+    "denseFlopsPerToken": 985280,
+    "params": 1414568
+  },
+  "sweep": {
+    "rows": [
+      {
+        "preset": "nano",
+        "dModel": 96,
+        "blocks": 3,
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "seconds": 0.3004809,
+        "flops": 260554752,
+        "tokensPerSecond": 3833.854331506595
+      },
+      {
+        "preset": "micro",
+        "dModel": 160,
+        "blocks": 3,
+        "params": 247238,
+        "activeParams": 1618,
+        "accuracy": 1,
+        "seconds": 0.7229658,
+        "flops": 696729600,
+        "tokensPerSecond": 1593.4363700191627
+      },
+      {
+        "preset": "milli",
+        "dModel": 320,
+        "blocks": 3,
+        "params": 975755,
+        "activeParams": 2987,
+        "accuracy": 1,
+        "seconds": 2.6354045,
+        "flops": 2750054400,
+        "tokensPerSecond": 437.12454767380115
+      }
+    ],
+    "sequences": 12,
+    "length": 96
+  },
+  "motifs": {
+    "preset": "nano",
+    "sequences": 8,
+    "length": 96,
+    "rows": [
+      {
+        "motifs": 1,
+        "blocks": 2,
+        "params": 93060,
+        "activeParams": 1108,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "cacheAt512": 43776,
+        "seconds": 0.2280651
+      },
+      {
+        "motifs": 2,
+        "blocks": 6,
+        "params": 727760,
+        "activeParams": 2250,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "cacheAt512": 87552,
+        "seconds": 0.5989576
+      },
+      {
+        "motifs": 3,
+        "blocks": 9,
+        "params": 1085496,
+        "activeParams": 3296,
+        "accuracy": 1,
+        "ruleOracle": 1,
+        "cacheAt512": 131328,
+        "seconds": 0.8306431
+      }
+    ]
+  },
+  "surgery": {
+    "widths": [
+      128,
+      200,
+      384,
+      512
+    ],
+    "registerWidth": 31,
+    "sequences": 3,
+    "length": 32,
+    "donor": {
+      "headDim": 32,
+      "group": 4,
+      "rotaryDim": 0
+    },
+    "hosts": [
+      {
+        "id": "mosaic",
+        "family": "MOSAIC",
+        "headDim": 32,
+        "group": 4,
+        "rotaryDim": 0,
+        "window": 24,
+        "softcap": 0,
+        "sink": false,
+        "note": "the control: the geometry the circuit was written in",
+        "registerLanes": 32,
+        "canHost": true,
+        "bestLaneOffset": 0
+      },
+      {
+        "id": "qwen",
+        "family": "Qwen3",
+        "headDim": 128,
+        "group": 3,
+        "rotaryDim": 128,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "note": "wide head, 3:1 group, full rotation: four times the register and no lane to give",
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 97
+      },
+      {
+        "id": "llama",
+        "family": "Llama 3",
+        "headDim": 64,
+        "group": 3,
+        "rotaryDim": 64,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "note": "narrow head, 3:1 group, full rotation",
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 33
+      },
+      {
+        "id": "phi",
+        "family": "Phi-4",
+        "headDim": 96,
+        "group": 1,
+        "rotaryDim": 48,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "note": "MHA, half the head rotated: the content channel",
+        "registerLanes": 48,
+        "canHost": true,
+        "bestLaneOffset": 48
+      },
+      {
+        "id": "gemma",
+        "family": "Gemma 3",
+        "headDim": 256,
+        "group": 2,
+        "rotaryDim": 256,
+        "window": 128,
+        "softcap": 50,
+        "sink": false,
+        "note": "the widest head, 2:1 group, softcapped logits, full rotation",
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 225
+      },
+      {
+        "id": "gptoss",
+        "family": "gpt-oss",
+        "headDim": 64,
+        "group": 3,
+        "rotaryDim": 64,
+        "window": 512,
+        "softcap": 0,
+        "sink": true,
+        "note": "a sink in the denominator, 3:1 group, full rotation",
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 33
+      },
+      {
+        "id": "stablelm",
+        "family": "StableLM",
+        "headDim": 64,
+        "group": 2,
+        "rotaryDim": 32,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "note": "the bracket above: 32 lanes outside the rotation, one more than the register needs",
+        "registerLanes": 32,
+        "canHost": true,
+        "bestLaneOffset": 32
+      },
+      {
+        "id": "internlm",
+        "family": "InternLM",
+        "headDim": 64,
+        "group": 1,
+        "rotaryDim": 34,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "note": "the bracket below: 30 lanes outside the rotation, one fewer than the register needs",
+        "registerLanes": 30,
+        "canHost": false,
+        "bestLaneOffset": 33
+      }
+    ],
+    "rows": [
+      {
+        "width": 128,
+        "host": "mosaic",
+        "family": "MOSAIC",
+        "note": "the control: the geometry the circuit was written in",
+        "heads": 4,
+        "kvHeads": 1,
+        "headDim": 32,
+        "qDim": 128,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 0,
+        "rotaryLanes": 0,
+        "window": 24,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 32,
+        "canHost": true,
+        "bestLaneOffset": 0,
+        "params": 95140,
+        "activeParams": 1110,
+        "flopsPerToken": 195072,
+        "cacheAt512": 7168,
+        "accuracy": {
+          "copy": 1,
+          "replantAtZero": 1,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [],
+        "scheme": [
+          "window"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 128,
+        "host": "qwen",
+        "family": "Qwen3",
+        "note": "wide head, 3:1 group, full rotation: four times the register and no lane to give",
+        "heads": 1,
+        "kvHeads": 1,
+        "headDim": 128,
+        "qDim": 128,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 128,
+        "rotaryLanes": 128,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 97,
+        "params": 119809,
+        "activeParams": 1017,
+        "flopsPerToken": 369152,
+        "cacheAt512": 525312,
+        "accuracy": {
+          "copy": 0.6379310344827587,
+          "replantAtZero": 0.6379310344827587,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 128; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 128,
+        "host": "llama",
+        "family": "Llama 3",
+        "note": "narrow head, 3:1 group, full rotation",
+        "heads": 2,
+        "kvHeads": 1,
+        "headDim": 64,
+        "qDim": 128,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 64,
+        "rotaryLanes": 64,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 103362,
+        "activeParams": 1016,
+        "flopsPerToken": 336384,
+        "cacheAt512": 263168,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 64; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 128,
+        "host": "phi",
+        "family": "Phi-4",
+        "note": "MHA, half the head rotated: the content channel",
+        "heads": 1,
+        "kvHeads": 1,
+        "headDim": 96,
+        "qDim": 96,
+        "tiling": -32,
+        "partialTiling": true,
+        "rotaryDim": 48,
+        "rotaryLanes": 48,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 48,
+        "canHost": true,
+        "bestLaneOffset": 48,
+        "params": 103361,
+        "activeParams": 953,
+        "flopsPerToken": 303616,
+        "cacheAt512": 394240,
+        "accuracy": {
+          "copy": 0.5862068965517241,
+          "replantAtZero": 0.5862068965517241,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 128,
+        "host": "gemma",
+        "family": "Gemma 3",
+        "note": "the widest head, 2:1 group, softcapped logits, full rotation",
+        "heads": 1,
+        "kvHeads": 1,
+        "headDim": 256,
+        "qDim": 256,
+        "tiling": 128,
+        "partialTiling": true,
+        "rotaryDim": 256,
+        "rotaryLanes": 256,
+        "window": 128,
+        "softcap": 50,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 225,
+        "params": 185601,
+        "activeParams": 1273,
+        "flopsPerToken": 434688,
+        "cacheAt512": 263168,
+        "accuracy": {
+          "copy": 0.4827586206896552,
+          "replantAtZero": 0.4827586206896552,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 256; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [
+          "window",
+          "softcap"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 128,
+        "host": "gptoss",
+        "family": "gpt-oss",
+        "note": "a sink in the denominator, 3:1 group, full rotation",
+        "heads": 2,
+        "kvHeads": 1,
+        "headDim": 64,
+        "qDim": 128,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 64,
+        "rotaryLanes": 64,
+        "window": 512,
+        "softcap": 0,
+        "sink": true,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 103362,
+        "activeParams": 1016,
+        "flopsPerToken": 336384,
+        "cacheAt512": 263168,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 64; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [
+          "sink"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 128,
+        "host": "stablelm",
+        "family": "StableLM",
+        "note": "the bracket above: 32 lanes outside the rotation, one more than the register needs",
+        "heads": 2,
+        "kvHeads": 1,
+        "headDim": 64,
+        "qDim": 128,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 32,
+        "rotaryLanes": 32,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 32,
+        "canHost": true,
+        "bestLaneOffset": 32,
+        "params": 103362,
+        "activeParams": 1016,
+        "flopsPerToken": 336384,
+        "cacheAt512": 263168,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 128,
+        "host": "internlm",
+        "family": "InternLM",
+        "note": "the bracket below: 30 lanes outside the rotation, one fewer than the register needs",
+        "heads": 2,
+        "kvHeads": 2,
+        "headDim": 64,
+        "qDim": 128,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 34,
+        "rotaryLanes": 34,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 30,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 119810,
+        "activeParams": 1142,
+        "flopsPerToken": 369152,
+        "cacheAt512": 525312,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "30 lanes outside a rotation of 34; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 200,
+        "host": "mosaic",
+        "family": "MOSAIC",
+        "note": "the control: the geometry the circuit was written in",
+        "heads": 6,
+        "kvHeads": 2,
+        "headDim": 32,
+        "qDim": 192,
+        "tiling": -8,
+        "partialTiling": true,
+        "rotaryDim": 0,
+        "rotaryLanes": 0,
+        "window": 24,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 32,
+        "canHost": true,
+        "bestLaneOffset": 0,
+        "params": 230262,
+        "activeParams": 1682,
+        "flopsPerToken": 467616,
+        "cacheAt512": 13888,
+        "accuracy": {
+          "copy": 1,
+          "replantAtZero": 1,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [],
+        "scheme": [
+          "window"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 200,
+        "host": "qwen",
+        "family": "Qwen3",
+        "note": "wide head, 3:1 group, full rotation: four times the register and no lane to give",
+        "heads": 2,
+        "kvHeads": 1,
+        "headDim": 128,
+        "qDim": 256,
+        "tiling": 56,
+        "partialTiling": true,
+        "rotaryDim": 128,
+        "rotaryLanes": 128,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 97,
+        "params": 281586,
+        "activeParams": 1496,
+        "flopsPerToken": 822944,
+        "cacheAt512": 525888,
+        "accuracy": {
+          "copy": 0.6379310344827587,
+          "replantAtZero": 0.6379310344827587,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 128; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 200,
+        "host": "llama",
+        "family": "Llama 3",
+        "note": "narrow head, 3:1 group, full rotation",
+        "heads": 3,
+        "kvHeads": 1,
+        "headDim": 64,
+        "qDim": 192,
+        "tiling": -8,
+        "partialTiling": true,
+        "rotaryDim": 64,
+        "rotaryLanes": 64,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 230259,
+        "activeParams": 1431,
+        "flopsPerToken": 655008,
+        "cacheAt512": 263744,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 64; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 200,
+        "host": "phi",
+        "family": "Phi-4",
+        "note": "MHA, half the head rotated: the content channel",
+        "heads": 2,
+        "kvHeads": 2,
+        "headDim": 96,
+        "qDim": 192,
+        "tiling": -8,
+        "partialTiling": true,
+        "rotaryDim": 48,
+        "rotaryLanes": 48,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 48,
+        "canHost": true,
+        "bestLaneOffset": 48,
+        "params": 281586,
+        "activeParams": 1558,
+        "flopsPerToken": 757408,
+        "cacheAt512": 788032,
+        "accuracy": {
+          "copy": 0.5862068965517241,
+          "replantAtZero": 0.5862068965517241,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 200,
+        "host": "gemma",
+        "family": "Gemma 3",
+        "note": "the widest head, 2:1 group, softcapped logits, full rotation",
+        "heads": 1,
+        "kvHeads": 1,
+        "headDim": 256,
+        "qDim": 256,
+        "tiling": 56,
+        "partialTiling": true,
+        "rotaryDim": 256,
+        "rotaryLanes": 256,
+        "window": 128,
+        "softcap": 50,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 225,
+        "params": 332913,
+        "activeParams": 1561,
+        "flopsPerToken": 728736,
+        "cacheAt512": 263744,
+        "accuracy": {
+          "copy": 0.46551724137931033,
+          "replantAtZero": 0.4827586206896552,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 256; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [
+          "window",
+          "softcap"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 200,
+        "host": "gptoss",
+        "family": "gpt-oss",
+        "note": "a sink in the denominator, 3:1 group, full rotation",
+        "heads": 3,
+        "kvHeads": 1,
+        "headDim": 64,
+        "qDim": 192,
+        "tiling": -8,
+        "partialTiling": true,
+        "rotaryDim": 64,
+        "rotaryLanes": 64,
+        "window": 512,
+        "softcap": 0,
+        "sink": true,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 230259,
+        "activeParams": 1431,
+        "flopsPerToken": 655008,
+        "cacheAt512": 263744,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 64; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [
+          "sink"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 200,
+        "host": "stablelm",
+        "family": "StableLM",
+        "note": "the bracket above: 32 lanes outside the rotation, one more than the register needs",
+        "heads": 3,
+        "kvHeads": 1,
+        "headDim": 64,
+        "qDim": 192,
+        "tiling": -8,
+        "partialTiling": true,
+        "rotaryDim": 32,
+        "rotaryLanes": 32,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 32,
+        "canHost": true,
+        "bestLaneOffset": 32,
+        "params": 230259,
+        "activeParams": 1431,
+        "flopsPerToken": 655008,
+        "cacheAt512": 263744,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 200,
+        "host": "internlm",
+        "family": "InternLM",
+        "note": "the bracket below: 30 lanes outside the rotation, one fewer than the register needs",
+        "heads": 3,
+        "kvHeads": 3,
+        "headDim": 64,
+        "qDim": 192,
+        "tiling": -8,
+        "partialTiling": true,
+        "rotaryDim": 34,
+        "rotaryLanes": 34,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 30,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 281587,
+        "activeParams": 1683,
+        "flopsPerToken": 757408,
+        "cacheAt512": 788032,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "30 lanes outside a rotation of 34; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 384,
+        "host": "mosaic",
+        "family": "MOSAIC",
+        "note": "the control: the geometry the circuit was written in",
+        "heads": 12,
+        "kvHeads": 3,
+        "headDim": 32,
+        "qDim": 384,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 0,
+        "rotaryLanes": 0,
+        "window": 24,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 32,
+        "canHost": true,
+        "bestLaneOffset": 0,
+        "params": 826092,
+        "activeParams": 3082,
+        "flopsPerToken": 1666560,
+        "cacheAt512": 21504,
+        "accuracy": {
+          "copy": 1,
+          "replantAtZero": 1,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [],
+        "scheme": [
+          "window"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 384,
+        "host": "qwen",
+        "family": "Qwen3",
+        "note": "wide head, 3:1 group, full rotation: four times the register and no lane to give",
+        "heads": 3,
+        "kvHeads": 1,
+        "headDim": 128,
+        "qDim": 384,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 128,
+        "rotaryLanes": 128,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 97,
+        "params": 850691,
+        "activeParams": 2423,
+        "flopsPerToken": 2090496,
+        "cacheAt512": 527360,
+        "accuracy": {
+          "copy": 0.6379310344827587,
+          "replantAtZero": 0.6379310344827587,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 128; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 384,
+        "host": "llama",
+        "family": "Llama 3",
+        "note": "narrow head, 3:1 group, full rotation",
+        "heads": 6,
+        "kvHeads": 2,
+        "headDim": 64,
+        "qDim": 384,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 64,
+        "rotaryLanes": 64,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 850694,
+        "activeParams": 2674,
+        "flopsPerToken": 2090496,
+        "cacheAt512": 527360,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 64; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 384,
+        "host": "phi",
+        "family": "Phi-4",
+        "note": "MHA, half the head rotated: the content channel",
+        "heads": 4,
+        "kvHeads": 4,
+        "headDim": 96,
+        "qDim": 384,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 48,
+        "rotaryLanes": 48,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 48,
+        "canHost": true,
+        "bestLaneOffset": 48,
+        "params": 1047556,
+        "activeParams": 2928,
+        "flopsPerToken": 2483712,
+        "cacheAt512": 1575936,
+        "accuracy": {
+          "copy": 0.5862068965517241,
+          "replantAtZero": 0.5862068965517241,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 384,
+        "host": "gemma",
+        "family": "Gemma 3",
+        "note": "the widest head, 2:1 group, softcapped logits, full rotation",
+        "heads": 2,
+        "kvHeads": 1,
+        "headDim": 256,
+        "qDim": 512,
+        "tiling": 128,
+        "partialTiling": true,
+        "rotaryDim": 256,
+        "rotaryLanes": 256,
+        "window": 128,
+        "softcap": 50,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 225,
+        "params": 1047554,
+        "activeParams": 2616,
+        "flopsPerToken": 2221568,
+        "cacheAt512": 265216,
+        "accuracy": {
+          "copy": 0.46551724137931033,
+          "replantAtZero": 0.4827586206896552,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 256; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [
+          "window",
+          "softcap"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 384,
+        "host": "gptoss",
+        "family": "gpt-oss",
+        "note": "a sink in the denominator, 3:1 group, full rotation",
+        "heads": 6,
+        "kvHeads": 2,
+        "headDim": 64,
+        "qDim": 384,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 64,
+        "rotaryLanes": 64,
+        "window": 512,
+        "softcap": 0,
+        "sink": true,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 850694,
+        "activeParams": 2674,
+        "flopsPerToken": 2090496,
+        "cacheAt512": 527360,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 64; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [
+          "sink"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 384,
+        "host": "stablelm",
+        "family": "StableLM",
+        "note": "the bracket above: 32 lanes outside the rotation, one more than the register needs",
+        "heads": 6,
+        "kvHeads": 3,
+        "headDim": 64,
+        "qDim": 384,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 32,
+        "rotaryLanes": 32,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 32,
+        "canHost": true,
+        "bestLaneOffset": 32,
+        "params": 899910,
+        "activeParams": 2800,
+        "flopsPerToken": 2188800,
+        "cacheAt512": 789504,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 384,
+        "host": "internlm",
+        "family": "InternLM",
+        "note": "the bracket below: 30 lanes outside the rotation, one fewer than the register needs",
+        "heads": 6,
+        "kvHeads": 6,
+        "headDim": 64,
+        "qDim": 384,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 34,
+        "rotaryLanes": 34,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 30,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 1047558,
+        "activeParams": 3178,
+        "flopsPerToken": 2483712,
+        "cacheAt512": 1575936,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "30 lanes outside a rotation of 34; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 512,
+        "host": "mosaic",
+        "family": "MOSAIC",
+        "note": "the control: the geometry the circuit was written in",
+        "heads": 16,
+        "kvHeads": 4,
+        "headDim": 32,
+        "qDim": 512,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 0,
+        "rotaryLanes": 0,
+        "window": 24,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 32,
+        "canHost": true,
+        "bestLaneOffset": 0,
+        "params": 1461904,
+        "activeParams": 4068,
+        "flopsPerToken": 2942976,
+        "cacheAt512": 28672,
+        "accuracy": {
+          "copy": 1,
+          "replantAtZero": 1,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [],
+        "scheme": [
+          "window"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 512,
+        "host": "qwen",
+        "family": "Qwen3",
+        "note": "wide head, 3:1 group, full rotation: four times the register and no lane to give",
+        "heads": 4,
+        "kvHeads": 1,
+        "headDim": 128,
+        "qDim": 512,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 128,
+        "rotaryLanes": 128,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 97,
+        "params": 1461892,
+        "activeParams": 3126,
+        "flopsPerToken": 3442688,
+        "cacheAt512": 528384,
+        "accuracy": {
+          "copy": 0.6379310344827587,
+          "replantAtZero": 0.6379310344827587,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 128; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 512,
+        "host": "llama",
+        "family": "Llama 3",
+        "note": "narrow head, 3:1 group, full rotation",
+        "heads": 8,
+        "kvHeads": 2,
+        "headDim": 64,
+        "qDim": 512,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 64,
+        "rotaryLanes": 64,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 1461896,
+        "activeParams": 3440,
+        "flopsPerToken": 3442688,
+        "cacheAt512": 528384,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 64; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 512,
+        "host": "phi",
+        "family": "Phi-4",
+        "note": "MHA, half the head rotated: the content channel",
+        "heads": 5,
+        "kvHeads": 5,
+        "headDim": 96,
+        "qDim": 480,
+        "tiling": -32,
+        "partialTiling": true,
+        "rotaryDim": 48,
+        "rotaryLanes": 48,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 48,
+        "canHost": true,
+        "bestLaneOffset": 48,
+        "params": 1789893,
+        "activeParams": 3757,
+        "flopsPerToken": 4065280,
+        "cacheAt512": 1970176,
+        "accuracy": {
+          "copy": 0.5862068965517241,
+          "replantAtZero": 0.5862068965517241,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 512,
+        "host": "gemma",
+        "family": "Gemma 3",
+        "note": "the widest head, 2:1 group, softcapped logits, full rotation",
+        "heads": 2,
+        "kvHeads": 1,
+        "headDim": 256,
+        "qDim": 512,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 256,
+        "rotaryLanes": 256,
+        "window": 128,
+        "softcap": 50,
+        "sink": false,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 225,
+        "params": 1593090,
+        "activeParams": 3128,
+        "flopsPerToken": 3311616,
+        "cacheAt512": 266240,
+        "accuracy": {
+          "copy": 0.46551724137931033,
+          "replantAtZero": 0.4827586206896552,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 256; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [
+          "window",
+          "softcap"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 512,
+        "host": "gptoss",
+        "family": "gpt-oss",
+        "note": "a sink in the denominator, 3:1 group, full rotation",
+        "heads": 8,
+        "kvHeads": 2,
+        "headDim": 64,
+        "qDim": 512,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 64,
+        "rotaryLanes": 64,
+        "window": 512,
+        "softcap": 0,
+        "sink": true,
+        "registerLanes": 0,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 1461896,
+        "activeParams": 3440,
+        "flopsPerToken": 3442688,
+        "cacheAt512": 528384,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "0 lanes outside a rotation of 64; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [
+          "sink"
+        ],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 512,
+        "host": "stablelm",
+        "family": "StableLM",
+        "note": "the bracket above: 32 lanes outside the rotation, one more than the register needs",
+        "heads": 8,
+        "kvHeads": 4,
+        "headDim": 64,
+        "qDim": 512,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 32,
+        "rotaryLanes": 32,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 32,
+        "canHost": true,
+        "bestLaneOffset": 32,
+        "params": 1593096,
+        "activeParams": 3692,
+        "flopsPerToken": 3704832,
+        "cacheAt512": 1052672,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": 1,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": true,
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      },
+      {
+        "width": 512,
+        "host": "internlm",
+        "family": "InternLM",
+        "note": "the bracket below: 30 lanes outside the rotation, one fewer than the register needs",
+        "heads": 8,
+        "kvHeads": 8,
+        "headDim": 64,
+        "qDim": 512,
+        "tiling": 0,
+        "partialTiling": false,
+        "rotaryDim": 34,
+        "rotaryLanes": 34,
+        "window": 512,
+        "softcap": 0,
+        "sink": false,
+        "registerLanes": 30,
+        "canHost": false,
+        "bestLaneOffset": 33,
+        "params": 1855496,
+        "activeParams": 4196,
+        "flopsPerToken": 4229120,
+        "cacheAt512": 2101248,
+        "accuracy": {
+          "copy": 0.8103448275862069,
+          "replantAtZero": 0.8103448275862069,
+          "replantAtRotation": null,
+          "replantAtBest": 1,
+          "ceiling": 1
+        },
+        "bestReusesRotation": false,
+        "cannotHost": "30 lanes outside a rotation of 34; the register needs 31",
+        "interfaces": [
+          "geometry",
+          "rotation"
+        ],
+        "scheme": [],
+        "chance": 0.038461538461538464,
+        "ruleOracle": 1
+      }
+    ]
+  },
+  "lanes": {
+    "width": 384,
+    "length": 24,
+    "sequences": 2,
+    "registerWidth": 31,
+    "rows": [
+      {
+        "width": 384,
+        "host": "mosaic",
+        "family": "MOSAIC",
+        "headDim": 32,
+        "rotaryDim": 0,
+        "laneOffset": 0,
+        "lastLane": 1,
+        "thetaPerToken": 1,
+        "thetaAcrossTask": 23,
+        "exactPredicted": true,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "mosaic",
+        "family": "MOSAIC",
+        "headDim": 32,
+        "rotaryDim": 0,
+        "laneOffset": 1,
+        "lastLane": 1,
+        "thetaPerToken": 0.5623413251903491,
+        "thetaAcrossTask": 12.933850479378028,
+        "exactPredicted": true,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "qwen",
+        "family": "Qwen3",
+        "headDim": 128,
+        "rotaryDim": 128,
+        "laneOffset": 0,
+        "lastLane": 97,
+        "thetaPerToken": 1,
+        "thetaAcrossTask": 23,
+        "exactPredicted": false,
+        "accuracy": 0.6666666666666666
+      },
+      {
+        "width": 384,
+        "host": "qwen",
+        "family": "Qwen3",
+        "headDim": 128,
+        "rotaryDim": 128,
+        "laneOffset": 8,
+        "lastLane": 97,
+        "thetaPerToken": 0.31622776601683794,
+        "thetaAcrossTask": 7.273238618387273,
+        "exactPredicted": false,
+        "accuracy": 0.7083333333333334
+      },
+      {
+        "width": 384,
+        "host": "qwen",
+        "family": "Qwen3",
+        "headDim": 128,
+        "rotaryDim": 128,
+        "laneOffset": 16,
+        "lastLane": 97,
+        "thetaPerToken": 0.1,
+        "thetaAcrossTask": 2.3000000000000003,
+        "exactPredicted": false,
+        "accuracy": 0.9583333333333334
+      },
+      {
+        "width": 384,
+        "host": "qwen",
+        "family": "Qwen3",
+        "headDim": 128,
+        "rotaryDim": 128,
+        "laneOffset": 24,
+        "lastLane": 97,
+        "thetaPerToken": 0.03162277660168379,
+        "thetaAcrossTask": 0.7273238618387272,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "qwen",
+        "family": "Qwen3",
+        "headDim": 128,
+        "rotaryDim": 128,
+        "laneOffset": 97,
+        "lastLane": 97,
+        "thetaPerToken": 8.659643233600654e-7,
+        "thetaAcrossTask": 0.000019917179437281503,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "llama",
+        "family": "Llama 3",
+        "headDim": 64,
+        "rotaryDim": 64,
+        "laneOffset": 0,
+        "lastLane": 33,
+        "thetaPerToken": 1,
+        "thetaAcrossTask": 23,
+        "exactPredicted": false,
+        "accuracy": 0.8333333333333334
+      },
+      {
+        "width": 384,
+        "host": "llama",
+        "family": "Llama 3",
+        "headDim": 64,
+        "rotaryDim": 64,
+        "laneOffset": 8,
+        "lastLane": 33,
+        "thetaPerToken": 0.1,
+        "thetaAcrossTask": 2.3000000000000003,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "llama",
+        "family": "Llama 3",
+        "headDim": 64,
+        "rotaryDim": 64,
+        "laneOffset": 16,
+        "lastLane": 33,
+        "thetaPerToken": 0.01,
+        "thetaAcrossTask": 0.23,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "llama",
+        "family": "Llama 3",
+        "headDim": 64,
+        "rotaryDim": 64,
+        "laneOffset": 24,
+        "lastLane": 33,
+        "thetaPerToken": 0.001,
+        "thetaAcrossTask": 0.023,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "llama",
+        "family": "Llama 3",
+        "headDim": 64,
+        "rotaryDim": 64,
+        "laneOffset": 33,
+        "lastLane": 33,
+        "thetaPerToken": 0.00007498942093324559,
+        "thetaAcrossTask": 0.0017247566814646484,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "phi",
+        "family": "Phi-4",
+        "headDim": 96,
+        "rotaryDim": 48,
+        "laneOffset": 0,
+        "lastLane": 65,
+        "thetaPerToken": 1,
+        "thetaAcrossTask": 23,
+        "exactPredicted": false,
+        "accuracy": 0.7083333333333334
+      },
+      {
+        "width": 384,
+        "host": "phi",
+        "family": "Phi-4",
+        "headDim": 96,
+        "rotaryDim": 48,
+        "laneOffset": 8,
+        "lastLane": 65,
+        "thetaPerToken": 0.2154434690031884,
+        "thetaAcrossTask": 4.955199787073333,
+        "exactPredicted": false,
+        "accuracy": 0.875
+      },
+      {
+        "width": 384,
+        "host": "phi",
+        "family": "Phi-4",
+        "headDim": 96,
+        "rotaryDim": 48,
+        "laneOffset": 16,
+        "lastLane": 65,
+        "thetaPerToken": 0.046415888336127795,
+        "thetaAcrossTask": 1.0675654317309393,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "phi",
+        "family": "Phi-4",
+        "headDim": 96,
+        "rotaryDim": 48,
+        "laneOffset": 24,
+        "lastLane": 65,
+        "thetaPerToken": 0.01,
+        "thetaAcrossTask": 0.23,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "phi",
+        "family": "Phi-4",
+        "headDim": 96,
+        "rotaryDim": 48,
+        "laneOffset": 48,
+        "lastLane": 65,
+        "thetaPerToken": 0.0001,
+        "thetaAcrossTask": 0.0023,
+        "exactPredicted": true,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "phi",
+        "family": "Phi-4",
+        "headDim": 96,
+        "rotaryDim": 48,
+        "laneOffset": 65,
+        "lastLane": 65,
+        "thetaPerToken": 0.000003831186849557285,
+        "thetaAcrossTask": 0.00008811729753981756,
+        "exactPredicted": true,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "gemma",
+        "family": "Gemma 3",
+        "headDim": 256,
+        "rotaryDim": 256,
+        "laneOffset": 0,
+        "lastLane": 225,
+        "thetaPerToken": 1,
+        "thetaAcrossTask": 23,
+        "exactPredicted": false,
+        "accuracy": 0.3333333333333333
+      },
+      {
+        "width": 384,
+        "host": "gemma",
+        "family": "Gemma 3",
+        "headDim": 256,
+        "rotaryDim": 256,
+        "laneOffset": 8,
+        "lastLane": 225,
+        "thetaPerToken": 0.5623413251903491,
+        "thetaAcrossTask": 12.933850479378028,
+        "exactPredicted": false,
+        "accuracy": 0.6666666666666666
+      },
+      {
+        "width": 384,
+        "host": "gemma",
+        "family": "Gemma 3",
+        "headDim": 256,
+        "rotaryDim": 256,
+        "laneOffset": 16,
+        "lastLane": 225,
+        "thetaPerToken": 0.31622776601683794,
+        "thetaAcrossTask": 7.273238618387273,
+        "exactPredicted": false,
+        "accuracy": 0.6666666666666666
+      },
+      {
+        "width": 384,
+        "host": "gemma",
+        "family": "Gemma 3",
+        "headDim": 256,
+        "rotaryDim": 256,
+        "laneOffset": 24,
+        "lastLane": 225,
+        "thetaPerToken": 0.1778279410038923,
+        "thetaAcrossTask": 4.0900426430895225,
+        "exactPredicted": false,
+        "accuracy": 0.75
+      },
+      {
+        "width": 384,
+        "host": "gemma",
+        "family": "Gemma 3",
+        "headDim": 256,
+        "rotaryDim": 256,
+        "laneOffset": 225,
+        "lastLane": 225,
+        "thetaPerToken": 9.30572040929699e-8,
+        "thetaAcrossTask": 0.000002140315694138308,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "gptoss",
+        "family": "gpt-oss",
+        "headDim": 64,
+        "rotaryDim": 64,
+        "laneOffset": 0,
+        "lastLane": 33,
+        "thetaPerToken": 1,
+        "thetaAcrossTask": 23,
+        "exactPredicted": false,
+        "accuracy": 0.8333333333333334
+      },
+      {
+        "width": 384,
+        "host": "gptoss",
+        "family": "gpt-oss",
+        "headDim": 64,
+        "rotaryDim": 64,
+        "laneOffset": 8,
+        "lastLane": 33,
+        "thetaPerToken": 0.1,
+        "thetaAcrossTask": 2.3000000000000003,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "gptoss",
+        "family": "gpt-oss",
+        "headDim": 64,
+        "rotaryDim": 64,
+        "laneOffset": 16,
+        "lastLane": 33,
+        "thetaPerToken": 0.01,
+        "thetaAcrossTask": 0.23,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "gptoss",
+        "family": "gpt-oss",
+        "headDim": 64,
+        "rotaryDim": 64,
+        "laneOffset": 24,
+        "lastLane": 33,
+        "thetaPerToken": 0.001,
+        "thetaAcrossTask": 0.023,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "gptoss",
+        "family": "gpt-oss",
+        "headDim": 64,
+        "rotaryDim": 64,
+        "laneOffset": 33,
+        "lastLane": 33,
+        "thetaPerToken": 0.00007498942093324559,
+        "thetaAcrossTask": 0.0017247566814646484,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "stablelm",
+        "family": "StableLM",
+        "headDim": 64,
+        "rotaryDim": 32,
+        "laneOffset": 0,
+        "lastLane": 33,
+        "thetaPerToken": 1,
+        "thetaAcrossTask": 23,
+        "exactPredicted": false,
+        "accuracy": 0.8333333333333334
+      },
+      {
+        "width": 384,
+        "host": "stablelm",
+        "family": "StableLM",
+        "headDim": 64,
+        "rotaryDim": 32,
+        "laneOffset": 8,
+        "lastLane": 33,
+        "thetaPerToken": 0.1,
+        "thetaAcrossTask": 2.3000000000000003,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "stablelm",
+        "family": "StableLM",
+        "headDim": 64,
+        "rotaryDim": 32,
+        "laneOffset": 16,
+        "lastLane": 33,
+        "thetaPerToken": 0.01,
+        "thetaAcrossTask": 0.23,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "stablelm",
+        "family": "StableLM",
+        "headDim": 64,
+        "rotaryDim": 32,
+        "laneOffset": 24,
+        "lastLane": 33,
+        "thetaPerToken": 0.001,
+        "thetaAcrossTask": 0.023,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "stablelm",
+        "family": "StableLM",
+        "headDim": 64,
+        "rotaryDim": 32,
+        "laneOffset": 32,
+        "lastLane": 33,
+        "thetaPerToken": 0.0001,
+        "thetaAcrossTask": 0.0023,
+        "exactPredicted": true,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "stablelm",
+        "family": "StableLM",
+        "headDim": 64,
+        "rotaryDim": 32,
+        "laneOffset": 33,
+        "lastLane": 33,
+        "thetaPerToken": 0.00007498942093324559,
+        "thetaAcrossTask": 0.0017247566814646484,
+        "exactPredicted": true,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "internlm",
+        "family": "InternLM",
+        "headDim": 64,
+        "rotaryDim": 34,
+        "laneOffset": 0,
+        "lastLane": 33,
+        "thetaPerToken": 1,
+        "thetaAcrossTask": 23,
+        "exactPredicted": false,
+        "accuracy": 0.8333333333333334
+      },
+      {
+        "width": 384,
+        "host": "internlm",
+        "family": "InternLM",
+        "headDim": 64,
+        "rotaryDim": 34,
+        "laneOffset": 8,
+        "lastLane": 33,
+        "thetaPerToken": 0.1,
+        "thetaAcrossTask": 2.3000000000000003,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "internlm",
+        "family": "InternLM",
+        "headDim": 64,
+        "rotaryDim": 34,
+        "laneOffset": 16,
+        "lastLane": 33,
+        "thetaPerToken": 0.01,
+        "thetaAcrossTask": 0.23,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "internlm",
+        "family": "InternLM",
+        "headDim": 64,
+        "rotaryDim": 34,
+        "laneOffset": 24,
+        "lastLane": 33,
+        "thetaPerToken": 0.001,
+        "thetaAcrossTask": 0.023,
+        "exactPredicted": false,
+        "accuracy": 1
+      },
+      {
+        "width": 384,
+        "host": "internlm",
+        "family": "InternLM",
+        "headDim": 64,
+        "rotaryDim": 34,
+        "laneOffset": 33,
+        "lastLane": 33,
+        "thetaPerToken": 0.00007498942093324559,
+        "thetaAcrossTask": 0.0017247566814646484,
+        "exactPredicted": false,
+        "accuracy": 1
+      }
+    ]
+  },
+  "schedule": {
+    "preset": "micro",
+    "motifs": 4,
+    "layers": 12,
+    "mixtures": 4,
+    "budget": 1280,
+    "dFf": 320,
+    "paramSpread": 0,
+    "flopSpread": 0,
+    "signalSpread": 0.013164292590999748,
+    "rows": [
+      {
+        "id": "uniform",
+        "label": "uniform",
+        "describe": "every mixture the same width",
+        "widths": [
+          256,
+          256,
+          384,
+          384
+        ],
+        "minWidth": 256,
+        "maxWidth": 384,
+        "meanWidth": 320,
+        "params": 6432184,
+        "activeParams": 6403988,
+        "flopsPerToken": 5881776,
+        "cacheAt8192": 447488,
+        "rms": [
+          0.11197,
+          0.11197,
+          0.178888,
+          0.616935,
+          0.616935,
+          0.653135,
+          1.004934,
+          1.004934,
+          1.038767,
+          1.248405,
+          1.248405,
+          1.266592,
+          1.458955
+        ],
+        "finalRms": 1.4589549136857334,
+        "rmsDrift": 12.02991580134261,
+        "finalRmsVsUniform": 0
+      },
+      {
+        "id": "front",
+        "label": "front-loaded",
+        "describe": "1.75× at the first mixture, 0.55× at the last",
+        "widths": [
+          512,
+          384,
+          256,
+          128
+        ],
+        "minWidth": 128,
+        "maxWidth": 512,
+        "meanWidth": 320,
+        "params": 6432184,
+        "activeParams": 6403988,
+        "flopsPerToken": 5881776,
+        "cacheAt8192": 447488,
+        "rms": [
+          0.11197,
+          0.11197,
+          0.178888,
+          0.660298,
+          0.660298,
+          0.697908,
+          0.97082,
+          0.97082,
+          0.993603,
+          1.303514,
+          1.303514,
+          1.333371,
+          1.478161
+        ],
+        "finalRms": 1.4781610230465692,
+        "rmsDrift": 12.201445425387577,
+        "finalRmsVsUniform": 0.013164292590999748
+      },
+      {
+        "id": "back",
+        "label": "back-loaded",
+        "describe": "0.55× at the first mixture, 1.75× at the last",
+        "widths": [
+          128,
+          256,
+          384,
+          512
+        ],
+        "minWidth": 128,
+        "maxWidth": 512,
+        "meanWidth": 320,
+        "params": 6432184,
+        "activeParams": 6403988,
+        "flopsPerToken": 5881776,
+        "cacheAt8192": 447488,
+        "rms": [
+          0.11197,
+          0.11197,
+          0.178888,
+          0.646177,
+          0.646177,
+          0.670857,
+          0.892611,
+          0.892611,
+          0.945185,
+          1.210037,
+          1.210037,
+          1.243317,
+          1.442116
+        ],
+        "finalRms": 1.4421158900991857,
+        "rmsDrift": 11.879526603258865,
+        "finalRmsVsUniform": -0.011541839592566647
+      }
+    ]
+  },
+  "sizes": {
+    "rows": [
+      {
+        "name": "MOSAIC-0.5B",
+        "target": 500000000,
+        "params": 492830720,
+        "activeParamsPerToken": 238026752,
+        "flopsPerToken": 519180288,
+        "cacheAtContext": 26738688,
+        "cachePerToken": 512,
+        "intensity": 19.416819852941178,
+        "layers": 24,
+        "dFf": 2304,
+        "dFfPerLayer": null,
+        "context": 32768,
+        "vocab": 49152,
+        "perLayer": {
+          "params": {
+            "linear": 31463424,
+            "window": 16121856,
+            "conv": 12607488,
+            "moe": 382255104
+          },
+          "flops": {
+            "linear": 100663296,
+            "window": 37748736,
+            "conv": 25202688,
+            "moe": 254902272
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-1.7B",
+        "target": 1700000000,
+        "params": 1724669952,
+        "activeParamsPerToken": 743202816,
+        "flopsPerToken": 1659166720,
+        "cacheAtContext": 106954752,
+        "cachePerToken": 1024,
+        "intensity": 15.51279105392157,
+        "layers": 24,
+        "dFf": 3328,
+        "dFfPerLayer": null,
+        "context": 32768,
+        "vocab": 65536,
+        "perLayer": {
+          "params": {
+            "linear": 125841408,
+            "window": 64487424,
+            "conv": 50380800,
+            "moe": 1349640192
+          },
+          "flops": {
+            "linear": 402653184,
+            "window": 150994944,
+            "conv": 100737024,
+            "moe": 736346112
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-4B",
+        "target": 4000000000,
+        "params": 4037493760,
+        "activeParamsPerToken": 1583825920,
+        "flopsPerToken": 3518504960,
+        "cacheAtContext": 220200960,
+        "cachePerToken": 1280,
+        "intensity": 15.978608630952381,
+        "layers": 32,
+        "dFf": 4992,
+        "dFfPerLayer": null,
+        "context": 65536,
+        "vocab": 65536,
+        "perLayer": {
+          "params": {
+            "linear": 262164480,
+            "window": 128450560,
+            "conv": 104939520,
+            "moe": 3373998080
+          },
+          "flops": {
+            "linear": 838860800,
+            "window": 293601280,
+            "conv": 209838080,
+            "moe": 1840660480
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-9B",
+        "target": 9000000000,
+        "params": 9094447104,
+        "activeParamsPerToken": 4187111424,
+        "flopsPerToken": 9526820864,
+        "cacheAtContext": 713031680,
+        "cachePerToken": 2048,
+        "intensity": 13.36100643382353,
+        "layers": 40,
+        "dFf": 3328,
+        "dFfPerLayer": null,
+        "context": 131072,
+        "vocab": 131072,
+        "perLayer": {
+          "params": {
+            "linear": 838901760,
+            "window": 429916160,
+            "conv": 335708160,
+            "moe": 6952714240
+          },
+          "flops": {
+            "linear": 2684354560,
+            "window": 1006632960,
+            "conv": 671334400,
+            "moe": 4090757120
+          }
+        },
+        "accounted": true
+      },
+      {
+        "name": "MOSAIC-27B",
+        "target": 27000000000,
+        "params": 27069767680,
+        "activeParamsPerToken": 10884997120,
+        "flopsPerToken": 24227450880,
+        "cacheAtContext": 1541406720,
+        "cachePerToken": 2560,
+        "intensity": 15.717753507653061,
+        "layers": 56,
+        "dFf": 6272,
+        "dFfPerLayer": null,
+        "context": 262144,
+        "vocab": 131072,
+        "perLayer": {
+          "params": {
+            "linear": 1835079680,
+            "window": 899153920,
+            "conv": 734289920,
+            "moe": 22929571840
+          },
+          "flops": {
+            "linear": 5872025600,
+            "window": 2055208960,
+            "conv": 1468436480,
+            "moe": 13489602560
+          }
+        },
+        "accounted": true
+      }
+    ],
+    "presets": [
+      {
+        "preset": "nano",
+        "dModel": 96,
+        "blocks": 3,
+        "params": 370024,
+        "active": 77315,
+        "cacheAt8k": 43776,
+        "cacheAt32k": 43776
+      },
+      {
+        "preset": "micro",
+        "dModel": 160,
+        "blocks": 6,
+        "params": 3231452,
+        "active": 416394,
+        "cacheAt8k": 223744,
+        "cacheAt32k": 223744
+      },
+      {
+        "preset": "milli",
+        "dModel": 320,
+        "blocks": 9,
+        "params": 19299449,
+        "active": 2472862,
+        "cacheAt8k": 1310208,
+        "cacheAt32k": 1310208
+      }
+    ]
+  },
+  "systems": {
+    "decodeEquivalence": {
+      "maxLogitDiff": 0,
+      "maxResidualDiff": 0,
+      "tokens": 48
+    },
+    "cache": {
+      "at8k": {
+        "bytes": 43776,
+        "intensity": 0.2820578106297642,
+        "flopsPerToken": 429820
+      },
+      "at32k": {
+        "bytes": 43776,
+        "intensity": 0.2820578106297642,
+        "flopsPerToken": 429820
+      },
+      "balance": {
+        "laptop cpu, 8 cores, fp32": 2.5,
+        "h100 sxm, fp16 tensor": 295.5223880597015
+      },
+      "motifParams": 370024,
+      "motifByOrgan": {
+        "conv": 18912,
+        "hybrid": 61860,
+        "moe": 276964
+      }
+    },
+    "signal": [
+      {
+        "depth": 0,
+        "rms": 0.14230118176907286
+      },
+      {
+        "depth": 1,
+        "rms": 0.14230118176907286
+      },
+      {
+        "depth": 2,
+        "rms": 0.3442305584647213
+      },
+      {
+        "depth": 3,
+        "rms": 0.3442305584647213
+      }
+    ],
+    "params": {
+      "total": 93060,
+      "active": 1108,
+      "groups": {
+        "embedding (tied head)": 2976,
+        "final norm": 96,
+        "readout": 9216,
+        "conv · block 0 (shift)": 18912,
+        "linear · block 1 (induce)": 37057,
+        "window · block 2 (induce)": 24803
+      },
+      "byOrgan": {
+        "conv": 18912,
+        "linear": 37057,
+        "window": 24803
+      }
+    },
+    "budget": {
+      "flops": 36081828000,
+      "measurements": 229,
+      "refusals": [],
+      "rssMb": 216,
+      "budget": {
+        "gpuSeconds": 0,
+        "maxFlopsPerForward": 6000000000,
+        "maxFlopsPerRun": 40000000000,
+        "maxSecondsPerMeasurement": 120,
+        "maxRssMb": 1200
+      }
+    }
+  },
+  "budget": {
+    "flops": 36081828000,
+    "measurements": 229,
+    "refusals": [],
+    "rssMb": 216,
+    "budget": {
+      "gpuSeconds": 0,
+      "maxFlopsPerForward": 6000000000,
+      "maxFlopsPerRun": 40000000000,
+      "maxSecondsPerMeasurement": 120,
+      "maxRssMb": 1200
+    }
+  }
+}
