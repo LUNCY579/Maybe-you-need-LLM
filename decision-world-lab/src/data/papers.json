@@ -1,0 +1,1002 @@
+[
+ {
+  "title": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+  "band": 1,
+  "decision": 9,
+  "world": 6,
+  "contribution": "Verified-reward reinforcement learning",
+  "url": "https://www.nature.com/articles/s41586-025-09422-z",
+  "evidence": "reviewed",
+  "slug": "deepseek-r1-incentivizing-reasoning-capability-in-llms-via-reinforcement-learning"
+ },
+ {
+  "title": "Attention Is All You Need",
+  "band": 1,
+  "decision": 7,
+  "world": 8,
+  "contribution": "Transformer sequence backbone",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "attention-is-all-you-need"
+ },
+ {
+  "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+  "band": 1,
+  "decision": 6,
+  "world": 6,
+  "contribution": "State and goal encoding",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "bert-pre-training-of-deep-bidirectional-transformers-for-language-understanding"
+ },
+ {
+  "title": "Deep Residual Learning for Image Recognition",
+  "band": 1,
+  "decision": 4,
+  "world": 7,
+  "contribution": "Stable deep-network architecture",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "deep-residual-learning-for-image-recognition"
+ },
+ {
+  "title": "Training Language Models to Follow Instructions with Human Feedback",
+  "band": 1,
+  "decision": 7,
+  "world": 3,
+  "contribution": "Reward learning and policy alignment",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "training-language-models-to-follow-instructions-with-human-feedback"
+ },
+ {
+  "title": "Learning Transferable Reasoning from Natural Language Supervision",
+  "band": 1,
+  "decision": 4,
+  "world": 4,
+  "contribution": "Natural language supervision",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "learning-transferable-reasoning-from-natural-language-supervision"
+ },
+ {
+  "title": "GPT-4 Technical Report",
+  "band": 1,
+  "decision": 4,
+  "world": 4,
+  "contribution": "General foundation-model capabilities",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "gpt-4-technical-report"
+ },
+ {
+  "title": "Language Models are Few-Shot Learners",
+  "band": 1,
+  "decision": 4,
+  "world": 4,
+  "contribution": "In-context adaptation",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "language-models-are-few-shot-learners"
+ },
+ {
+  "title": "ImageNet Classification with Deep Convolutional Neural Networks",
+  "band": 1,
+  "decision": 2,
+  "world": 5,
+  "contribution": "Visual representation backbone",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "imagenet-classification-with-deep-convolutional-neural-networks"
+ },
+ {
+  "title": "Process Supervision at Scale: Training Verifiers Without Human Labels",
+  "band": 2,
+  "decision": 9,
+  "world": 7,
+  "contribution": "Transition and step verification",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "process-supervision-at-scale-training-verifiers-without-human-labels"
+ },
+ {
+  "title": "LoRA: Low-Rank Adaptation of Large Language Models",
+  "band": 2,
+  "decision": 8,
+  "world": 8,
+  "contribution": "Parameter-efficient specialization",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "lora-low-rank-adaptation-of-large-language-models"
+ },
+ {
+  "title": "Recursive Self-Distillation Improves Reasoning in Large Language Models",
+  "band": 2,
+  "decision": 8,
+  "world": 6,
+  "contribution": "Policy distillation",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "recursive-self-distillation-improves-reasoning-in-large-language-models"
+ },
+ {
+  "title": "Qwen3 Technical Report",
+  "band": 2,
+  "decision": 6,
+  "world": 6,
+  "contribution": "Starting compact LM backbone",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "qwen3-technical-report"
+ },
+ {
+  "title": "Sparse Mixture-of-Depths Transformers for Long-Context Reasoning",
+  "band": 2,
+  "decision": 5,
+  "world": 7,
+  "contribution": "Adaptive computation",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "sparse-mixture-of-depths-transformers-for-long-context-reasoning"
+ },
+ {
+  "title": "Learning Transferable Visual Models from Natural Language Supervision",
+  "band": 2,
+  "decision": 5,
+  "world": 7,
+  "contribution": "Multimodal representation alignment",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "learning-transferable-visual-models-from-natural-language-supervision"
+ },
+ {
+  "title": "DeepSeek-V3 Technical Report",
+  "band": 2,
+  "decision": 5,
+  "world": 6,
+  "contribution": "Efficient large language model",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "deepseek-v3-technical-report"
+ },
+ {
+  "title": "Denoising Diffusion Probabilistic Models",
+  "band": 2,
+  "decision": 3,
+  "world": 8,
+  "contribution": "Stochastic generative dynamics",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "denoising-diffusion-probabilistic-models"
+ },
+ {
+  "title": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+  "band": 2,
+  "decision": 6,
+  "world": 4,
+  "contribution": "Reasoning trajectories as training signal",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "chain-of-thought-prompting-elicits-reasoning-in-large-language-models"
+ },
+ {
+  "title": "The Llama 3 Herd of Models",
+  "band": 2,
+  "decision": 4,
+  "world": 4,
+  "contribution": "General model design and recipes",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "the-llama-3-herd-of-models"
+ },
+ {
+  "title": "Scaling Laws for Neural Language Models",
+  "band": 2,
+  "decision": 3,
+  "world": 3,
+  "contribution": "Compute planning",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "scaling-laws-for-neural-language-models"
+ },
+ {
+  "title": "Contrastive Value Pretraining for Sample-Efficient Reinforcement Learning",
+  "band": 3,
+  "decision": 10,
+  "world": 8,
+  "contribution": "Goal-conditioned value representation",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "contrastive-value-pretraining-for-sample-efficient-reinforcement-learning"
+ },
+ {
+  "title": "Deep Reinforcement Learning from Human Preferences",
+  "band": 3,
+  "decision": 9,
+  "world": 7,
+  "contribution": "Preferences over trajectories",
+  "url": "https://papers.neurips.cc/paper/7017-deep-reinforcement-learning-from-human-preferences.pdf",
+  "evidence": "reviewed",
+  "slug": "deep-reinforcement-learning-from-human-preferences"
+ },
+ {
+  "title": "Proximal Policy Optimization Algorithms",
+  "band": 3,
+  "decision": 9,
+  "world": 7,
+  "contribution": "Policy optimization with critics",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "proximal-policy-optimization-algorithms"
+ },
+ {
+  "title": "Mamba: Linear-Time Sequence Modeling with Selective State Spaces",
+  "band": 3,
+  "decision": 7,
+  "world": 9,
+  "contribution": "Recurrent latent dynamics / temporal memory",
+  "url": "https://arxiv.org/abs/2312.00752",
+  "evidence": "reviewed",
+  "slug": "mamba-linear-time-sequence-modeling-with-selective-state-spaces"
+ },
+ {
+  "title": "Direct Preference Optimization: Your Language Model is Secretly a Reward Model",
+  "band": 3,
+  "decision": 10,
+  "world": 5,
+  "contribution": "Pairwise preference / action ranking",
+  "url": "https://papers.neurips.cc/paper_files/paper/2023/hash/a85b405ed65c6477a4fe8302b5e06ce7-Abstract-Conference.html",
+  "evidence": "reviewed",
+  "slug": "direct-preference-optimization-your-language-model-is-secretly-a-reward-model"
+ },
+ {
+  "title": "Token-Level Advantage Shaping for Reinforcement Learning with Verifiable Rewards",
+  "band": 3,
+  "decision": 9,
+  "world": 6,
+  "contribution": "Fine-grained credit assignment",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "token-level-advantage-shaping-for-reinforcement-learning-with-verifiable-rewards"
+ },
+ {
+  "title": "DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models",
+  "band": 3,
+  "decision": 7,
+  "world": 5,
+  "contribution": "Verified outcome policy training",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "deepseekmath-pushing-the-limits-of-mathematical-reasoning-in-open-language-models"
+ },
+ {
+  "title": "DeepSeek-V2: A Strong Economical and Efficient Mixture-of-Experts Language Model",
+  "band": 3,
+  "decision": 5,
+  "world": 6,
+  "contribution": "Compact-efficient model design",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "deepseek-v2-a-strong-economical-and-efficient-mixture-of-experts-language-model"
+ },
+ {
+  "title": "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale",
+  "band": 3,
+  "decision": 4,
+  "world": 7,
+  "contribution": "Visual state encoders",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "an-image-is-worth-16x16-words-transformers-for-image-recognition-at-scale"
+ },
+ {
+  "title": "Constitutional AI: Harmlessness from AI Feedback",
+  "band": 3,
+  "decision": 6,
+  "world": 3,
+  "contribution": "Preference constraints",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "constitutional-ai-harmlessness-from-ai-feedback"
+ },
+ {
+  "title": "Implicit Curriculum Learning Emerges in Large-Batch Pretraining",
+  "band": 3,
+  "decision": 4,
+  "world": 4,
+  "contribution": "Data and training schedule",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "implicit-curriculum-learning-emerges-in-large-batch-pretraining"
+ },
+ {
+  "title": "Rank-Adaptive Optimizer States for Memory-Efficient Pretraining",
+  "band": 3,
+  "decision": 3,
+  "world": 3,
+  "contribution": "Training-memory efficiency",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "rank-adaptive-optimizer-states-for-memory-efficient-pretraining"
+ },
+ {
+  "title": "Expert Collapse in Fine-Grained Mixture-of-Experts: Causes and Remedies",
+  "band": 3,
+  "decision": 2,
+  "world": 3,
+  "contribution": "Mixture-of-experts training stability",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "expert-collapse-in-fine-grained-mixture-of-experts-causes-and-remedies"
+ },
+ {
+  "title": "DAPO: An Open-Source LLM Reinforcement Learning System at Scale",
+  "band": 4,
+  "decision": 8,
+  "world": 6,
+  "contribution": "Stable outcome-driven policy optimization",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "dapo-an-open-source-llm-reinforcement-learning-system-at-scale"
+ },
+ {
+  "title": "VARL: Variance-Aware Reinforcement Learning for Long-Horizon Reasoning",
+  "band": 4,
+  "decision": 7,
+  "world": 6,
+  "contribution": "Long-horizon reward variance",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "varl-variance-aware-reinforcement-learning-for-long-horizon-reasoning"
+ },
+ {
+  "title": "Native Sparse Attention: Hardware-Aligned and Natively Trainable Sparse Attention",
+  "band": 4,
+  "decision": 5,
+  "world": 8,
+  "contribution": "Scalable long-sequence memory",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "native-sparse-attention-hardware-aligned-and-natively-trainable-sparse-attention"
+ },
+ {
+  "title": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+  "band": 4,
+  "decision": 5,
+  "world": 7,
+  "contribution": "Efficient memory-bound sequence compute",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "flashattention-fast-and-memory-efficient-exact-attention-with-io-awareness"
+ },
+ {
+  "title": "Delayed Generalization in Reinforcement Learning from Human Feedback",
+  "band": 4,
+  "decision": 6,
+  "world": 5,
+  "contribution": "Policy generalization",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "delayed-generalization-in-reinforcement-learning-from-human-feedback"
+ },
+ {
+  "title": "Kimi k1.5: Scaling Reinforcement Learning with LLMs",
+  "band": 4,
+  "decision": 6,
+  "world": 5,
+  "contribution": "RL scaling recipe",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "kimi-k1-5-scaling-reinforcement-learning-with-llms"
+ },
+ {
+  "title": "Early-Exit Speculation: Self-Drafting with Shallow Decoder Heads",
+  "band": 4,
+  "decision": 6,
+  "world": 4,
+  "contribution": "Decision latency reduction",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "early-exit-speculation-self-drafting-with-shallow-decoder-heads"
+ },
+ {
+  "title": "Grokking: Generalization Beyond Overfitting on Small Algorithmic Datasets",
+  "band": 4,
+  "decision": 5,
+  "world": 5,
+  "contribution": "Generalization / rule learning",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "grokking-generalization-beyond-overfitting-on-small-algorithmic-datasets"
+ },
+ {
+  "title": "Weight-Space Arithmetic for Zero-Shot Skill Composition",
+  "band": 4,
+  "decision": 5,
+  "world": 5,
+  "contribution": "Compositional skill adaptation",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "weight-space-arithmetic-for-zero-shot-skill-composition"
+ },
+ {
+  "title": "Revisiting Positional Interpolation for Context Extension Beyond One Million Tokens",
+  "band": 4,
+  "decision": 3,
+  "world": 7,
+  "contribution": "Long temporal context",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "revisiting-positional-interpolation-for-context-extension-beyond-one-million-tokens"
+ },
+ {
+  "title": "Hyper-Connections",
+  "band": 4,
+  "decision": 4,
+  "world": 5,
+  "contribution": "Residual feature mixing",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "hyper-connections"
+ },
+ {
+  "title": "Spectral Bias in Attention: Why Transformers Prefer Low-Frequency Functions",
+  "band": 4,
+  "decision": 4,
+  "world": 5,
+  "contribution": "Temporal signal bias",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "spectral-bias-in-attention-why-transformers-prefer-low-frequency-functions"
+ },
+ {
+  "title": "Warmup-Stable-Decay Schedules Implicitly Regularize Sharpness",
+  "band": 4,
+  "decision": 4,
+  "world": 4,
+  "contribution": "Optimization schedule",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "warmup-stable-decay-schedules-implicitly-regularize-sharpness"
+ },
+ {
+  "title": "DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models",
+  "band": 4,
+  "decision": 3,
+  "world": 4,
+  "contribution": "Sparse conditional computation",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "deepseekmoe-towards-ultimate-expert-specialization-in-mixture-of-experts-language-models"
+ },
+ {
+  "title": "Gradient Noise Scale Predicts Emergent Capabilities",
+  "band": 4,
+  "decision": 2,
+  "world": 2,
+  "contribution": "Optimization diagnostics",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "gradient-noise-scale-predicts-emergent-capabilities"
+ },
+ {
+  "title": "Reward Hacking Scales Predictably with Policy Size",
+  "band": 5,
+  "decision": 8,
+  "world": 7,
+  "contribution": "Reward-model failure modes",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "reward-hacking-scales-predictably-with-policy-size"
+ },
+ {
+  "title": "Synthetic Preference Data Collapses Reward Model Diversity",
+  "band": 5,
+  "decision": 8,
+  "world": 6,
+  "contribution": "Preference-model robustness",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "synthetic-preference-data-collapses-reward-model-diversity"
+ },
+ {
+  "title": "Understanding R1-Zero-Like Training: A Critical Perspective",
+  "band": 5,
+  "decision": 7,
+  "world": 6,
+  "contribution": "Verified-RL ablations",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "understanding-r1-zero-like-training-a-critical-perspective"
+ },
+ {
+  "title": "Measuring Chain-of-Thought Faithfulness Under Outcome-Based Reinforcement Learning",
+  "band": 5,
+  "decision": 7,
+  "world": 6,
+  "contribution": "Faithfulness of rationales",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "measuring-chain-of-thought-faithfulness-under-outcome-based-reinforcement-learning"
+ },
+ {
+  "title": "On the Limits of Intrinsic Self-Correction in Reasoning Language Models",
+  "band": 5,
+  "decision": 6,
+  "world": 7,
+  "contribution": "Verifier / state-checking limits",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "on-the-limits-of-intrinsic-self-correction-in-reasoning-language-models"
+ },
+ {
+  "title": "The Reversal Curse: LLMs Trained on A is B Fail to Learn B is A",
+  "band": 5,
+  "decision": 6,
+  "world": 6,
+  "contribution": "Bidirectional state knowledge",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "the-reversal-curse-llms-trained-on-a-is-b-fail-to-learn-b-is-a"
+ },
+ {
+  "title": "KV-Cache Eviction as Implicit Retrieval",
+  "band": 5,
+  "decision": 4,
+  "world": 7,
+  "contribution": "Temporal memory management",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "kv-cache-eviction-as-implicit-retrieval"
+ },
+ {
+  "title": "Hyperloop Transformers",
+  "band": 5,
+  "decision": 4,
+  "world": 6,
+  "contribution": "Recurrent architecture concept",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "hyperloop-transformers"
+ },
+ {
+  "title": "mHC: Manifold-Constrained Hyper-Connections",
+  "band": 5,
+  "decision": 4,
+  "world": 5,
+  "contribution": "Stable residual dynamics",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "mhc-manifold-constrained-hyper-connections"
+ },
+ {
+  "title": "Muon is Scalable for LLM Training",
+  "band": 5,
+  "decision": 4,
+  "world": 4,
+  "contribution": "Optimization efficiency",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "muon-is-scalable-for-llm-training"
+ },
+ {
+  "title": "Curriculum Annealing: Data Ordering Effects at the End of Pretraining",
+  "band": 5,
+  "decision": 4,
+  "world": 4,
+  "contribution": "Data scheduling",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "curriculum-annealing-data-ordering-effects-at-the-end-of-pretraining"
+ },
+ {
+  "title": "The Superposition Bottleneck in Sparse Autoencoder Features",
+  "band": 5,
+  "decision": 3,
+  "world": 5,
+  "contribution": "Feature disentanglement",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "the-superposition-bottleneck-in-sparse-autoencoder-features"
+ },
+ {
+  "title": "Ternary Experts: Scaling Mixture-of-Experts with 1.58-Bit Routing",
+  "band": 5,
+  "decision": 3,
+  "world": 4,
+  "contribution": "Weight-efficient routing",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "ternary-experts-scaling-mixture-of-experts-with-1-58-bit-routing"
+ },
+ {
+  "title": "Attention Heads Specialize Before Loss Plateaus Break",
+  "band": 5,
+  "decision": 2,
+  "world": 4,
+  "contribution": "Representation diagnostics",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "attention-heads-specialize-before-loss-plateaus-break"
+ },
+ {
+  "title": "DeepSeek-OCR: Contexts Optical Compression",
+  "band": 5,
+  "decision": 2,
+  "world": 4,
+  "contribution": "Observation compression",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "deepseek-ocr-contexts-optical-compression"
+ },
+ {
+  "title": "Sinkhorn Routing: Doubly Stochastic Load Balancing for Fine-Grained Mixture-of-Experts",
+  "band": 5,
+  "decision": 2,
+  "world": 3,
+  "contribution": "Expert load balancing",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "sinkhorn-routing-doubly-stochastic-load-balancing-for-fine-grained-mixture-of-experts"
+ },
+ {
+  "title": "Tokenizer Drift: How Vocabulary Overlap Shapes Cross-Lingual Transfer",
+  "band": 5,
+  "decision": 2,
+  "world": 2,
+  "contribution": "Tokenizer transfer",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "tokenizer-drift-how-vocabulary-overlap-shapes-cross-lingual-transfer"
+ },
+ {
+  "title": "Distributional Value Heads for Language Model Critics",
+  "band": 6,
+  "decision": 10,
+  "world": 8,
+  "contribution": "Critic uncertainty / return distributions",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "distributional-value-heads-for-language-model-critics"
+ },
+ {
+  "title": "Hierarchical Credit Assignment for Multi-Turn Agentic Reinforcement Learning",
+  "band": 6,
+  "decision": 10,
+  "world": 8,
+  "contribution": "Multi-step action attribution",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "hierarchical-credit-assignment-for-multi-turn-agentic-reinforcement-learning"
+ },
+ {
+  "title": "Your Classifier Is Secretly an Energy-Based Model and You Should Treat It Like One",
+  "band": 6,
+  "decision": 9,
+  "world": 7,
+  "contribution": "Energy-based option scoring",
+  "url": "https://research.google/pubs/your-classifier-is-secretly-an-energy-based-model-and-you-should-treat-it-like-one/",
+  "evidence": "reviewed",
+  "slug": "your-classifier-is-secretly-an-energy-based-model-and-you-should-treat-it-like-one"
+ },
+ {
+  "title": "Recursive Reward Distillation for Open-Ended Agents",
+  "band": 6,
+  "decision": 9,
+  "world": 7,
+  "contribution": "Long-run decision distillation",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "recursive-reward-distillation-for-open-ended-agents"
+ },
+ {
+  "title": "Hopfield Networks Is All You Need",
+  "band": 6,
+  "decision": 6,
+  "world": 8,
+  "contribution": "Associative / persistent memory",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "hopfield-networks-is-all-you-need"
+ },
+ {
+  "title": "Entropic Rollout Pruning for Efficient Group Policy Optimization",
+  "band": 6,
+  "decision": 7,
+  "world": 5,
+  "contribution": "Cheaper policy rollouts",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "entropic-rollout-pruning-for-efficient-group-policy-optimization"
+ },
+ {
+  "title": "Rethinking Group Baselines in Critic-Free Policy Optimization",
+  "band": 6,
+  "decision": 7,
+  "world": 5,
+  "contribution": "RLVR baseline estimation",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "rethinking-group-baselines-in-critic-free-policy-optimization"
+ },
+ {
+  "title": "Overthinking Tokens: Measuring Wasted Compute in Reasoning Models",
+  "band": 6,
+  "decision": 7,
+  "world": 4,
+  "contribution": "Test-time compute optimization",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "overthinking-tokens-measuring-wasted-compute-in-reasoning-models"
+ },
+ {
+  "title": "Benchmark Contamination Detection via Perplexity Asymmetry",
+  "band": 6,
+  "decision": 5,
+  "world": 5,
+  "contribution": "Evaluation validity",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "benchmark-contamination-detection-via-perplexity-asymmetry"
+ },
+ {
+  "title": "Activation Sparsity as a Pruning Signal in Gated Linear Units",
+  "band": 6,
+  "decision": 4,
+  "world": 5,
+  "contribution": "Compact inference",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "activation-sparsity-as-a-pruning-signal-in-gated-linear-units"
+ },
+ {
+  "title": "Cross-Architecture Transfer of Steering Vectors via Anchor Alignment",
+  "band": 6,
+  "decision": 4,
+  "world": 4,
+  "contribution": "Representation steering",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "cross-architecture-transfer-of-steering-vectors-via-anchor-alignment"
+ },
+ {
+  "title": "Self-Contrastive Decoding via Early-Layer Logit Subtraction",
+  "band": 6,
+  "decision": 4,
+  "world": 3,
+  "contribution": "Generative decoding",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "self-contrastive-decoding-via-early-layer-logit-subtraction"
+ },
+ {
+  "title": "On the Origin of Loss Spikes in Large-Scale Pretraining: An Embedding Norm Perspective",
+  "band": 6,
+  "decision": 3,
+  "world": 4,
+  "contribution": "Training stability",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "on-the-origin-of-loss-spikes-in-large-scale-pretraining-an-embedding-norm-perspective"
+ },
+ {
+  "title": "Positional Primacy Bias in Instruction-Following Language Models",
+  "band": 6,
+  "decision": 3,
+  "world": 3,
+  "contribution": "Prompt-position bias",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "positional-primacy-bias-in-instruction-following-language-models"
+ },
+ {
+  "title": "Shallow Alignment Is Recoverable from Base Model Logits",
+  "band": 6,
+  "decision": 3,
+  "world": 2,
+  "contribution": "Output head representation",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "shallow-alignment-is-recoverable-from-base-model-logits"
+ },
+ {
+  "title": "A Unified Theory of Learning Rate Warmup",
+  "band": 6,
+  "decision": 2,
+  "world": 3,
+  "contribution": "Optimizer stabilization",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "a-unified-theory-of-learning-rate-warmup"
+ },
+ {
+  "title": "The Long Tail of Tokenization Errors in Arithmetic Reasoning",
+  "band": 6,
+  "decision": 2,
+  "world": 2,
+  "contribution": "Tokenizer error diagnostics",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "the-long-tail-of-tokenization-errors-in-arithmetic-reasoning"
+ },
+ {
+  "title": "Do Androids Laugh at Electric Sheep? Humor Understanding Benchmarks from the New Yorker Caption Contest",
+  "band": 6,
+  "decision": 1,
+  "world": 1,
+  "contribution": "Narrow language evaluation",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "do-androids-laugh-at-electric-sheep-humor-understanding-benchmarks-from-the-new-yorker-caption-contest"
+ },
+ {
+  "title": "Implicit Tree Search in Autoregressive Decoding",
+  "band": 7,
+  "decision": 7,
+  "world": 9,
+  "contribution": "Search and planning",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "implicit-tree-search-in-autoregressive-decoding"
+ },
+ {
+  "title": "Reward Folding: Stabilizing Long-Horizon RLVR via Entropic Advantage Compression",
+  "band": 7,
+  "decision": 8,
+  "world": 7,
+  "contribution": "Long-horizon advantage stability",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "reward-folding-stabilizing-long-horizon-rlvr-via-entropic-advantage-compression"
+ },
+ {
+  "title": "Latent Reward Diffusion: Denoising Value Estimates in Sparse-Reward Language Agents",
+  "band": 7,
+  "decision": 8,
+  "world": 7,
+  "contribution": "Distributional reward estimation",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "latent-reward-diffusion-denoising-value-estimates-in-sparse-reward-language-agents"
+ },
+ {
+  "title": "Reverse Curriculum Distillation for Small Reasoning Models",
+  "band": 7,
+  "decision": 8,
+  "world": 6,
+  "contribution": "Compact decision distillation",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "reverse-curriculum-distillation-for-small-reasoning-models"
+ },
+ {
+  "title": "Policy Lensing: Token-Level Credit Assignment Through Counterfactual Logit Attribution",
+  "band": 7,
+  "decision": 8,
+  "world": 6,
+  "contribution": "Counterfactual credit assignment",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "policy-lensing-token-level-credit-assignment-through-counterfactual-logit-attribution"
+ },
+ {
+  "title": "Contrastive Reinforcement Pretraining: Next-Token Prediction as Implicit Policy Optimization",
+  "band": 7,
+  "decision": 7,
+  "world": 7,
+  "contribution": "Implicit RL objective",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "contrastive-reinforcement-pretraining-next-token-prediction-as-implicit-policy-optimization"
+ },
+ {
+  "title": "Self-Play Preference Annealing for Reasoning Language Models",
+  "band": 7,
+  "decision": 7,
+  "world": 5,
+  "contribution": "Iterative policy self-improvement",
+  "evidence": "Exact title not confirmed in targeted search",
+  "url": null,
+  "slug": "self-play-preference-annealing-for-reasoning-language-models"
+ },
+ {
+  "title": "Echo Attention: Recurrent Key Reuse for Sub-Quadratic Long-Context Inference",
+  "band": 7,
+  "decision": 4,
+  "world": 7,
+  "contribution": "Efficient recurrent attention",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "echo-attention-recurrent-key-reuse-for-sub-quadratic-long-context-inference"
+ },
+ {
+  "title": "Learning to Learn by Gradient Descent by Gradient Descent",
+  "band": 7,
+  "decision": 5,
+  "world": 5,
+  "contribution": "Learned optimization",
+  "url": "https://arxiv.org/abs/1606.04474",
+  "evidence": "reviewed",
+  "slug": "learning-to-learn-by-gradient-descent-by-gradient-descent"
+ },
+ {
+  "title": "On the Identifiability of Sparse Autoencoder Features",
+  "band": 7,
+  "decision": 4,
+  "world": 5,
+  "contribution": "Latent interpretability",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "on-the-identifiability-of-sparse-autoencoder-features"
+ },
+ {
+  "title": "Orthogonal Residual Streams Prevent Representation Drift in Continual Pretraining",
+  "band": 7,
+  "decision": 4,
+  "world": 5,
+  "contribution": "Stable adaptation",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "orthogonal-residual-streams-prevent-representation-drift-in-continual-pretraining"
+ },
+ {
+  "title": "Second-Order Grokking in Modular Arithmetic Transformers",
+  "band": 7,
+  "decision": 4,
+  "world": 4,
+  "contribution": "Rule learning generalization",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "second-order-grokking-in-modular-arithmetic-transformers"
+ },
+ {
+  "title": "Quantized Attention Sinks Encode Global Context",
+  "band": 7,
+  "decision": 3,
+  "world": 5,
+  "contribution": "Context compression",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "quantized-attention-sinks-encode-global-context"
+ },
+ {
+  "title": "Manifold Dropout: Regularizing Hyper-Connected Transformers via Stochastic Stream Mixing",
+  "band": 7,
+  "decision": 3,
+  "world": 4,
+  "contribution": "Architecture regularization",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "manifold-dropout-regularizing-hyper-connected-transformers-via-stochastic-stream-mixing"
+ },
+ {
+  "title": "Gradient Tempering for Stable Mixture-of-Experts Pretraining at Trillion-Parameter Scale",
+  "band": 7,
+  "decision": 2,
+  "world": 3,
+  "contribution": "Large-scale optimization",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "gradient-tempering-for-stable-mixture-of-experts-pretraining-at-trillion-parameter-scale"
+ },
+ {
+  "title": "Hyperspherical Expert Routing with Auxiliary-Loss-Free Load Balancing",
+  "band": 7,
+  "decision": 2,
+  "world": 3,
+  "contribution": "MoE inference / routing",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "hyperspherical-expert-routing-with-auxiliary-loss-free-load-balancing"
+ },
+ {
+  "title": "The Hessian Trace of Pretrained Transformers Is Nearly Constant Across Scale",
+  "band": 7,
+  "decision": 2,
+  "world": 2,
+  "contribution": "Curvature diagnostics",
+  "evidence": "Title transcribed; primary source not reviewed",
+  "url": null,
+  "slug": "the-hessian-trace-of-pretrained-transformers-is-nearly-constant-across-scale"
+ }
+]

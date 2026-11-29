@@ -1,0 +1,98 @@
+[
+ {
+  "title": "MuZero: Mastering Atari, Go, Chess and Shogi by Planning with a Learned Model",
+  "decision": 10,
+  "world": 10,
+  "why": "Decision-aware latent model: dynamics + policy + value + search",
+  "url": "https://www.nature.com/articles/s41586-020-03051-4",
+  "evidence": "Established"
+ },
+ {
+  "title": "Mastering Diverse Control Tasks through World Models (DreamerV3)",
+  "decision": 10,
+  "world": 10,
+  "why": "Actor + critic train on imagined latent trajectories",
+  "url": "https://www.nature.com/articles/s41586-025-08744-2",
+  "evidence": "Established"
+ },
+ {
+  "title": "Contrastive Value Learning: Implicit Models for Simple Offline RL",
+  "decision": 10,
+  "world": 9,
+  "why": "Learn implicit multistep dynamics that directly score actions",
+  "url": "https://proceedings.mlr.press/v229/mazoure23a.html",
+  "evidence": "Established"
+ },
+ {
+  "title": "TD-MPC2: Scalable, Robust World Models for Continuous Control",
+  "decision": 9,
+  "world": 10,
+  "why": "Task-centric latent world model and model-predictive action search",
+  "url": "https://proceedings.iclr.cc/paper_files/paper/2024/hash/cf73d57b6dcda32b293df7c2d5341f49-Abstract-Conference.html",
+  "evidence": "Established"
+ },
+ {
+  "title": "World Models (Ha and Schmidhuber)",
+  "decision": 8,
+  "world": 10,
+  "why": "Simple generative recurrent world model + compact policy",
+  "url": "https://arxiv.org/abs/1803.10122",
+  "evidence": "Established"
+ },
+ {
+  "title": "Learning Latent Dynamics for Planning from Pixels (PlaNet)",
+  "decision": 7,
+  "world": 10,
+  "why": "Stochastic recurrent latent transitions + online planning",
+  "url": "https://proceedings.mlr.press/v97/hafner19a.html",
+  "evidence": "Established"
+ },
+ {
+  "title": "Decision Transformer: Reinforcement Learning via Sequence Modeling",
+  "decision": 9,
+  "world": 6,
+  "why": "Reward-to-go-conditioned policy from offline trajectories",
+  "url": "https://arxiv.org/abs/2106.01345",
+  "evidence": "Established"
+ },
+ {
+  "title": "Pretrain Value, Not Reward: Decoupled Value Policy Optimization",
+  "decision": 10,
+  "world": 6,
+  "why": "Pretrained value critic decoupled from action policy",
+  "url": "https://proceedings.iclr.cc/paper_files/paper/2026/hash/bb2405685bc44cbf1e7bf5a5de5cd4f2-Abstract-Conference.html",
+  "evidence": "Established"
+ },
+ {
+  "title": "V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning",
+  "decision": 7,
+  "world": 10,
+  "why": "Action-conditioned latent prediction from video with planning",
+  "url": "https://ai.meta.com/research/publications/v-jepa-2-self-supervised-video-models-enable-understanding-prediction-and-planning/",
+  "evidence": "Established"
+ },
+ {
+  "title": "Genie 2: A Large-Scale Foundation World Model",
+  "decision": 5,
+  "world": 10,
+  "why": "Action-controlled generative video world, high compute",
+  "url": "https://deepmind.google/blog/genie-2-a-large-scale-foundation-world-model/",
+  "evidence": "Established"
+ },
+ {
+  "title": "La-JEPA: Compact Robot Policies with Latent World Modeling",
+  "decision": 10,
+  "world": 10,
+  "why": "Train future-feature predictions but infer only actions",
+  "url": "https://arxiv.org/abs/2611.08156",
+  "evidence": "New November 2026 preprint; claims unreplicated"
+ },
+ {
+  "title": "Let's Verify Step by Step",
+  "decision": 9,
+  "world": 7,
+  "why": "Train intermediate verifiers and reward models for reliable step scores",
+  "url": "https://arxiv.org/abs/2305.20050",
+  "evidence": "Established"
+ }
+]
