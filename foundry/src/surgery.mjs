@@ -537,10 +537,14 @@ export function prefixFingerprint(model, blocks = 1, includeCfg = false) {
  * its residual stream is the same computation the cell would have done itself, so
  * the answers are bit-identical; it just does not happen five times. Each cell is
  * charged for the blocks it actually runs, the prefix is charged once, and the
- * difference is credited to the ledger as `avoided` (correction 37).
+ * difference is credited to the ledger as `avoided`.
  *
- * `reuse: false` runs every cell whole. It exists so the equivalence can be
- * *tested* rather than asserted: the two paths must return the same numbers.
+ * It is **off by default**. The published artifacts were measured without it, and
+ * a spend the docs quote has to be the spend the code produces (correction 37):
+ * leaving it on by default made every quoted cost unreproducible. `reuse: true`
+ * turns the saving on at the call site; `reuse: false` runs every cell whole and
+ * is what the equivalence test runs beside it, because the two paths must return
+ * the same numbers.
  */
 /**
  * Cells already scored in this process, by the exact weights and task that
@@ -560,7 +564,7 @@ export function clearResultCache() {
   resultCache.clear()
 }
 
-export function scoreGroup(cells, cases, labelPrefix, { reuse = true, prefixBlocks = 1, alphabet = 26 } = {}) {
+export function scoreGroup(cells, cases, labelPrefix, { reuse = false, prefixBlocks = 1, alphabet = 26 } = {}) {
   const length = cases[0].length
   const digest = taskSignature({ cases, alphabet }).digest
   const kept = cells.map((cell) => {
@@ -627,7 +631,7 @@ export function surgeryStudy({
   alphabet = CANONICAL_TASK.alphabet,
   seed = CANONICAL_TASK.seed,
   hostOrder = null,
-  prefixReuse = true,
+  prefixReuse = false,
 } = {}) {
   const cases = automatonSequences({ n: sequences, length, alphabet, seed })
   const task = taskSignature({ cases, alphabet, seed })
@@ -651,9 +655,10 @@ export function surgeryStudy({
       const to = windowConfig({ ...hostConfig(host, width), dModel: width })
       const transplanted = transplantAttention(donor.W, donor.cfg, to, donor.register, 'copy')
       const ceilingModel = replant(spec, { width, laneOffset: 0, rotaryDim: 0 })
-      // The host's four plantings, built before any of them is scored so that the
-      // shift block they share can be run once (correction 37). Only the fourth
-      // differs by lane and rotation; the first three share a prefix with it too.
+      // The host's four plantings, built before any of them is scored so that,
+      // when `prefixReuse` is on, the shift block they share can be run once
+      // (correction 37). Only the fourth differs by lane and rotation; the first
+      // three share a prefix with it too.
       const cells = [
         { label: `surgery:copy:${width}:${spec.id}`, model: modelFor(hostConfig(host, width), transplanted.W) },
         { label: `surgery:replant0:${width}:${spec.id}`, model: replant(spec, { width, laneOffset: 0 }) },
@@ -769,7 +774,7 @@ export function laneSweepStudy({
   length = CANONICAL_TASK.length,
   alphabet = CANONICAL_TASK.alphabet,
   seed = CANONICAL_TASK.seed,
-  prefixReuse = true,
+  prefixReuse = false,
 } = {}) {
   const cases = automatonSequences({ n: sequences, length, alphabet, seed })
   const task = taskSignature({ cases, alphabet, seed })

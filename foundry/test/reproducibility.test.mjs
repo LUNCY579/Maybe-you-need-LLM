@@ -31,6 +31,8 @@ import {
   assertSameTask,
 } from '../src/surgery.mjs'
 import { automatonSequences, evaluateInduction } from '../src/bench/tasks.mjs'
+import { runAll } from '../src/bench/suite.mjs'
+import { ledgerSnapshot } from '../src/guard.mjs'
 
 const HOST_IDS = SURGERY_HOSTS.map((host) => host.id)
 const SHUFFLED = ['gemma', 'mosaic', 'phi', 'internlm', 'qwen', 'stablelm', 'llama', 'gptoss']
@@ -118,6 +120,25 @@ test('every result file is in the ledger: no orphan artifacts', async () => {
   const orphans = files.filter((name) => !ledger.includes(name.replace('.json', '')))
   assert.deepEqual(orphans, [], `result files with no ledger row: ${orphans.join(', ')}`)
   assert.ok(files.length > 30, 'the results directory should still hold the run history')
+})
+
+test('the published spend is the spend the code produces, and reuse is opt-in', async () => {
+  const artifact = JSON.parse(
+    await readFile(new URL('../results/2026-11-28-run19.json', import.meta.url), 'utf8'),
+  )
+  // Earlier tests in this file share the process ledger, so the run is measured
+  // as a delta: what `runAll` itself charges, not what the file has spent.
+  const before = ledgerSnapshot()
+  const fresh = runAll('nano')
+  const spent = fresh.budget.flops - before.flops
+  const counted = fresh.budget.measurements - before.measurements
+  // The docs quote run19's bill. If the suite's defaults change what it charges,
+  // every quoted cost becomes a claim about a program that no longer exists
+  // (correction 37). This is the one test that would have caught it.
+  assert.equal(spent, artifact.budget.flops, 'the nano suite no longer charges what the artifact the docs quote records')
+  assert.equal(counted, artifact.budget.measurements)
+  assert.equal(fresh.budget.avoided.flops - before.avoided.flops, 0, 'reuse must be off by default')
+  assert.deepEqual(fresh.budget.refusals, [])
 })
 
 test('an order is a permutation, not a list', () => {

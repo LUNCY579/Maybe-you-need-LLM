@@ -670,3 +670,29 @@ differing grids.
 | --- | --- | --- | --- | --- |
 | 35 | v0.9 attributed three rows to width — depth's forgetting row (12.6 / 12.6 → 10.5%), depth's neutral row (2.8 / 2.8 → 1.2%) and the window-of-8 retrieval row (50 / 30 / 33%) — and called them "unseparated" | the per-class grids ran 8 / 8 / 2 depth sequences and 20 / 10 / 6 retrieval cases, so the difference tracked the grid, not the width; the matched grid returns 10.5%, 1.2% and 33.3% at all three widths | run all three classes on one declared grid and relabel those rows as grid artefacts, computed from both artifact sets rather than asserted | `run19`/`run20`/`run21`: depth 100.0 / 10.5 / 1.2 and W=8@6 33.3% at 96, 160 and 320 |
 | 36 | v0.9 let `nano` keep the full 24-sequence grid while the larger classes ran thinner ones, so the axis compared evidence of different depth | reading `PRESET_GRID`: `nano: {}`, `micro` four overrides, `milli` five — three classes, three grids | one `MATCHED_GRID` for all three, with `nano`'s full grid preserved in `run15` and its give-ups stated in the artifact and in `SIZES.md` | `run19`/`run20`/`run21` all record `{"induction":{"sequences":2,…},"depth":{"sequences":2},…}` as both declared and effective |
+
+---
+
+## 2026-11-29 · v0.10.1 — reuse is opt-in, and the bill is a test
+
+**What changed.** The shared-prefix and duplicate-cell reuse added to
+`surgeryStudy` and `laneSweepStudy` was committed with `prefixReuse = true`, so
+the code at HEAD no longer produced the spend `run19`–`run21` record: a fresh
+`runAll('nano')` charged 2.228 × 10¹⁰ against the published 3.131 × 10¹⁰, at 269
+measurements against 251, with 1.095 × 10¹⁰ credited as `avoided`. The artifacts
+were right; the default had made them unreproducible, which turns every cost the
+docs quote into a description of a program that no longer exists.
+
+**Fix.** Both studies now default to `prefixReuse = false`, and `scoreGroup`
+defaults to `reuse = false`. The saving is still implemented, still
+equivalence-tested at the primitive, study and full-artifact level, and still
+available at a call site — it is not the suite's default and it never changes an
+answer, only the bill. `test/reproducibility.test.mjs` re-runs the `nano` suite as
+a ledger delta and holds both its FLOPs and its measurement count to `run19`, so a
+default that moves the published cost fails the suite.
+
+### Correction
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 37 | reuse was on by default, so the committed code no longer charged what the docs quote | `runAll('nano')` at HEAD charged 2.228 × 10¹⁰ where `run19` records 3.131 × 10¹⁰, at 269 measurements instead of 251 | make reuse opt-in (`prefixReuse = false`, `scoreGroup` `reuse = false`) and pin the published spend with a test | `test/reproducibility.test.mjs`: fresh `nano` = 31,308,056,944 FLOP, 251 measurements, `avoided` 0 |
