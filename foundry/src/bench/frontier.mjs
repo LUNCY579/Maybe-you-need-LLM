@@ -45,6 +45,15 @@ export const FRONTIER_PRESET = 'nano'
  */
 export const CHAIN_PRESET = 'micro'
 
+/**
+ * The class the depth ladder runs at: seven answer registers, so eight reads. The
+ * question here is not whether the organ composes but where it stops, and the map
+ * is the only thing that can stop it, so the ladder runs at the widest preset whose
+ * registers it can fill.
+ */
+export const DEPTH_PRESET = 'milli'
+export const DEPTH_HOPS = 8
+
 /** The resolution each row is sized to, in points: one case is this many. */
 export const FRONTIER_TARGET_POINTS = 10
 
@@ -141,6 +150,43 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
     measured: threeRead.accuracy,
     detail: `two reads ${pct(twoOnThree.accuracy)}, first hop ${pct(threeRead.firstHopAccuracy)}`,
   })
+  // 1c · Where compounding stops. The two rows above ask whether the read exists and
+  // whether it composes; this asks how far, and `milli`'s seven registers are the
+  // only ceiling the construction has. Every depth from one read to eight is
+  // predicted exact, so eight rows would print the same number eight times and
+  // restate rather than test; the row reports the **weakest** depth instead, and a
+  // break at any hop moves the measured value off 100% and flips the verdict.
+  const ladder = []
+  for (let hops = 1; hops <= DEPTH_HOPS; hops++) {
+    const depthCases = chainSequences({ n: cases, hops })
+    const depth = buildChainModel({ presetName: DEPTH_PRESET, hops })
+    const result = measure(
+      `frontier:multihop:depth-${hops}`,
+      spent(depth, depthCases[0].tokens.length, depthCases.length),
+      () => evaluateChain(depth, depthCases),
+    ).value
+    ladder.push({ hops, result })
+  }
+  const deepest = ladder[ladder.length - 1].result
+  // The control: the deepest chain, answered by one read fewer. If seven reads
+  // reached an eight-hop answer, the row above would not be measuring depth.
+  const deepCases = chainSequences({ n: cases, hops: DEPTH_HOPS })
+  const oneShortModel = buildChainModel({ presetName: DEPTH_PRESET, hops: DEPTH_HOPS - 1 })
+  const oneShort = measure(
+    'frontier:multihop:depth-one-short',
+    spent(oneShortModel, deepCases[0].tokens.length, deepCases.length),
+    () => evaluateChain(oneShortModel, deepCases),
+  ).value
+  add({
+    id: 'multihop:depth',
+    label: `eight-hop chain (k₀→…→k₈), the deepest the ${DEPTH_PRESET} map builds`,
+    prediction: 'compounding does not stop before the map does: every depth from one read to eight is exact, and nine is refused',
+    expectation: 'holds',
+    reference: 1,
+    referenceLabel: '100%',
+    measured: Math.min(...ladder.map((l) => l.result.accuracy)),
+    detail: `weakest of 8 depths, seven reads on eight hops ${pct(oneShort.accuracy)}, first hop ${pct(deepest.firstHopAccuracy)}`,
+  })
 
   // 2 · One key, two writes, each once. The delta rule has a last write; a window
   // that sees both has a tie and no rule for breaking it.
@@ -219,6 +265,8 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
   return {
     preset,
     chainPreset: CHAIN_PRESET,
+    depthPreset: DEPTH_PRESET,
+    depthHops: DEPTH_HOPS,
     targetPoints,
     cases,
     resolution: 1 / cases,
@@ -248,7 +296,7 @@ export function renderFrontier(study = frontierStudy()) {
   )
   parts.push('')
   parts.push(
-    `**The chain rows run at \`${study.chainPreset}\`.** Each read after the first needs an answer register of its own (dims [3V, 4V), [4V, 5V), …), and \`${study.preset}\`'s map leaves one dim free — so the chains are built at the next preset whose residual holds the registers they need. The register width, not the organ, is what would have blocked a read. Every other row stays at \`${study.preset}\`.`,
+    `**The chain rows run above \`${study.preset}\`.** Each read after the first needs an answer register of its own (dims [3V, 4V), [4V, 5V), …), and \`${study.preset}\`'s map leaves one dim free — so the two- and three-read rows run at \`${study.chainPreset}\` (two registers) and the depth ladder at \`${study.depthPreset}\` (seven registers, ${study.depthHops} reads). The register width, not the organ, is what bounds a chain, which is why the depth row's ceiling is arithmetic rather than a measured failure. Every other row stays at \`${study.preset}\`.`,
   )
   parts.push('')
   parts.push(

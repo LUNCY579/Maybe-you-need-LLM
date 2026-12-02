@@ -854,3 +854,40 @@ the last one.
 | --- | --- | --- | --- | --- |
 | 41 | the two-hop chain's oracle was **three** reads under a two-hop name: it wrote `k₂ → v` after the chain and scored `v`, so the answer sat one read past the second hop | writing the second read and re-running the row would have left it at 0% — the model answers `k₂` and the page scores `v`, and the row would look like evidence the new organ does nothing | end the chain where its name does: `hops` edges, `hops` reads, the answer is the value of the last edge, and the test checks every edge against the sequence | `docs/FRONTIER.md`: `multihop` 0.0% (first hop 100%) → `multihop:linked` 100.0% (first hop 0.0%) on the same 10 cases |
 | 42 | `registerFor` had no second answer register, so a read could not write its answer without adding to the register that still holds the hop it just read — an exact tie, which correction 40 scores as a miss on both | the first planting of the second read measured 0% twice: hop one and hop two tied at the top of the logits | carve dims [3V, 4V) as a link register when the residual holds it, and have `buildChainModel` refuse `nano` by name (one dim free) instead of aliasing; the chain pair runs at `micro` | `test/frontier.test.mjs`: `buildChainModel({presetName:'nano', hops:2})` throws `/link registers/`; the pair differs by exactly one block |
+
+---
+
+## 2026-12-02 · v0.14 — The chain at milli: where compounding stops
+
+**The question.** v0.13 built a read whose query is the previous read's answer and
+showed it composing twice at `micro`. That answers *does it compose*; it does not
+answer *how far*. The only ceiling the construction has is the register map — each
+read after the first needs an answer register of its own — so the ladder is run at
+`milli`, whose residual holds seven registers and therefore eight reads.
+
+**Pre-registered.** Compounding does not stop before the map does: every depth from
+one read to eight is exact, and a nine-read chain is refused. The row reports the
+**weakest** depth rather than the deepest, so a break at any hop moves the measured
+value and flips the verdict; one row, because eight rows at 100% would print the same
+number eight times.
+
+**Measured.** All eight depths are exact — **100.0%** each, against 10 cases at 10.0
+points per case — with the first hop at **0.0%** from two reads up. The chain does not
+degrade as it deepens, and seven reads on the eight-hop chain measure **0.0%**, so the
+depth row is measuring depth rather than a task that a shorter model can also answer.
+Nine reads is refused by name: `a chain of 9 reads needs 8 link registers and dModel
+320 holds 7`. Compounding stops where the arithmetic stops, not before it.
+
+**What that means.** The ceiling is a width, not a behaviour: `(hops + 2)V + 2` dims,
+which `nano` (96) cannot pay at all, `micro` (160) pays to three reads and `milli`
+(320) to eight. A chain longer than that is a model-construction change — a wider
+residual or a second register alias — and is not claimed here. It also leaves the
+failure untouched: this is a planted circuit read out exactly, so eight reads prove
+the register arithmetic, not that a trained model learns eight hops.
+
+**Cost.** 1.52 × 10¹⁰ FLOP, 17 measures, 0 GPU seconds, 0 refusals.
+
+### Correction
+
+None. The ladder confirmed the prediction at every depth; the only surprise is that
+the ceiling arrived as a build-time refusal with nothing to correct.

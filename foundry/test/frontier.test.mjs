@@ -36,7 +36,7 @@ function followerOf(tokens, key) {
 }
 
 test('the chain oracle is what the sequence writes: every edge follows its key, and the query is the head', () => {
-  for (const hops of [2, 3]) {
+  for (const hops of [2, 3, 8]) {
     const cases = chainSequences({ n: 6, hops })
     assert.equal(cases.length, 6)
     for (const c of cases) {
@@ -95,6 +95,20 @@ test('the link composes twice: each read buys exactly one hop on a three-hop cha
   assert.throws(() => buildChainModel({ presetName: 'micro', hops: 4 }), /link registers/)
 })
 
+test('the chain compounds to the deepest map milli holds, and one read shorter is one hop short', () => {
+  const eight = chainSequences({ n: 6, hops: 8 })
+  const eightReads = buildChainModel({ presetName: 'milli', hops: 8 })
+  const deep = evaluateChain(eightReads, eight)
+  assert.equal(deep.accuracy, 1, 'the deepest chain milli can build is not exact')
+  assert.equal(deep.firstHopAccuracy, 0, 'eight reads still answer the first hop')
+  // The control: the same chain, one read fewer, lands one hop short, and that model
+  // is exact on a chain of its own length.
+  const sevenReads = buildChainModel({ presetName: 'milli', hops: 7 })
+  assert.equal(evaluateChain(sevenReads, eight).accuracy, 0, 'seven reads reached the eight-hop answer, so the row is not measuring depth')
+  assert.equal(evaluateChain(sevenReads, chainSequences({ n: 6, hops: 7 })).accuracy, 1)
+  assert.throws(() => buildChainModel({ presetName: 'milli', hops: 9 }), /link registers/)
+})
+
 test('the ambiguous oracle is the last write, and the earlier value is the first', () => {
   const cases = ambiguousSequences({ n: 6 })
   assert.equal(cases.length, 6)
@@ -112,11 +126,11 @@ test('the ambiguous oracle is the last write, and the earlier value is the first
 test('every verdict is computed from its own measurement and the grid step', () => {
   assert.equal(study.cases, casesFor(FRONTIER_TARGET_POINTS))
   assert.equal(study.resolution, 1 / study.cases)
-  // Seven rows: the chain at one, two and three reads, the two memory rows, one
-  // length and one alphabet. Each chain row differs from the others — the second
-  // read moves the answer, the third shows a link buys one hop — so none restates a
-  // claim.
-  assert.equal(study.rows.length, 7, 'the frontier gained or lost a row without a reason')
+  // Eight rows: the chain at one, two and three reads, the depth ladder at milli,
+  // the two memory rows, one length and one alphabet. Each chain row differs from
+  // the others — the second read moves the answer, the third shows a link buys one
+  // hop, the fourth asks how far the map lets it go — so none restates a claim.
+  assert.equal(study.rows.length, 8, 'the frontier gained or lost a row without a reason')
   for (const row of study.rows) {
     const tolerance = 1 / study.cases
     const expected =
