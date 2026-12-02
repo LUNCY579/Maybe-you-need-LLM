@@ -15,7 +15,14 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { SIZE_CLASSES, sizeAxis, renderSizes } from '../src/sizes.mjs'
+import {
+  SIZE_CLASSES,
+  sizeAxis,
+  renderSizes,
+  RESOLUTION_ROW_STUDY,
+  resolutionForPage,
+  resolutionCell,
+} from '../src/sizes.mjs'
 import { BASE_GRID, MATCHED_GRID } from '../src/bench/suite.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -102,6 +109,37 @@ test('the matched grid retires the former width findings as grid artefacts', () 
   }
   const studies = axis.studies.filter((s) => !s.same)
   assert.deepEqual(studies.map((s) => s.id), [], 'a study row still moves at a matched grid')
+})
+
+test('every study row carries the draw spread its own case count resolves', () => {
+  const resolution = resolutionForPage()
+  const page = readFileSync(path.join(root, 'docs/SIZES.md'), 'utf8')
+  const lines = page.split('\n')
+  const studies = sizeAxis().studies
+  assert.deepEqual(
+    studies.map((s) => s.id),
+    Object.keys(RESOLUTION_ROW_STUDY),
+    'a SIZES row was added or removed without saying which Phase A study measures it',
+  )
+  for (const s of studies) {
+    const line = lines.find((l) => l.startsWith(`| ${s.label} |`))
+    assert.ok(line, `${s.label}: no row on the page`)
+    const cell = resolutionCell(s.id)
+    assert.ok(line.endsWith(`| ${cell} |`), `${s.label}: the row does not carry \`${cell}\``)
+    const id = RESOLUTION_ROW_STUDY[s.id]
+    if (id) {
+      const study = resolution.studies.find((x) => x.id === id)
+      assert.equal(cell, `${(study.resolution * 100).toFixed(1)} points`, `${s.label}: not the study's own resolution`)
+      assert.ok(study.rows.every((row) => row.values.length === resolution.draws), `${s.label}: the study's draws are incomplete`)
+    } else {
+      assert.equal(cell, '—', `${s.label}: a row with no Phase A study must say so`)
+    }
+  }
+  // The binding study and its number are on the page, not only in the artifact.
+  const widest = Math.max(...resolution.studies.map((s) => s.resolution))
+  assert.ok(page.includes(`\`${resolution.bindingStudy}\``), 'the page does not name the binding study')
+  assert.ok(page.includes(`${(widest * 100).toFixed(1)} points`), 'the page does not carry the binding resolution')
+  assert.equal(resolution.resolution, widest)
 })
 
 test('docs/SIZES.md is generated from the artifacts, not typed', () => {

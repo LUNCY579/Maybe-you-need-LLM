@@ -732,6 +732,13 @@ the window-versus-accumulator gap is 66.7 points, exactly the resolution, so the
 matched grid supports the direction and not the size. `run15`'s 20-case grid
 remains the artifact to quote for a magnitude.
 
+The gate the plan promised is now in `docs/SIZES.md`: every row of the "holds at a
+fixed grid" table carries its own study's draw spread, rendered by `src/sizes.mjs`
+from the same memoised study, and `test/sizes.test.mjs` fails if a row's column and
+that study disagree. The trap and motif rows carry a dash rather than borrowing a
+number: the traps are a second task and the motifs a second stack, so neither is one
+of the four studies whose draws the resolution page reports.
+
 ### Correction
 
 | # | What was wrong | How it showed | Fix | Evidence |

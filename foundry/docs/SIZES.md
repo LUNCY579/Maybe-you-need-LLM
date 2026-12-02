@@ -19,15 +19,19 @@ Generated from the run artifacts by `node src/sizes.mjs --write`; a test fails i
 
 Every row below was measured at the same case counts and the same task in all three classes, so equality here is a fact about the architecture rather than about the grid:
 
-| Study | 96 | 160 | 320 | same at every width |
-| --- | --- | --- | --- | --- |
-| induction organ table (9 variants) | 0, 0, 0, 100, 100, 100, 100, 100, 100 | 0, 0, 0, 100, 100, 100, 100, 100, 100 | 0, 0, 0, 100, 100, 100, 100, 100, 100 | yes |
-| frequency trap (additive / delta, 4 repeats) | 100/100, 100/100, 0/100, 0/100 | 100/100, 100/100, 0/100, 0/100 | 100/100, 100/100, 0/100, 0/100 | yes |
-| exact depth (accumulator / forgetting / neutral) | 100.0% / 10.5% / 1.2% | 100.0% / 10.5% / 1.2% | 100.0% / 10.5% / 1.2% | yes |
-| motif depth 1 / 2 / 3 | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% | yes |
-| arbitration (4 rows) | 100.0% / 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% / 100.0% | yes |
-| retrieval, 5 variants × pairs | 100:100 100:33 100:100 83:50 100:100 | 100:100 100:33 100:100 83:50 100:100 | 100:100 100:33 100:100 83:50 100:100 | yes |
-| window-of-8 retrieval at 6 pairs | 33.3% | 33.3% | 33.3% | yes |
+| Study | 96 | 160 | 320 | same at every width | draw spread |
+| --- | --- | --- | --- | --- | --- |
+| induction organ table (9 variants) | 0, 0, 0, 100, 100, 100, 100, 100, 100 | 0, 0, 0, 100, 100, 100, 100, 100, 100 | 0, 0, 0, 100, 100, 100, 100, 100, 100 | yes | 0.0 points |
+| frequency trap (additive / delta, 4 repeats) | 100/100, 100/100, 0/100, 0/100 | 100/100, 100/100, 0/100, 0/100 | 100/100, 100/100, 0/100, 0/100 | yes | — |
+| exact depth (accumulator / forgetting / neutral) | 100.0% / 10.5% / 1.2% | 100.0% / 10.5% / 1.2% | 100.0% / 10.5% / 1.2% | yes | 7.0 points |
+| motif depth 1 / 2 / 3 | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% | yes | — |
+| arbitration (4 rows) | 100.0% / 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% / 100.0% | 100.0% / 100.0% / 100.0% / 100.0% | yes | 0.0 points |
+| retrieval, 5 variants × pairs | 100:100 100:33 100:100 83:50 100:100 | 100:100 100:33 100:100 83:50 100:100 | 100:100 100:33 100:100 83:50 100:100 | yes | 66.7 points |
+| window-of-8 retrieval at 6 pairs | 33.3% | 33.3% | 33.3% | yes | 66.7 points |
+
+**What each row can resolve.** The last column is Phase A's draw spread for that study's case counts (`docs/RESOLUTION.md`): the range the row shows across 8 task draws at `nano`. `induction` and `arbitration` do not move at all across the draws. The binding study is `retrieval`, which resolves 66.7 points; its widest row is `window only (W=8) @ 6 pairs`.
+
+**How to read the two columns together.** `same at every width` is a comparison of the *same* task instance at three widths, so the draw spread does not weaken it: the instance is held fixed on both sides of that comparison. What the spread bounds is the other kind of claim — a difference between two *conditions* measured at this grid. A gap smaller than the row's spread is not distinguishable at these case counts, however the means fall; at 6 retrieval cases one case is 16.7 points, which is why that row carries the widest spread on the page.
 
 No study row moves with width once the grid is held constant. The only thing that moves with width is the bill above.
 

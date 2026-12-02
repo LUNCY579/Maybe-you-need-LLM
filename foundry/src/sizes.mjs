@@ -29,6 +29,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 
 import { BASE_GRID } from './bench/suite.mjs'
+import { resolutionStudy } from './bench/resolution.mjs'
 
 /** The three classes, smallest first, with the `dModel` each artifact must report. */
 export const SIZE_CLASSES = Object.freeze([
@@ -36,6 +37,46 @@ export const SIZE_CLASSES = Object.freeze([
   { preset: 'micro', dModel: 160 },
   { preset: 'milli', dModel: 320 },
 ])
+
+/**
+ * Which Phase A study measures each row of the "holds at a fixed grid" table.
+ *
+ * A row's draw spread is a property of the case count it was measured at, so it
+ * has to come from the study that ran those cases: the induction table from
+ * `induction`, depth from `depth`, the four arbitration rows and the gain sweep
+ * from `arbitration`, and both retrieval rows from `retrieval`. The trap and motif
+ * rows are deliberately `null`: the traps are a second *task* (built to tell the two
+ * memories apart) and the motifs a second *stack*, so neither is one of the four
+ * studies whose draws `docs/RESOLUTION.md` reports, and a dash says so rather than
+ * borrowing a number from a study that did not measure them.
+ */
+export const RESOLUTION_ROW_STUDY = Object.freeze({
+  induction: 'induction',
+  traps: null,
+  depth: 'depth',
+  motifs: null,
+  arbitration: 'arbitration',
+  retrieval: 'retrieval',
+  retrievalWindow6: 'retrieval',
+})
+
+let resolutionOnce = null
+
+/**
+ * The Phase A study, memoised. Eight draws of four studies cost ~7 s and 7.6 × 10⁹
+ * FLOP, and the page asks for it once per render, so a `--check` pays for it once.
+ */
+export function resolutionForPage() {
+  return (resolutionOnce ??= resolutionStudy())
+}
+
+/** The draw spread a row's study resolves, or the dash the two unmeasured rows carry. */
+export function resolutionCell(studyId) {
+  const id = RESOLUTION_ROW_STUDY[studyId]
+  if (!id) return '—'
+  const study = resolutionForPage().studies.find((s) => s.id === id)
+  return `${(study.resolution * 100).toFixed(1)} points`
+}
 
 /**
  * The per-class-grid runs the matched grid replaced. Named by artifact so the page
@@ -262,9 +303,22 @@ export function renderSizes(dir = resultsDir) {
   parts.push('')
   parts.push(
     table(
-      ['Study', '96', '160', '320', 'same at every width'],
-      studies.map((s) => [s.label, ...s.values.map((v) => s.format(v)), s.same ? 'yes' : '**no**']),
+      ['Study', '96', '160', '320', 'same at every width', 'draw spread'],
+      studies.map((s) => [s.label, ...s.values.map((v) => s.format(v)), s.same ? 'yes' : '**no**', resolutionCell(s.id)]),
     ),
+  )
+  const resolution = resolutionForPage()
+  parts.push('')
+  parts.push(
+    `**What each row can resolve.** The last column is Phase A's draw spread for that study's case counts (\`docs/RESOLUTION.md\`): the range the row shows across ${resolution.draws} task draws at \`${resolution.preset}\`. ` +
+      (resolution.exact.length === 0
+        ? 'No study is exact across the draws.'
+        : `${resolution.exact.map((id) => `\`${id}\``).join(' and ')} do not move at all across the draws.`) +
+      ` The binding study is \`${resolution.bindingStudy}\`, which resolves ${(resolution.resolution * 100).toFixed(1)} points; its widest row is \`${resolution.bindingRow}\`.`,
+  )
+  parts.push('')
+  parts.push(
+    `**How to read the two columns together.** \`same at every width\` is a comparison of the *same* task instance at three widths, so the draw spread does not weaken it: the instance is held fixed on both sides of that comparison. What the spread bounds is the other kind of claim — a difference between two *conditions* measured at this grid. A gap smaller than the row's spread is not distinguishable at these case counts, however the means fall; at 6 retrieval cases one case is 16.7 points, which is why that row carries the widest spread on the page.`,
   )
   const stillMoving = studies.filter((s) => !s.same)
   parts.push('')
