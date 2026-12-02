@@ -131,6 +131,9 @@ export function circuitAttention(cfg, dModel, register, options = {}) {
     // a constructed circuit knows its own lanes and can name them, so the rank can
     // be the width of what it addresses rather than the width of the head.
     const lanes = options.latentLanes ?? Array.from({ length: r }, (_, i) => i)
+    if (lanes.length !== r) {
+      throw new Error(`a rank-${r} code keeps ${lanes.length} lanes: the two must agree`)
+    }
     const uK = matrix(r, kvDim)
     const dK = matrix(kvDim, r)
     const uV = matrix(r, kvDim)

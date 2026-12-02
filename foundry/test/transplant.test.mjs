@@ -190,6 +190,24 @@ test('a head narrower than the register refuses it, loudly', () => {
   )
 })
 
+test('a cache rank and the lanes it keeps have to agree', () => {
+  const cfg = { ...preset('nano'), latentRank: 26 }
+  const register = registerFor(cfg)
+  const kvDim = cfg.kvHeads * cfg.headDim
+  // One lane short of the rank: the code would index a lane the list does not have,
+  // which as a plain array index is a silent NaN, not a shape error.
+  assert.throws(
+    () => circuitAttention(cfg, cfg.dModel, register, { latentLanes: Array.from({ length: 25 }, (_, i) => i + 1) }),
+    /a rank-26 code keeps 25 lanes/,
+  )
+  // The rank and its lane list in agreement build, and 26 is a rank only because
+  // the head is wider than it.
+  assert.ok(kvDim > 26, 'the head is narrower than the rank the check is about')
+  assert.doesNotThrow(() =>
+    circuitAttention(cfg, cfg.dModel, register, { latentLanes: Array.from({ length: 26 }, (_, i) => i + 1) }),
+  )
+})
+
 test('a KV count that does not divide the query count is refused, not read past', () => {
   assert.throws(() => windowConfig({ dModel: 512, heads: 8, kvHeads: 3, headDim: 64 }), /does not divide heads/)
   // And the derivation never produces one: every host at every width is a layout.
