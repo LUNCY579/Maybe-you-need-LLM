@@ -804,3 +804,42 @@ back without saying why.
 | --- | --- | --- | --- | --- |
 | 39 | `scorePositions` ranks every member of an exact tie as rank 1, so a model that gives two candidates identical logits counts as right on both | the ambiguous-key window row read 100% accuracy *and* 100% "chose the earlier write" on the same cases — a contradiction only a tie can produce | report the tie directly (`tieRate`: equal logits to the last bit) and score the row with a genuine argmax instead of a rank | `docs/FRONTIER.md`: the window ties on 100% of cases; its top-1 lands on the earlier write, accuracy 0.0% |
 | 40 | 39 was reported, not repaired: `rankOfTarget` still counted only a *strictly greater* logit, so every other caller of `scorePositions` kept treating a tie as a win | `test/scoring.test.mjs` found no tie at any published position, which left the rule wrong with nothing depending on it — the ambiguity was allowed to stand only because it was cheap to leave | count a token that equals the target's logit to the last bit as ahead of it, so rank 1 requires a strict maximum and MRR does not reward a tie; the scoring test now asserts the window's ambiguous case scores 0, not 1 | full suite unchanged at 91 pass: no published number moves, which is the evidence that none relied on the old rule |
+
+---
+
+## 2026-12-02 · v0.13 — Phase C: the second read, and the row it moves
+
+**What changed.** Phase B left one organ named and unbuilt: a second retrieval hop.
+`synth.linkLinear` plants it — the same induction circuit with its query on the answer
+register instead of the token register, so the value the first read produced is the
+next read's key — and `buildChainModel({ hops })` composes one or two of them behind
+the shift block. The frontier now runs the chain twice on the same ten cases:
+`multihop` (one read) and `multihop:linked` (two), one block apart.
+
+**Measured.** One read answers the first hop **100%** and the chain end **0.0%**; two
+reads answer the end **100.0%** and the first hop **0.0%**. Same task, same cases,
+same plant: the row moves because the organ exists, and the first-hop column moves in
+the opposite direction, which is what says the second read *replaced* the answer
+rather than adding to it. Cost: **5.15 × 10⁸ FLOP, 6 measures**, 0 GPU seconds, 0
+refusals.
+
+**Where it had to run.** The second read cannot write over the register it just read
+without leaving both hops in the logits as an exact tie — and since correction 40 a
+tie is a miss on both. It needs a second answer register, dims [3V, 4V), which is 126
+dims at this vocabulary; `nano`'s residual leaves **one** dim free, so the chain pair
+runs at `micro` and `buildChainModel` refuses the narrower preset by name. The
+register width, not the organ, was the second constraint.
+
+**The task had to be corrected first.** The chain's oracle wrote k₂ → v after the two
+hops and scored v: three reads under a two-hop name. A single added read would have
+answered k₂ while the page scored v, so the row would have read 0% again and looked
+like evidence the organ does nothing (correction 41). The chain now ends where its
+name does, and the oracle test checks every edge against the sequence rather than only
+the last one.
+
+### Correction
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 41 | the two-hop chain's oracle was **three** reads under a two-hop name: it wrote `k₂ → v` after the chain and scored `v`, so the answer sat one read past the second hop | writing the second read and re-running the row would have left it at 0% — the model answers `k₂` and the page scores `v`, and the row would look like evidence the new organ does nothing | end the chain where its name does: `hops` edges, `hops` reads, the answer is the value of the last edge, and the test checks every edge against the sequence | `docs/FRONTIER.md`: `multihop` 0.0% (first hop 100%) → `multihop:linked` 100.0% (first hop 0.0%) on the same 10 cases |
+| 42 | `registerFor` had no second answer register, so a read could not write its answer without adding to the register that still holds the hop it just read — an exact tie, which correction 40 scores as a miss on both | the first planting of the second read measured 0% twice: hop one and hop two tied at the top of the logits | carve dims [3V, 4V) as a link register when the residual holds it, and have `buildChainModel` refuse `nano` by name (one dim free) instead of aliasing; the chain pair runs at `micro` | `test/frontier.test.mjs`: `buildChainModel({presetName:'nano', hops:2})` throws `too narrow`; the pair differs by exactly one block |

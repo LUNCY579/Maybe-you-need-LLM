@@ -902,26 +902,28 @@ export function evaluateCollision(model, cases) {
 /**
  * A chain written one edge at a time, then queried at its head.
  *
- * The pairs install k₀ → k₁, k₁ → k₂ and k₂ → v, and the query is k₀. The
- * single-hop rule — "what followed the last k₀" — answers k₁. The true answer is
- * v, which requires using k₁ as a *key* in a second read. That is the composition
- * no organ here implements, so this task is written to fail and says so in
- * advance; `firstHop` is scored separately because answering it is exactly the
- * failure being predicted.
+ * The pairs install k₀ → k₁ and k₁ → k₂, and the query is k₀. The single-hop
+ * rule — "what followed the last k₀" — answers k₁. The answer is k₂, which needs
+ * k₁ used as a *key* in a second read: `hops` edges, `hops` reads.
+ *
+ * The first version of this task appended one more edge, `k₂ → v`, and scored `v`.
+ * That is three reads under a two-hop name, so no single added read could move it
+ * and the row would have read 0% again after the organ was built (correction 41).
+ * The chain now ends where its name says, and the value of the last write is the
+ * answer. `firstHop` is scored separately because answering it is the failure the
+ * frontier predicts.
  */
 export function chainSequences({ n = 10, hops = 2, filler = 2, seed = 29 } = {}) {
   const rng = streamFor(seed, 47)
   const keys = LETTERS.slice(0, 13)
-  const values = LETTERS.slice(13)
-  // Filler must not be a letter: every letter is a key or a value here, and a
-  // filler that repeated a chain key would make that key's *last* write a noise
-  // token, so the oracle — and the single-hop answer the task predicts — would
-  // both be reading a different occurrence than the one it meant.
+  // Filler must not be a letter: every letter is a key here, and a filler that
+  // repeated a chain key would make that key's *last* write a noise token, so the
+  // oracle — and the single-hop answer the task predicts — would both be reading a
+  // different occurrence than the one it meant.
   const noise = [TOKEN['('], TOKEN[')']]
   const cases = []
   for (let i = 0; i < n; i++) {
     const chain = shuffled(keys, rng).slice(0, hops + 1)
-    const answer = values[Math.floor(rng() * values.length)]
     const tokens = []
     const pad = () => {
       for (let f = 0; f < filler; f++) tokens.push(noise[Math.floor(rng() * noise.length)])
@@ -930,10 +932,8 @@ export function chainSequences({ n = 10, hops = 2, filler = 2, seed = 29 } = {})
       tokens.push(chain[h], chain[h + 1])
       pad()
     }
-    tokens.push(chain[hops], answer)
-    pad()
     tokens.push(chain[0])
-    cases.push({ tokens, answer, firstHop: chain[1], chain })
+    cases.push({ tokens, answer: chain[hops], firstHop: chain[1], chain })
   }
   return cases
 }

@@ -24,7 +24,7 @@
 
 import * as A from '../accounting.mjs'
 import { measure, ledgerSnapshot } from '../guard.mjs'
-import { buildInductionModel } from '../synth.mjs'
+import { buildInductionModel, buildChainModel } from '../synth.mjs'
 import {
   automatonSequences,
   chainSequences,
@@ -36,6 +36,14 @@ import {
 
 /** The class the frontier runs at: the cheapest, and the one every pass runs. */
 export const FRONTIER_PRESET = 'nano'
+
+/**
+ * The class the chain pair runs at. A second read writes its answer into a second
+ * answer register, dims [3V, 4V), and nano leaves one dim free — so the pair is
+ * built at the next preset whose residual holds the map. Same circuits, one size
+ * up; the cause is the register width and the page says so.
+ */
+export const CHAIN_PRESET = 'micro'
 
 /** The resolution each row is sized to, in points: one case is this many. */
 export const FRONTIER_TARGET_POINTS = 10
@@ -74,22 +82,41 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
   const rows = []
   const add = (row) => rows.push({ ...row, cases, oneCase: 1 / cases, verdict: verdictFor(row, cases) })
 
-  // 1 · Two hops. Predicted to answer the first hop, because one memory read is
-  // what a delta rule affords and the second hop needs the first read's output as
-  // a key.
+  // 1 · Two hops, measured twice. The first row is what one memory read affords —
+  // it answers the first hop, because the second hop needs the first read's value
+  // as a key. The second row is that read, added as an organ: its query is the
+  // answer register, so one hop's value is the next hop's key, and the readout
+  // moves to the register it writes. Same task, same cases, one block apart.
   const chains = chainSequences({ n: cases })
-  const chain = measure('frontier:multihop', spent(delta, chains[0].tokens.length, chains.length), () =>
-    evaluateChain(delta, chains),
+  const single = buildChainModel({ presetName: CHAIN_PRESET, hops: 1 })
+  const linked = buildChainModel({ presetName: CHAIN_PRESET, hops: 2 })
+  const chainTokens = chains[0].tokens.length
+  const oneRead = measure('frontier:multihop', spent(single, chainTokens, chains.length), () =>
+    evaluateChain(single, chains),
+  ).value
+  const twoRead = measure('frontier:multihop:linked', spent(linked, chainTokens, chains.length), () =>
+    evaluateChain(linked, chains),
   ).value
   add({
     id: 'multihop',
-    label: 'two-hop chain (k₀→k₁→k₂→v), delta memory',
+    label: 'two-hop chain (k₀→k₁→k₂), Δ memory, one read',
     prediction: 'answers the first hop, not the chain end',
     expectation: 'fails',
-    reference: chain.chance,
+    reference: oneRead.chance,
     referenceLabel: 'chance 1/13',
-    measured: chain.accuracy,
-    detail: `first hop ${pct(chain.firstHopAccuracy)}`,
+    measured: oneRead.accuracy,
+    detail: `first hop ${pct(oneRead.firstHopAccuracy)}`,
+  })
+  add({
+    id: 'multihop:linked',
+    label: 'two-hop chain, second read (the first read’s value is the next key)',
+    prediction: 'the second read answers the chain end, and the first hop stops being the answer',
+    expectation: 'holds',
+    reference: 1,
+    referenceLabel: '100%',
+    measured: twoRead.accuracy,
+    detail: `first hop ${pct(twoRead.firstHopAccuracy)}, one read ${pct(oneRead.accuracy)}`,
+    closes: 'multihop',
   })
 
   // 2 · One key, two writes, each once. The delta rule has a last write; a window
@@ -168,6 +195,7 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
 
   return {
     preset,
+    chainPreset: CHAIN_PRESET,
     targetPoints,
     cases,
     resolution: 1 / cases,
@@ -189,11 +217,15 @@ export function renderFrontier(study = frontierStudy()) {
   parts.push('# The frontier: where the organs stop')
   parts.push(
     `Generated from \`src/bench/frontier.mjs\` by \`node src/frontier.mjs --write\`; \`test/frontier.test.mjs\` fails if this page and the study disagree. ` +
-      `Four tasks the current organs should not be enough for, each with its prediction stated before the run — three predicting that the organs hold and one that they fail.`,
+      `Four tasks the current organs should not be enough for, each with its prediction stated before the run, and the pair of rows that supplies the one organ they turn out to be missing.`,
   )
   parts.push('')
   parts.push(
     `**Sized by the resolution.** Each task runs **${study.cases} cases**, chosen by \`casesFor(${study.targetPoints})\` so that one case is **${(study.resolution * 100).toFixed(1)} points**: a predicted effect of twice that is two cases clear of the grid, and no verdict below can be produced by a single flip. Phase A's lesson is that a task run at 6 cases resolves 16.7 points; this is the same sizing rule, applied before the run instead of after it.`,
+  )
+  parts.push('')
+  parts.push(
+    `**The chain pair runs at \`${study.chainPreset}\`.** A second read needs a second answer register (dims [3V, 4V)), and \`${study.preset}\`'s map leaves one dim free — so the pair is built at the next preset whose residual holds the map. The register width, not the organ, is what would have blocked the read. Every other row stays at \`${study.preset}\`.`,
   )
   parts.push('')
   parts.push(
@@ -224,11 +256,22 @@ export function renderFrontier(study = frontierStudy()) {
       (failedAsPredicted.length
         ? `, and that prediction held too — ${failedAsPredicted
             .map((r) => `\`${r.id}\` measured ${pct(r.measured)} against ${r.referenceLabel}${r.detail ? ` (${r.detail})` : ''}`)
-            .join('; ')}. That is the one organ the frontier is missing: a second read, where the first read's value is the next key. The other ${predictedHold.length} rows are controls, and they say the organ set does what the story claims everywhere else.`
+            .join('; ')}. The organ that names is a second read, where the first read's value becomes the next key. The other ${predictedHold.length} rows are controls, and they say the organ set does what the story claims everywhere else.`
         : ', and that prediction was refuted: the organ set does more than the story claims, and the table says where.')
     : ' Every prediction was that the organs are enough — a page of those alone would not be a frontier.'
+  // A row can name the row it closes, so a fix is reported as a movement on the
+  // same task rather than as a new claim beside it.
+  const closing = study.rows
+    .filter((r) => r.closes)
+    .map((r) => {
+      const parent = study.rows.find((p) => p.id === r.closes)
+      return r.verdict === 'confirmed'
+        ? ` \`${r.id}\` supplies it: the same task moves from ${pct(parent.measured)} on one read to ${pct(r.measured)} on two.`
+        : ` \`${r.id}\` was meant to supply it and did not: it measured ${pct(r.measured)} against \`${r.closes}\`'s ${pct(parent.measured)}.`
+    })
+    .join('')
   parts.push('')
-  parts.push(head + verdicts + holdings)
+  parts.push(head + verdicts + holdings + closing)
   parts.push('')
   parts.push('## What this does not say')
   parts.push('')

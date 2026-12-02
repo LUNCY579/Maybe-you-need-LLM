@@ -9,6 +9,8 @@
  *     dims [0, V)        token identity            (the embedding's one-hot)
  *     dims [V, 2V)       shifted token identity    (written by the conv organ)
  *     dims [2V, 3V)      the answer register       (written by a retrieval organ)
+ *     dims [3V, 4V)      the link register         (a second read's answer; present only
+ *                                                   when the residual is wide enough)
  *     dim d-2            the depth register        (written by the accumulator)
  *     dim d-1            the constant-1 channel    (never written after the embed)
  *
@@ -113,6 +115,16 @@ export function registerFor(cfg) {
   }
   if (3 * V > d - 2) {
     throw new Error(`dModel ${d} is too narrow for the register map: needs ${3 * V + 2}`)
+  }
+  // A model that reads its own read needs a second answer register: the first read's
+  // value has to survive in the residual while the second read writes *its* answer,
+  // and a read that added to the same register would leave both hops in the logits
+  // as a tie. That costs another V dims, so it is present only when the residual has
+  // them — nano leaves one dim free, and `buildChainModel` says so rather than
+  // aliasing a register.
+  if (4 * V + 2 <= d) {
+    register.hop = 3 * V
+    register.free = 4 * V
   }
   return register
 }

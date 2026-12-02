@@ -103,6 +103,37 @@ export function inductionLinear(cfg, register, options = {}) {
   return { organ: 'linear', role: 'induce', W, normGain: ones(d) }
 }
 
+/**
+ * The second read: a retrieval organ whose *query* is another organ's answer.
+ *
+ * The induction circuit above asks "what followed this token?" — its query is the
+ * token register. This one asks the same question of the answer register, so the
+ * value the first read produced becomes the next read's key. Keys, values and the
+ * delta rule are unchanged: a write is still keyed by the token before it.
+ *
+ * The output goes to a register of its own. The answer register is still holding
+ * the hop that was just read, and a second read that added to it would leave both
+ * hops in the logits as an exact tie — which, since correction 40, is a miss on
+ * both, not a win on either.
+ */
+export function linkLinear(cfg, register, options = {}) {
+  if (register.hop === undefined) {
+    throw new Error(`dModel ${cfg.dModel} has no room for a second answer register: a linked read needs ${4 * V + 2} dims`)
+  }
+  const d = cfg.dModel
+  const W = neutralLinear(cfg, d)
+  const gain = options.gain ?? 32
+  for (let i = 0; i < V; i++) {
+    W.wq.data[i * d + (register.answer + i)] = 1
+    W.wk.data[i * d + (register.shifted + i)] = 1
+    W.wv.data[i * d + (register.token + i)] = 1
+    W.wo.data[(register.hop + i) * d + i] = gain
+  }
+  for (let h = 0; h < W.heads; h++) W.gateBias[h] = logit(options.decay ?? 0.97)
+  W.delta = 1
+  return { organ: 'linear', role: 'link', W, normGain: ones(d) }
+}
+
 /** The same circuit, planted in a window of softmax attention. */
 export function inductionWindow(cfg, register, options = {}) {
   const d = cfg.dModel
@@ -230,6 +261,41 @@ export function buildInductionModel({
     embed: oneHotEmbed(d),
     finalGain: ones(d),
     readout: readoutAnswerToToken(d, register, gain),
+  })
+}
+
+/**
+ * A chain of memory reads: one shift, then `hops` retrieval organs, each asking its
+ * question of the previous one's answer.
+ *
+ * `hops: 1` is the induction circuit — the control that answers a two-hop chain's
+ * first hop and not its end. `hops: 2` adds the second read and moves the readout
+ * onto the register that read writes. The two models differ by one block and by
+ * where the readout points, so the pair measures the read rather than two unrelated
+ * circuits.
+ *
+ * The second read needs a second answer register (dims [3V, 4V)), which is why this
+ * builder defaults to `micro`: `nano`'s residual leaves one dim free and the builder
+ * refuses it by name instead of aliasing a register.
+ */
+export function buildChainModel({ presetName = 'micro', hops = 2, decay = 0.97, gain = 32, overrides = {} } = {}) {
+  if (!Number.isInteger(hops) || hops < 1 || hops > 2) {
+    throw new Error(`a chain of ${hops} reads is not built: the map holds one extra answer register, so hops is 1 or 2`)
+  }
+  const cfg = { ...preset(presetName), rotaryDim: 0, ...overrides, latentRank: 0 }
+  const register = registerFor(cfg)
+  if (hops > 1 && register.hop === undefined) {
+    throw new Error(`dModel ${cfg.dModel} is too narrow for a second answer register: a linked chain needs ${4 * V + 2} dims`)
+  }
+  const blocks = [shiftBlock(cfg, register), inductionLinear(cfg, register, { decay, gain, delta: true })]
+  if (hops > 1) blocks.push(linkLinear(cfg, register, { decay, gain }))
+  const answer = hops > 1 ? register.hop : register.answer
+  return makeModel({
+    cfg,
+    blocks,
+    embed: oneHotEmbed(cfg.dModel),
+    finalGain: ones(cfg.dModel),
+    readout: readoutAnswerToToken(cfg.dModel, { answer }, gain),
   })
 }
 
