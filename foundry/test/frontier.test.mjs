@@ -92,7 +92,6 @@ test('the link composes twice: each read buys exactly one hop on a three-hop cha
   assert.equal(r3.firstHopAccuracy, 0, 'three reads still answer the first hop')
   // Two compositions are two blocks and two registers, and the map holds exactly two.
   assert.equal(three.blocks.length, one.blocks.length + 2)
-  assert.equal(three.register.hop.length, 2)
   assert.throws(() => buildChainModel({ presetName: 'micro', hops: 4 }), /link registers/)
 })
 

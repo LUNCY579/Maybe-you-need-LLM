@@ -120,11 +120,8 @@ export function inductionLinear(cfg, register, options = {}) {
  * later — and it is why the map carries more than one.
  */
 export function linkLinear(cfg, register, options = {}) {
-  const to = options.to ?? 0
+  const { to } = options
   const out = register.hop[to]
-  if (out === undefined) {
-    throw new Error(`dModel ${cfg.dModel} has no room for answer register ${to + 1}: a read that writes it needs ${(4 + to) * V + 2} dims`)
-  }
   const qFrom = to === 0 ? register.answer : register.hop[to - 1]
   const d = cfg.dModel
   const W = neutralLinear(cfg, d)

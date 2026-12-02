@@ -812,9 +812,10 @@ back without saying why.
 **What changed.** Phase B left one organ named and unbuilt: a second retrieval hop.
 `synth.linkLinear` plants it — the same induction circuit with its query on the answer
 register instead of the token register, so the value the first read produced is the
-next read's key — and `buildChainModel({ hops })` composes one or two of them behind
-the shift block. The frontier now runs the chain twice on the same ten cases:
-`multihop` (one read) and `multihop:linked` (two), one block apart.
+next read's key — and `buildChainModel({ hops })` chains one or more of them behind
+the shift block. The frontier runs the chain on the same ten cases at one, two and
+three reads: `multihop`, `multihop:linked` and `multihop:linked-twice`, one block
+apart each.
 
 **Measured.** One read answers the first hop **100%** and the chain end **0.0%**; two
 reads answer the end **100.0%** and the first hop **0.0%**. Same task, same cases,
@@ -852,4 +853,4 @@ the last one.
 | # | What was wrong | How it showed | Fix | Evidence |
 | --- | --- | --- | --- | --- |
 | 41 | the two-hop chain's oracle was **three** reads under a two-hop name: it wrote `k₂ → v` after the chain and scored `v`, so the answer sat one read past the second hop | writing the second read and re-running the row would have left it at 0% — the model answers `k₂` and the page scores `v`, and the row would look like evidence the new organ does nothing | end the chain where its name does: `hops` edges, `hops` reads, the answer is the value of the last edge, and the test checks every edge against the sequence | `docs/FRONTIER.md`: `multihop` 0.0% (first hop 100%) → `multihop:linked` 100.0% (first hop 0.0%) on the same 10 cases |
-| 42 | `registerFor` had no second answer register, so a read could not write its answer without adding to the register that still holds the hop it just read — an exact tie, which correction 40 scores as a miss on both | the first planting of the second read measured 0% twice: hop one and hop two tied at the top of the logits | carve dims [3V, 4V) as a link register when the residual holds it, and have `buildChainModel` refuse `nano` by name (one dim free) instead of aliasing; the chain pair runs at `micro` | `test/frontier.test.mjs`: `buildChainModel({presetName:'nano', hops:2})` throws `too narrow`; the pair differs by exactly one block |
+| 42 | `registerFor` had no second answer register, so a read could not write its answer without adding to the register that still holds the hop it just read — an exact tie, which correction 40 scores as a miss on both | the first planting of the second read measured 0% twice: hop one and hop two tied at the top of the logits | carve dims [3V, 4V) as a link register when the residual holds it, and have `buildChainModel` refuse `nano` by name (one dim free) instead of aliasing; the chain pair runs at `micro` | `test/frontier.test.mjs`: `buildChainModel({presetName:'nano', hops:2})` throws `/link registers/`; the pair differs by exactly one block |

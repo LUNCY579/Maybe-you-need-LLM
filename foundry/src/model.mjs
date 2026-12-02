@@ -122,11 +122,10 @@ export function registerFor(cfg) {
   // logits as an exact tie, and since correction 40 a tie is a miss on both.
   //
   // Each costs V dims and a model gets as many as its residual has room for: nano has
-  // none (one dim free), micro two, milli four. `buildChainModel` refuses a chain
+  // none (one dim free), micro two, milli seven. `buildChainModel` refuses a chain
   // longer than they hold rather than aliasing a register.
   register.hop = []
   for (let at = 3 * V; at + V + 2 <= d; at += V) register.hop.push(at)
-  register.free = 3 * V + V * register.hop.length
   return register
 }
 
