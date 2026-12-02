@@ -23,7 +23,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { run, V } from '../src/model.mjs'
+import { run, V, scorePositions } from '../src/model.mjs'
 import { buildInductionModel } from '../src/synth.mjs'
 import { retrievalSequences, trapSequences, collisionSequences, ambiguousSequences } from '../src/bench/tasks.mjs'
 
@@ -91,9 +91,20 @@ test('the window organ does tie on the ambiguous task, which is why that row has
   // predicts one, so the clean results above are a fact about the published tasks
   // and not a blind spot in the check.
   const model = windowModel()
-  for (const { tokens, answer, earlier } of ambiguousSequences({ n: 4, seed: 31 })) {
+  const cases = ambiguousSequences({ n: 4, seed: 31 })
+  for (const { tokens, answer, earlier } of cases) {
     const { logits } = run(model, tokens)
     const ids = topOf(logits, tokens.length - 1)
     assert.deepEqual(ids.slice().sort((a, b) => a - b), [earlier, answer].sort((a, b) => a - b))
+  }
+
+  // And since correction 40 the shared top is a miss on both candidates, not a win
+  // on each: scorePositions is checked here against a tie it can actually see.
+  const { logits } = run(model, cases[0].tokens)
+  const last = cases[0].tokens.length - 1
+  for (const target of [cases[0].answer, cases[0].earlier]) {
+    const score = scorePositions(logits, [last], [target])
+    assert.equal(score.accuracy, 0, 'a tie counts as correct')
+    assert.equal(score.mrr, 0.5, 'a tie should rank below a strict top')
   }
 })

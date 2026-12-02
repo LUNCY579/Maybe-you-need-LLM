@@ -87,7 +87,7 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
     prediction: 'answers the first hop, not the chain end',
     expectation: 'fails',
     reference: chain.chance,
-    referenceLabel: 'chance (1/13)',
+    referenceLabel: 'chance 1/13',
     measured: chain.accuracy,
     detail: `first hop ${pct(chain.firstHopAccuracy)}`,
   })
@@ -189,7 +189,7 @@ export function renderFrontier(study = frontierStudy()) {
   parts.push('# The frontier: where the organs stop')
   parts.push(
     `Generated from \`src/bench/frontier.mjs\` by \`node src/frontier.mjs --write\`; \`test/frontier.test.mjs\` fails if this page and the study disagree. ` +
-      `Four tasks the current organs are predicted to fail, each with its prediction stated before the run.`,
+      `Four tasks the current organs should not be enough for, each with its prediction stated before the run — three predicting that the organs hold and one that they fail.`,
   )
   parts.push('')
   parts.push(
@@ -209,13 +209,26 @@ export function renderFrontier(study = frontierStudy()) {
     ),
   )
   const refuted = study.rows.filter((r) => r.verdict === 'refuted')
+  const predictedHold = study.rows.filter((r) => r.expectation === 'holds')
+  const predictedFail = study.rows.filter((r) => r.expectation === 'fails')
+  const failedAsPredicted = predictedFail.filter((r) => r.verdict === 'confirmed')
+  const head = `${study.confirmed} of ${study.rows.length} predictions hold at ${study.cases} cases and ${(study.resolution * 100).toFixed(1)} points per case.`
+  // A prediction can be that the organs hold *or* that they fail. Counting both as
+  // "confirmed" and stopping there would read as a page of passing tasks; the
+  // failing prediction is the finding, so it gets its own sentence.
+  const verdicts = refuted.length
+    ? ` Refuted: ${refuted.map((r) => `\`${r.id}\` (predicted ${r.prediction.toLowerCase()}, measured ${pct(r.measured)})`).join('; ')}. A refutation here is the finding, not a failure of the run: it says the organ set does more than the story claims, and the table says where.`
+    : ''
+  const holdings = predictedFail.length
+    ? ` ${predictedHold.length} of them predicted that the organs are enough; ${predictedFail.length} predicted that they are not` +
+      (failedAsPredicted.length
+        ? `, and that prediction held too — ${failedAsPredicted
+            .map((r) => `\`${r.id}\` measured ${pct(r.measured)} against ${r.referenceLabel}${r.detail ? ` (${r.detail})` : ''}`)
+            .join('; ')}. That is the one organ the frontier is missing: a second read, where the first read's value is the next key. The other ${predictedHold.length} rows are controls, and they say the organ set does what the story claims everywhere else.`
+        : ', and that prediction was refuted: the organ set does more than the story claims, and the table says where.')
+    : ' Every prediction was that the organs are enough — a page of those alone would not be a frontier.'
   parts.push('')
-  parts.push(
-    `${study.confirmed} of ${study.rows.length} predictions hold at ${study.cases} cases and ${(study.resolution * 100).toFixed(1)} points per case. ` +
-      (refuted.length === 0
-        ? 'Every prediction held, which means the tasks were sized to be answered after all — a frontier that predicts its own passing is not a frontier.'
-        : `Refuted: ${refuted.map((r) => `\`${r.id}\` (predicted ${r.prediction.toLowerCase()}, measured ${pct(r.measured)})`).join('; ')}. A refutation here is the finding, not a failure of the run: it says the organ set does more than the story claims, and the table says where.`),
-  )
+  parts.push(head + verdicts + holdings)
   parts.push('')
   parts.push('## What this does not say')
   parts.push('')

@@ -144,12 +144,20 @@ export function orthogonal(n, rng, reflections = null) {
   return Q
 }
 
-/** Rank of the true token in a logit row: 1 means the model put it first. */
+/**
+ * Rank of the true token in a logit row: 1 means the model put it first.
+ *
+ * A tie is a miss. Every token that matches the target's logit to the last bit is
+ * counted *ahead* of it, so rank 1 requires a strict maximum — before correction 40
+ * only a strictly greater logit counted, which let one tie read as two wins and made
+ * the ambiguous-key row report 100% right and 100% wrong on the same cases. MRR
+ * follows the same rule, so a shared top scores below 1 rather than at it.
+ */
 export function rankOfTarget(logits, offset, vocab, target) {
   const value = logits[offset + target]
   let rank = 1
   for (let i = 0; i < vocab; i++) {
-    if (i !== target && logits[offset + i] > value) rank++
+    if (i !== target && logits[offset + i] >= value) rank++
   }
   return rank
 }

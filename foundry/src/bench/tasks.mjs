@@ -992,12 +992,13 @@ export function ambiguousSequences({ n = 10, filler = 2, seed = 31 } = {}) {
  * Score the last write, the earlier one, and whether the model distinguished
  * them at all.
  *
- * `scorePositions` ranks every member of an exact tie as rank 1, so a model that
- * gives the two writes identical logits counts as right on both — which is how a
- * tie gets read as two wins. This measure therefore reports `tieRate` explicitly:
- * the fraction of cases where the two candidate logits are equal to the last bit.
- * A window organ that sees both writes and cannot weigh them should tie on every
- * case, and that is a stronger statement than an accuracy of one.
+ * This measure reports `tieRate` explicitly: the fraction of cases where the two
+ * candidate logits are equal to the last bit. A window organ that sees both writes
+ * and cannot weigh them should tie on every case, and that is a stronger statement
+ * than an accuracy of one. Accuracy is read from a genuine argmax here rather than
+ * from `scorePositions`, because the rank that made this row lie (correction 39)
+ * has since been fixed (correction 40) and this row should not depend on which
+ * convention is in force: the tie belongs in its own column either way.
  */
 export function evaluateAmbiguous(model, cases) {
   let correct = 0
