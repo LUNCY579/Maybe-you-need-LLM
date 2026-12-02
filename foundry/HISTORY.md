@@ -820,15 +820,25 @@ the shift block. The frontier now runs the chain twice on the same ten cases:
 reads answer the end **100.0%** and the first hop **0.0%**. Same task, same cases,
 same plant: the row moves because the organ exists, and the first-hop column moves in
 the opposite direction, which is what says the second read *replaced* the answer
-rather than adding to it. Cost: **5.15 × 10⁸ FLOP, 6 measures**, 0 GPU seconds, 0
-refusals.
+rather than adding to it.
+
+**Then the link composed twice.** The organ is not a one-off: on a three-hop chain
+(k₀→k₁→k₂→k₃) two reads answer k₂ and the third answers k₃ — **0.0% → 100.0%** on the
+same chains, with the first hop at 0.0% in every composed model. Two compositions are
+two blocks and two answer registers, so each link buys exactly one hop and no more;
+`test/frontier.test.mjs` pins that with one, two and three reads on the same ten
+three-hop chains. Cost with the chain triple: **7.57 × 10⁸ FLOP, 8 measures**, 0 GPU
+seconds, 0 refusals.
 
 **Where it had to run.** The second read cannot write over the register it just read
 without leaving both hops in the logits as an exact tie — and since correction 40 a
-tie is a miss on both. It needs a second answer register, dims [3V, 4V), which is 126
-dims at this vocabulary; `nano`'s residual leaves **one** dim free, so the chain pair
-runs at `micro` and `buildChainModel` refuses the narrower preset by name. The
-register width, not the organ, was the second constraint.
+tie is a miss on both. It needs an answer register of its own — dims [3V, 4V) for the second read, [4V, 5V)
+for the third, which is 126 and 157 dims at this vocabulary; `nano`'s residual leaves
+**one** dim free, so the chain rows run at `micro` and `buildChainModel` counts the
+registers the preset holds before building. `micro` holds two, which is why the three-
+hop row fits and a four-hop chain is refused by name. The register width, not the
+organ, was the second constraint — and it is the one that bounds how far a chain can
+be composed on this vocabulary.
 
 **The task had to be corrected first.** The chain's oracle wrote k₂ → v after the two
 hops and scored v: three reads under a two-hop name. A single added read would have

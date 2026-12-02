@@ -118,6 +118,29 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
     detail: `first hop ${pct(twoRead.firstHopAccuracy)}, one read ${pct(oneRead.accuracy)}`,
     closes: 'multihop',
   })
+  // 1b · Three hops, so the link composes twice. The claim here is not that the
+  // organ reaches a longer chain — that would be the row above written again — but
+  // that each link buys exactly one hop: two reads land one short and three land on
+  // the end, measured on the same chains.
+  const chains3 = chainSequences({ n: cases, hops: 3 })
+  const three = buildChainModel({ presetName: CHAIN_PRESET, hops: 3 })
+  const chain3Tokens = chains3[0].tokens.length
+  const twoOnThree = measure('frontier:multihop:two-reads', spent(linked, chain3Tokens, chains3.length), () =>
+    evaluateChain(linked, chains3),
+  ).value
+  const threeRead = measure('frontier:multihop:linked-twice', spent(three, chain3Tokens, chains3.length), () =>
+    evaluateChain(three, chains3),
+  ).value
+  add({
+    id: 'multihop:linked-twice',
+    label: 'three-hop chain (k₀→k₁→k₂→k₃), link composed twice',
+    prediction: 'each link buys exactly one hop: two reads land one short, three reach the end',
+    expectation: 'holds',
+    reference: 1,
+    referenceLabel: '100%',
+    measured: threeRead.accuracy,
+    detail: `two reads ${pct(twoOnThree.accuracy)}, first hop ${pct(threeRead.firstHopAccuracy)}`,
+  })
 
   // 2 · One key, two writes, each once. The delta rule has a last write; a window
   // that sees both has a tie and no rule for breaking it.
@@ -225,7 +248,7 @@ export function renderFrontier(study = frontierStudy()) {
   )
   parts.push('')
   parts.push(
-    `**The chain pair runs at \`${study.chainPreset}\`.** A second read needs a second answer register (dims [3V, 4V)), and \`${study.preset}\`'s map leaves one dim free — so the pair is built at the next preset whose residual holds the map. The register width, not the organ, is what would have blocked the read. Every other row stays at \`${study.preset}\`.`,
+    `**The chain rows run at \`${study.chainPreset}\`.** Each read after the first needs an answer register of its own (dims [3V, 4V), [4V, 5V), …), and \`${study.preset}\`'s map leaves one dim free — so the chains are built at the next preset whose residual holds the registers they need. The register width, not the organ, is what would have blocked a read. Every other row stays at \`${study.preset}\`.`,
   )
   parts.push('')
   parts.push(

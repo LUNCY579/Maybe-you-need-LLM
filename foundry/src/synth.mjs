@@ -111,23 +111,29 @@ export function inductionLinear(cfg, register, options = {}) {
  * value the first read produced becomes the next read's key. Keys, values and the
  * delta rule are unchanged: a write is still keyed by the token before it.
  *
- * The output goes to a register of its own. The answer register is still holding
- * the hop that was just read, and a second read that added to it would leave both
- * hops in the logits as an exact tie — which, since correction 40, is a miss on
- * both, not a win on either.
+ * The output goes to a register of its own. The register it read is still holding
+ * the hop, and a read that added to it would leave both hops in the logits as an
+ * exact tie — which, since correction 40, is a miss on both, not a win on either.
+ * `to` names which link register to write: `to: 0` reads the answer register and
+ * writes the first link register, `to: 1` reads that and writes the second. That is
+ * the composition — each read's query is the previous read's answer, one register
+ * later — and it is why the map carries more than one.
  */
 export function linkLinear(cfg, register, options = {}) {
-  if (register.hop === undefined) {
-    throw new Error(`dModel ${cfg.dModel} has no room for a second answer register: a linked read needs ${4 * V + 2} dims`)
+  const to = options.to ?? 0
+  const out = register.hop[to]
+  if (out === undefined) {
+    throw new Error(`dModel ${cfg.dModel} has no room for answer register ${to + 1}: a read that writes it needs ${(4 + to) * V + 2} dims`)
   }
+  const qFrom = to === 0 ? register.answer : register.hop[to - 1]
   const d = cfg.dModel
   const W = neutralLinear(cfg, d)
   const gain = options.gain ?? 32
   for (let i = 0; i < V; i++) {
-    W.wq.data[i * d + (register.answer + i)] = 1
+    W.wq.data[i * d + (qFrom + i)] = 1
     W.wk.data[i * d + (register.shifted + i)] = 1
     W.wv.data[i * d + (register.token + i)] = 1
-    W.wo.data[(register.hop + i) * d + i] = gain
+    W.wo.data[(out + i) * d + i] = gain
   }
   for (let h = 0; h < W.heads; h++) W.gateBias[h] = logit(options.decay ?? 0.97)
   W.delta = 1
@@ -274,22 +280,26 @@ export function buildInductionModel({
  * where the readout points, so the pair measures the read rather than two unrelated
  * circuits.
  *
- * The second read needs a second answer register (dims [3V, 4V)), which is why this
- * builder defaults to `micro`: `nano`'s residual leaves one dim free and the builder
- * refuses it by name instead of aliasing a register.
+ * Each read after the first needs an answer register of its own, so the chain's
+ * length is bounded by the residual: `hops - 1` link registers, `(hops + 2)V + 2`
+ * dims in all. That is why this builder defaults to `micro` — `nano` holds none and
+ * is refused by name rather than aliasing a register — and why `hops` is checked
+ * against the map instead of against a constant.
  */
 export function buildChainModel({ presetName = 'micro', hops = 2, decay = 0.97, gain = 32, overrides = {} } = {}) {
-  if (!Number.isInteger(hops) || hops < 1 || hops > 2) {
-    throw new Error(`a chain of ${hops} reads is not built: the map holds one extra answer register, so hops is 1 or 2`)
+  if (!Number.isInteger(hops) || hops < 1) {
+    throw new Error(`a chain of ${hops} reads is not built: hops must be a whole number of reads, at least 1`)
   }
   const cfg = { ...preset(presetName), rotaryDim: 0, ...overrides, latentRank: 0 }
   const register = registerFor(cfg)
-  if (hops > 1 && register.hop === undefined) {
-    throw new Error(`dModel ${cfg.dModel} is too narrow for a second answer register: a linked chain needs ${4 * V + 2} dims`)
+  if (hops - 1 > register.hop.length) {
+    throw new Error(
+      `a chain of ${hops} reads needs ${hops - 1} link registers and dModel ${cfg.dModel} holds ${register.hop.length}: it needs ${(hops + 2) * V + 2} dims`,
+    )
   }
   const blocks = [shiftBlock(cfg, register), inductionLinear(cfg, register, { decay, gain, delta: true })]
-  if (hops > 1) blocks.push(linkLinear(cfg, register, { decay, gain }))
-  const answer = hops > 1 ? register.hop : register.answer
+  for (let to = 0; to < hops - 1; to++) blocks.push(linkLinear(cfg, register, { decay, gain, to }))
+  const answer = hops > 1 ? register.hop[hops - 2] : register.answer
   return makeModel({
     cfg,
     blocks,

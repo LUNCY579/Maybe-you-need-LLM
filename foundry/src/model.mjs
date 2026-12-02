@@ -9,8 +9,8 @@
  *     dims [0, V)        token identity            (the embedding's one-hot)
  *     dims [V, 2V)       shifted token identity    (written by the conv organ)
  *     dims [2V, 3V)      the answer register       (written by a retrieval organ)
- *     dims [3V, 4V)      the link register         (a second read's answer; present only
- *                                                   when the residual is wide enough)
+ *     dims [3V, 4V), …   the link registers        (the kth read's answer; as many as
+ *                                                   the residual has room for)
  *     dim d-2            the depth register        (written by the accumulator)
  *     dim d-1            the constant-1 channel    (never written after the embed)
  *
@@ -116,16 +116,17 @@ export function registerFor(cfg) {
   if (3 * V > d - 2) {
     throw new Error(`dModel ${d} is too narrow for the register map: needs ${3 * V + 2}`)
   }
-  // A model that reads its own read needs a second answer register: the first read's
-  // value has to survive in the residual while the second read writes *its* answer,
-  // and a read that added to the same register would leave both hops in the logits
-  // as a tie. That costs another V dims, so it is present only when the residual has
-  // them — nano leaves one dim free, and `buildChainModel` says so rather than
-  // aliasing a register.
-  if (4 * V + 2 <= d) {
-    register.hop = 3 * V
-    register.free = 4 * V
-  }
+  // Answer registers for composed reads: `hop[k]` holds the answer of the (k + 1)th
+  // read, so one hop's value survives in the residual while the next read writes its
+  // own. A read that added to the register it just read would leave both hops in the
+  // logits as an exact tie, and since correction 40 a tie is a miss on both.
+  //
+  // Each costs V dims and a model gets as many as its residual has room for: nano has
+  // none (one dim free), micro two, milli four. `buildChainModel` refuses a chain
+  // longer than they hold rather than aliasing a register.
+  register.hop = []
+  for (let at = 3 * V; at + V + 2 <= d; at += V) register.hop.push(at)
+  register.free = 3 * V + V * register.hop.length
   return register
 }
 

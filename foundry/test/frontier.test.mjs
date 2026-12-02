@@ -36,22 +36,24 @@ function followerOf(tokens, key) {
 }
 
 test('the chain oracle is what the sequence writes: every edge follows its key, and the query is the head', () => {
-  const cases = chainSequences({ n: 6 })
-  assert.equal(cases.length, 6)
-  for (const c of cases) {
-    // `hops` edges, `hops` reads: the answer is the value of the last edge, not a
-    // third value written after it (correction 41).
-    assert.equal(c.chain.length, 3, 'a two-hop chain has three keys')
-    assert.equal(c.answer, c.chain[2])
-    assert.equal(c.firstHop, c.chain[1])
-    for (let h = 0; h + 1 < c.chain.length; h++) {
-      const write = followerOf(c.tokens, c.chain[h])
-      assert.ok(write, `the chain writes no edge from ${c.chain[h]}`)
-      assert.equal(write.next, c.chain[h + 1], 'an edge does not follow its own key')
+  for (const hops of [2, 3]) {
+    const cases = chainSequences({ n: 6, hops })
+    assert.equal(cases.length, 6)
+    for (const c of cases) {
+      // `hops` edges, `hops` reads: the answer is the value of the last edge, not a
+      // further value written after it (correction 41).
+      assert.equal(c.chain.length, hops + 1, `a ${hops}-hop chain has ${hops + 1} keys`)
+      assert.equal(c.answer, c.chain[hops])
+      assert.equal(c.firstHop, c.chain[1])
+      for (let h = 0; h + 1 < c.chain.length; h++) {
+        const write = followerOf(c.tokens, c.chain[h])
+        assert.ok(write, `the ${hops}-hop chain writes no edge from ${c.chain[h]}`)
+        assert.equal(write.next, c.chain[h + 1], 'an edge does not follow its own key')
+      }
+      // And the query is the head, at the position the evaluator scores.
+      assert.equal(c.tokens[c.tokens.length - 1], c.chain[0], 'the query is not the chain head')
+      assert.notEqual(c.firstHop, c.answer, 'a one-hop answer would be the answer, so the task measures nothing')
     }
-    // And the query is the head, at the position the evaluator scores.
-    assert.equal(c.tokens[c.tokens.length - 1], c.chain[0], 'the query is not the chain head')
-    assert.notEqual(c.firstHop, c.answer, 'a one-hop answer would be the answer, so the task measures nothing')
   }
 })
 
@@ -70,7 +72,28 @@ test('the second read moves the chain row off zero, and the first hop stops bein
   // The pair differs by one block and by where the readout points, which is what
   // makes this a measurement of the read and not of two different circuits.
   assert.equal(linked.blocks.length, single.blocks.length + 1)
-  assert.throws(() => buildChainModel({ presetName: 'nano', hops: 2 }), /too narrow/, 'nano has no second answer register, and the builder should say so')
+  assert.throws(() => buildChainModel({ presetName: 'nano', hops: 2 }), /link registers/, 'nano has no answer register, and the builder should say so')
+})
+
+test('the link composes twice: each read buys exactly one hop on a three-hop chain', () => {
+  const cases = chainSequences({ n: 10, hops: 3 })
+  const one = buildChainModel({ presetName: 'micro', hops: 1 })
+  const two = buildChainModel({ presetName: 'micro', hops: 2 })
+  const three = buildChainModel({ presetName: 'micro', hops: 3 })
+  const r1 = evaluateChain(one, cases)
+  const r2 = evaluateChain(two, cases)
+  const r3 = evaluateChain(three, cases)
+  // Each model is exact on the hop it can reach, and exactly one hop short above it.
+  assert.equal(r1.firstHopAccuracy, 1, 'the one-read model does not answer the first hop')
+  assert.equal(r1.accuracy, 0, 'one read reached a two-hop answer')
+  assert.equal(r2.accuracy, 0, 'two reads reached the three-hop answer, so a link buys more than one hop')
+  assert.equal(r2.firstHopAccuracy, 0, 'two reads still answer the first hop')
+  assert.equal(r3.accuracy, 1, 'three reads did not answer the chain end')
+  assert.equal(r3.firstHopAccuracy, 0, 'three reads still answer the first hop')
+  // Two compositions are two blocks and two registers, and the map holds exactly two.
+  assert.equal(three.blocks.length, one.blocks.length + 2)
+  assert.equal(three.register.hop.length, 2)
+  assert.throws(() => buildChainModel({ presetName: 'micro', hops: 4 }), /link registers/)
 })
 
 test('the ambiguous oracle is the last write, and the earlier value is the first', () => {
@@ -90,10 +113,11 @@ test('the ambiguous oracle is the last write, and the earlier value is the first
 test('every verdict is computed from its own measurement and the grid step', () => {
   assert.equal(study.cases, casesFor(FRONTIER_TARGET_POINTS))
   assert.equal(study.resolution, 1 / study.cases)
-  // Six rows: the chain with one read and with two, the two memory rows, one length
-  // and one alphabet. The chain pair earns both rows because the two differ; more
-  // would restate a claim rather than test another one.
-  assert.equal(study.rows.length, 6, 'the frontier gained or lost a row without a reason')
+  // Seven rows: the chain at one, two and three reads, the two memory rows, one
+  // length and one alphabet. Each chain row differs from the others — the second
+  // read moves the answer, the third shows a link buys one hop — so none restates a
+  // claim.
+  assert.equal(study.rows.length, 7, 'the frontier gained or lost a row without a reason')
   for (const row of study.rows) {
     const tolerance = 1 / study.cases
     const expected =

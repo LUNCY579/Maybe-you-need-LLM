@@ -3,18 +3,19 @@ Generated from `src/bench/frontier.mjs` by `node src/frontier.mjs --write`; `tes
 
 **Sized by the resolution.** Each task runs **10 cases**, chosen by `casesFor(10)` so that one case is **10.0 points**: a predicted effect of twice that is two cases clear of the grid, and no verdict below can be produced by a single flip. Phase A's lesson is that a task run at 6 cases resolves 16.7 points; this is the same sizing rule, applied before the run instead of after it.
 
-**The chain pair runs at `micro`.** A second read needs a second answer register (dims [3V, 4V)), and `nano`'s map leaves one dim free — so the pair is built at the next preset whose residual holds the map. The register width, not the organ, is what would have blocked the read. Every other row stays at `nano`.
+**The chain rows run at `micro`.** Each read after the first needs an answer register of its own (dims [3V, 4V), [4V, 5V), …), and `nano`'s map leaves one dim free — so the chains are built at the next preset whose residual holds the registers they need. The register width, not the organ, is what would have blocked a read. Every other row stays at `nano`.
 
 | Task | Pre-registered prediction | Reference | Measured | Verdict |
 | --- | --- | --- | --- | --- |
 | `multihop` · two-hop chain (k₀→k₁→k₂), Δ memory, one read | answers the first hop, not the chain end | chance 1/13 | 0.0% (first hop 100.0%) | **confirmed** |
 | `multihop:linked` · two-hop chain, second read (the first read’s value is the next key) | the second read answers the chain end, and the first hop stops being the answer | 100% | 100.0% (first hop 0.0%, one read 0.0%) | **confirmed** |
+| `multihop:linked-twice` · three-hop chain (k₀→k₁→k₂→k₃), link composed twice | each link buys exactly one hop: two reads land one short, three reach the end | 100% | 100.0% (two reads 0.0%, first hop 0.0%) | **confirmed** |
 | `ambiguous:delta` · one key, two writes (Δ memory) | the last write, every time | 100% | 100.0% (earlier write 0.0%) | **confirmed** |
 | `ambiguous:window` · one key, two writes (window only, W=8) | both writes score identically: no rule for a tie | every case tied | 100.0% (strict top-1 0.0%, chose earlier 100.0%) | **confirmed** |
 | `length:128` · automaton at 128 tokens (planted at 32) | the shift block is position-free, so the circuit holds | 90% | 100.0% (rule oracle 100.0%) | **confirmed** |
 | `alphabet:26` · automaton over 26 letters | induction does not depend on the alphabet above the register width | 90% | 100.0% (rule oracle 100.0%, chance 3.8%) | **confirmed** |
 
-6 of 6 predictions hold at 10 cases and 10.0 points per case. 5 of them predicted that the organs are enough; 1 predicted that they are not, and that prediction held too — `multihop` measured 0.0% against chance 1/13 (first hop 100.0%). The organ that names is a second read, where the first read's value becomes the next key. The other 5 rows are controls, and they say the organ set does what the story claims everywhere else. `multihop:linked` supplies it: the same task moves from 0.0% on one read to 100.0% on two.
+7 of 7 predictions hold at 10 cases and 10.0 points per case. 6 of them predicted that the organs are enough; 1 predicted that they are not, and that prediction held too — `multihop` measured 0.0% against chance 1/13 (first hop 100.0%). The organ that names is a second read, where the first read's value becomes the next key. The other 6 rows are controls, and they say the organ set does what the story claims everywhere else. `multihop:linked` supplies it: the same task moves from 0.0% on one read to 100.0% on two.
 
 ## What this does not say
 
