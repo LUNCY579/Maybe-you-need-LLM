@@ -165,9 +165,9 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
       spent(depth, depthCases[0].tokens.length, depthCases.length),
       () => evaluateChain(depth, depthCases),
     ).value
-    ladder.push({ hops, result })
+    ladder.push(result)
   }
-  const deepest = ladder[ladder.length - 1].result
+  const deepest = ladder[ladder.length - 1]
   // The control: the deepest chain, answered by one read fewer. If seven reads
   // reached an eight-hop answer, the row above would not be measuring depth.
   const deepCases = chainSequences({ n: cases, hops: DEPTH_HOPS })
@@ -184,7 +184,7 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
     expectation: 'holds',
     reference: 1,
     referenceLabel: '100%',
-    measured: Math.min(...ladder.map((l) => l.result.accuracy)),
+    measured: Math.min(...ladder.map((r) => r.accuracy)),
     detail: `weakest of 8 depths, seven reads on eight hops ${pct(oneShort.accuracy)}, first hop ${pct(deepest.firstHopAccuracy)}`,
   })
 
