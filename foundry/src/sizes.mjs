@@ -29,7 +29,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 
 import { BASE_GRID } from './bench/suite.mjs'
-import { resolutionStudy } from './bench/resolution.mjs'
+import { resolutionStudy, retrievalBound } from './bench/resolution.mjs'
 
 /** The three classes, smallest first, with the `dModel` each artifact must report. */
 export const SIZE_CLASSES = Object.freeze([
@@ -320,6 +320,8 @@ export function renderSizes(dir = resultsDir) {
   parts.push(
     `**How to read the two columns together.** \`same at every width\` is a comparison of the *same* task instance at three widths, so the draw spread does not weaken it: the instance is held fixed on both sides of that comparison. What the spread bounds is the other kind of claim — a difference between two *conditions* measured at this grid. A gap smaller than the row's spread is not distinguishable at these case counts, however the means fall; at 6 retrieval cases one case is 16.7 points, which is why that row carries the widest spread on the page.`,
   )
+  parts.push('')
+  parts.push(retrievalBound(resolution))
   const stillMoving = studies.filter((s) => !s.same)
   parts.push('')
   parts.push(

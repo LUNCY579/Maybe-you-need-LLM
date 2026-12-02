@@ -137,6 +137,27 @@ export function resolutionStudy({ preset = RESOLUTION_PRESET, draws = RESOLUTION
 const pct = (x) => `${(x * 100).toFixed(1)}%`
 const points = (x) => `${(x * 100).toFixed(1)}`
 
+/**
+ * The sentence a live document must carry if it quotes the matched grid's 6-case
+ * retrieval number.
+ *
+ * It is derived from the study rather than typed into each page, so a document
+ * cannot state one bound while `docs/RESOLUTION.md` states another:
+ * `test/resolution.test.mjs` scans the live documents for the 6-case figure and
+ * fails unless this exact sentence is present. If the study changes, the sentence
+ * changes with it, and every page that quotes the row fails until it is updated.
+ */
+export function retrievalBound(study) {
+  const retrieval = study.studies.find((s) => s.id === 'retrieval')
+  const row = retrieval.rows.find((r) => r.key === retrieval.widestRow)
+  const cases = study.grid.retrieval.cases
+  return (
+    `**Resolution bound.** The matched grid measures ${cases} retrieval cases, so it resolves ${points(retrieval.resolution)} points: ` +
+    `\`${row.key}\` runs ${pct(row.min)}–${pct(row.max)} across ${study.draws} draws. ` +
+    `Read the ${cases}-case number as a direction, not a size; \`run15\`'s 20-case grid is the artifact to quote for a magnitude.`
+  )
+}
+
 function table(headers, rows) {
   const head = `| ${headers.join(' | ')} |\n| ${headers.map(() => '---').join(' | ')} |`
   return `${head}\n${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}`
@@ -156,6 +177,8 @@ export function renderResolution(study = resolutionStudy()) {
       `The binding study is \`${study.bindingStudy}\`, which resolves **${points(study.resolution)} points**: \`${study.bindingRow}\` runs from ${pct(study.binding.min)} to ${pct(study.binding.max)} across the draws, so a difference in that study smaller than ${points(study.resolution)} points is not distinguishable at these case counts, however tidy the means look. ` +
       `Quote the resolution beside the row it belongs to, never for the whole grid; the per-study table is the number.`,
   )
+  parts.push('')
+  parts.push(retrievalBound(study))
   parts.push('')
   parts.push(
     `Draw 1 uses each study's published seed, so it reproduces \`run19\` exactly: the resolution is measured on the grid the published rows were, not on a reshaped one. The draws are task draws — different automata, brackets and collisions — because nothing in this repository is trained, so there is no training noise to sample.`,

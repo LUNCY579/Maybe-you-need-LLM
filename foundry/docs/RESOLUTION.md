@@ -3,6 +3,8 @@ Generated from `src/bench/resolution.mjs` by `node src/resolution.mjs --write`; 
 
 **The number is per study, and the studies disagree by two orders of magnitude.** Eight draws move no row in `induction` or `arbitration` at all (0.0 points). The binding study is `retrieval`, which resolves **66.7 points**: `window only (W=8) @ 6 pairs` runs from 16.7% to 83.3% across the draws, so a difference in that study smaller than 66.7 points is not distinguishable at these case counts, however tidy the means look. Quote the resolution beside the row it belongs to, never for the whole grid; the per-study table is the number.
 
+**Resolution bound.** The matched grid measures 6 retrieval cases, so it resolves 66.7 points: `window only (W=8) @ 6 pairs` runs 16.7%–83.3% across 8 draws. Read the 6-case number as a direction, not a size; `run15`'s 20-case grid is the artifact to quote for a magnitude.
+
 Draw 1 uses each study's published seed, so it reproduces `run19` exactly: the resolution is measured on the grid the published rows were, not on a reshaped one. The draws are task draws — different automata, brackets and collisions — because nothing in this repository is trained, so there is no training noise to sample.
 
 ## Per study

@@ -33,6 +33,8 @@ Every row below was measured at the same case counts and the same task in all th
 
 **How to read the two columns together.** `same at every width` is a comparison of the *same* task instance at three widths, so the draw spread does not weaken it: the instance is held fixed on both sides of that comparison. What the spread bounds is the other kind of claim — a difference between two *conditions* measured at this grid. A gap smaller than the row's spread is not distinguishable at these case counts, however the means fall; at 6 retrieval cases one case is 16.7 points, which is why that row carries the widest spread on the page.
 
+**Resolution bound.** The matched grid measures 6 retrieval cases, so it resolves 66.7 points: `window only (W=8) @ 6 pairs` runs 16.7%–83.3% across 8 draws. Read the 6-case number as a direction, not a size; `run15`'s 20-case grid is the artifact to quote for a magnitude.
+
 No study row moves with width once the grid is held constant. The only thing that moves with width is the bill above.
 
 ## The matrix at each class’s own width

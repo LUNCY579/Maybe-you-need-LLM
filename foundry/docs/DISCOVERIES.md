@@ -1085,6 +1085,8 @@ GPU seconds. At equal case counts every study row is identical across the three:
 | retrieval (5 variants × 2 pair counts) | 100/100, 100/33, 100/100, 83/50, 100/100 | same | same |
 | window-of-8 retrieval at 6 pairs | 33.3% | 33.3% | 33.3% |
 
+**Resolution bound.** The matched grid measures 6 retrieval cases, so it resolves 66.7 points: `window only (W=8) @ 6 pairs` runs 16.7%–83.3% across 8 draws. Read the 6-case number as a direction, not a size; `run15`'s 20-case grid is the artifact to quote for a magnitude.
+
 **What this retires.** Three rows were published as "moves with width" — depth's
 forgetting row (12.6% / 12.6% / 10.5%), depth's neutral row (2.8% / 2.8% / 1.2%) and
 the window-of-8 retrieval row (50% / 30% / 33%). They were **grid artefacts**: the

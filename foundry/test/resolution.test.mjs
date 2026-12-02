@@ -20,7 +20,13 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { resolutionStudy, renderResolution, RESOLUTION_DRAWS, RESOLUTION_PRESET } from '../src/bench/resolution.mjs'
+import {
+  resolutionStudy,
+  renderResolution,
+  retrievalBound,
+  RESOLUTION_DRAWS,
+  RESOLUTION_PRESET,
+} from '../src/bench/resolution.mjs'
 import { inductionStudy, retrievalStudy, depthStudy, arbitrationStudy, MATCHED_GRID } from '../src/bench/suite.mjs'
 import { BUDGET } from '../src/guard.mjs'
 
@@ -92,6 +98,22 @@ test('docs/RESOLUTION.md is generated from the study, not typed', () => {
   assert.ok(page.includes(`**${(study.resolution * 100).toFixed(1)} points**`), 'the headline is not the measured resolution')
   assert.ok(page.includes(study.bindingRow), 'the page does not name the row that sets the resolution')
   assert.ok(page.includes(`**${study.draws} task draws**`), 'the page does not state how many draws it used')
+})
+
+test('every live document that quotes the 6-case figure carries the generated bound', () => {
+  const bound = retrievalBound(study)
+  // A document that puts the 6-case number in front of a reader has to put the
+  // bound beside it, and the bound is the study's sentence rather than a copy of
+  // it: if the draws move, this test demands the new sentence everywhere.
+  const docs = ['README.md', 'docs/BENCHMARKS.md', 'docs/DISCOVERIES.md', 'docs/SIZES.md', 'docs/RESOLUTION.md']
+  let checked = 0
+  for (const rel of docs) {
+    const text = readFileSync(path.join(root, rel), 'utf8')
+    if (!/33\.3%/.test(text) || !/6 pairs/.test(text)) continue
+    checked++
+    assert.ok(text.includes(bound), `${rel} quotes the 6-case retrieval figure without the generated bound`)
+  }
+  assert.ok(checked >= 2, 'the scan found no document quoting the 6-case figure, so it is not testing anything')
 })
 
 test('the resolution study stays inside the budget it declares', () => {
