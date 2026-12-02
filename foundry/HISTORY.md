@@ -891,3 +891,49 @@ the register arithmetic, not that a trained model learns eight hops.
 
 None. The ladder confirmed the prediction at every depth; the only surprise is that
 the ceiling arrived as a build-time refusal with nothing to correct.
+
+---
+
+## 2026-12-02 · v0.15 — The cache at the register's rank
+
+**The question.** D11 measured latent KV exact at full rank and lossy at
+`latentRank = 8`, and left its falsifier open: *a rank-8 code that preserves a
+31-way one-hot*. The question underneath that one is not which rank is small, but
+what a rank is a property of. The code that ships keeps the **first** `r` lanes of a
+head, which is a guess about where a circuit will put its one-hot; a constructed
+circuit knows, so it can name the lanes it uses instead.
+
+**Pre-registered.** The rank is the register's. The 31-token block puts its letters
+at lanes 1..26 (token 0 is `<pad>`), so a code built on exactly those lanes is exact
+at rank 26 of the head's 32, while the same rank taken as the first 26 lanes drops
+`z` and is not; and a prefix needs 27 — one more than the letter count, five fewer
+than the head width. Measured on the frontier's own 26-letter automaton, with the
+window's span set to the sequence length so the row measures the code and not the
+window.
+
+**Measured.** All three as predicted. Register basis at rank 26: **100.0%**, and the
+logits bit-identical to the uncompressed organ (max diff < 1e-12, asserted in the
+test, not just the argmax). First 26 lanes: **94.9%**. First 27: **100.0%**. The
+cache is **81.3%** of its uncompressed size per token — 18.7% less — with no answer
+changed.
+
+The control cost more than the one letter that explains it. 94.9% is 5.1 points,
+where dropping a single *query* letter accounts for about 3.8; the rest is the value
+side — a position whose answer token is `z` loses the lane its value is written in,
+which is the same lane, dropped by both codes — plus whatever the two share. That
+split was not predicted, and it is recorded rather than explained away.
+
+**What that means.** D11's falsifier is closed in the direction that matters and
+open in the one that does not: no rank below 26 preserves the register, because 26
+distinct one-hots need 26 directions, but the register's own lanes at rank 26 do. So
+"compression is incompatible with a constructed circuit" was a fact about the basis,
+not about compression. The ceiling is still a width: a task that addressed every
+token of the vocabulary would need 31 of the 32 lanes and buy 3.1%, and the row says
+so rather than generalising from 18.7%.
+
+**Cost.** 1.55 × 10¹⁰ FLOP, 20 measures, 0 GPU seconds, 0 refusals.
+
+### Correction
+
+None. The three numbers the prediction named were the three numbers measured; the
+only unpredicted quantity is the size of the control's loss, which is stated above.

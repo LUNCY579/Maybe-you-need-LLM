@@ -20,8 +20,16 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { frontierStudy, renderFrontier, casesFor, FRONTIER_TARGET_POINTS } from '../src/bench/frontier.mjs'
-import { chainSequences, ambiguousSequences, evaluateChain } from '../src/bench/tasks.mjs'
-import { buildChainModel } from '../src/synth.mjs'
+import {
+  LETTERS,
+  automatonSequences,
+  chainSequences,
+  ambiguousSequences,
+  evaluateChain,
+  evaluateInduction,
+} from '../src/bench/tasks.mjs'
+import { buildChainModel, buildInductionModel } from '../src/synth.mjs'
+import { run } from '../src/model.mjs'
 import { BUDGET } from '../src/guard.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -109,6 +117,52 @@ test('the chain compounds to the deepest map milli holds, and one read shorter i
   assert.throws(() => buildChainModel({ presetName: 'milli', hops: 9 }), /link registers/)
 })
 
+test('the latent cache is exact at the rank the register needs, and a prefix of that rank is not', () => {
+  const alphabet = 26
+  const cases = automatonSequences({ n: 6, length: 32, alphabet, seed: 1 })
+  // The lanes the circuit writes: the letters' own tokens, which start at 1 because
+  // token 0 is `<pad>`. The code keeps those lanes and nothing else.
+  const lanes = LETTERS.slice(0, alphabet)
+  const build = (latentRank = 0, latentLanes = null) =>
+    buildInductionModel({ organs: ['conv', 'window'], overrides: { window: 32 }, latentRank, latentLanes })
+  const plain = build()
+  const coded = build(lanes.length, lanes)
+  const prefix = build(lanes.length)
+  const prefixOneMore = build(lanes.length + 1)
+  // The oracle: the automaton writes the same successor after every occurrence of a
+  // letter, so the rule the sequence installs answers every scored position.
+  const uncompressed = evaluateInduction(plain, cases, alphabet)
+  assert.equal(uncompressed.overall.rule, 1, 'the oracle rule does not answer the automaton')
+  assert.equal(uncompressed.overall.model, 1, 'the uncompressed window is not exact, so the row measures the window')
+  // The organ: the same circuit through a rank-26 code built on those lanes.
+  assert.equal(evaluateInduction(coded, cases, alphabet).overall.model, 1, 'the register-basis code changed an answer')
+  // The control: the same rank as a prefix drops the last letter, and one lane more
+  // than the letters is enough — so the boundary is a lane, not a count.
+  assert.ok(
+    evaluateInduction(prefix, cases, alphabet).overall.model < 1,
+    'the first-26-lanes code answered every position, so the basis is doing nothing',
+  )
+  assert.equal(
+    evaluateInduction(prefixOneMore, cases, alphabet).overall.model,
+    1,
+    '27 lanes are not enough for a prefix code, so "one lane more" is not the boundary it is said to be',
+  )
+  // "Exact" is the logits, not just the argmax.
+  let codedDiff = 0
+  let prefixDiff = 0
+  for (const tokens of cases) {
+    const a = run(plain, tokens).logits
+    const b = run(coded, tokens).logits
+    const c = run(prefix, tokens).logits
+    for (let i = 0; i < a.length; i++) {
+      codedDiff = Math.max(codedDiff, Math.abs(a[i] - b[i]))
+      prefixDiff = Math.max(prefixDiff, Math.abs(a[i] - c[i]))
+    }
+  }
+  assert.ok(codedDiff < 1e-12, `the register-basis code differs by ${codedDiff}`)
+  assert.ok(prefixDiff > 1e-9, 'the prefix code at the same rank changed nothing')
+})
+
 test('the ambiguous oracle is the last write, and the earlier value is the first', () => {
   const cases = ambiguousSequences({ n: 6 })
   assert.equal(cases.length, 6)
@@ -126,11 +180,12 @@ test('the ambiguous oracle is the last write, and the earlier value is the first
 test('every verdict is computed from its own measurement and the grid step', () => {
   assert.equal(study.cases, casesFor(FRONTIER_TARGET_POINTS))
   assert.equal(study.resolution, 1 / study.cases)
-  // Eight rows: the chain at one, two and three reads, the depth ladder at milli,
-  // the two memory rows, one length and one alphabet. Each chain row differs from
-  // the others — the second read moves the answer, the third shows a link buys one
-  // hop, the fourth asks how far the map lets it go — so none restates a claim.
-  assert.equal(study.rows.length, 8, 'the frontier gained or lost a row without a reason')
+  // Nine rows: the chain at one, two and three reads, the depth ladder at milli, the
+  // compressed cache, the two memory rows, one length and one alphabet. Each chain
+  // row differs from the others — the second read moves the answer, the third shows
+  // a link buys one hop, the fourth asks how far the map lets it go — and the cache
+  // row asks what a rank costs the answers, so none restates a claim.
+  assert.equal(study.rows.length, 9, 'the frontier gained or lost a row without a reason')
   for (const row of study.rows) {
     const tolerance = 1 / study.cases
     const expected =

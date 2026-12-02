@@ -147,6 +147,7 @@ export function inductionWindow(cfg, register, options = {}) {
     outBlock: register.answer,
     gain: options.gain ?? 32,
     sinkLogit: options.sinkLogit ?? -Infinity,
+    latentLanes: options.latentLanes,
   })
   return { organ: 'window', role: 'induce', W, normGain: ones(d) }
 }
@@ -230,6 +231,8 @@ export function buildInductionModel({
   beta,
   windowGain = 1,
   linearGain = 1,
+  latentRank = 0,
+  latentLanes = null,
   overrides = {},
 } = {}) {
   // rotaryDim is 0 by default for a constructed model: partial RoPE rotates the
@@ -237,7 +240,12 @@ export function buildInductionModel({
   // model's token register lives. A trained model can learn to keep content out
   // of the rotated subspace; a constructed one has to be told. The ablation in
   // `docs/DISCOVERIES.md` measures what turning it back on costs.
-  const cfg = { ...preset(presetName), rotaryDim: 0, ...overrides, latentRank: 0 }
+  //
+  // `latentRank` is 0 unless a caller asks for a compressed cache, and it is named
+  // after `overrides` so no ablation can turn it on by accident: a compressed organ
+  // answers a different question — what survives the code — and every earlier
+  // measurement was taken uncompressed.
+  const cfg = { ...preset(presetName), rotaryDim: 0, ...overrides, latentRank }
   const register = registerFor(cfg)
   const d = cfg.dModel
   const blocks = []
@@ -254,7 +262,7 @@ export function buildInductionModel({
       blocks.push(retrievalPair(cfg, register, { mode, beta, decay, gain, delta, windowGain, linearGain }))
     } else {
       blocks.push(has('linear') ? inductionLinear(cfg, register, { decay, gain, delta }) : neutralBlock(cfg, 'linear'))
-      blocks.push(has('window') ? inductionWindow(cfg, register, { gain }) : neutralBlock(cfg, 'window'))
+      blocks.push(has('window') ? inductionWindow(cfg, register, { gain, latentLanes }) : neutralBlock(cfg, 'window'))
     }
     if (motifs > 1) blocks.push(neutralBlock(cfg, 'moe'))
   }

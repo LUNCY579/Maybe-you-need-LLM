@@ -3,9 +3,9 @@
  *
  * Every study in `suite.mjs` passes. That is a fact about task choice, not about
  * the model: each task was written to be answered by an organ that exists. This
- * file writes the other kind — four tasks chosen so that the organs this
- * architecture has should *not* be enough, each with a prediction stated before
- * the run and a verdict computed after it.
+ * file writes the other kind — tasks chosen so that the organs this architecture
+ * has should *not* be enough, each with a prediction stated before the run and a
+ * verdict computed after it.
  *
  * The predictions are the point. A task that fails after you predicted it would
  * fail names a missing organ; a task that fails while you expected it to pass is
@@ -25,7 +25,9 @@
 import * as A from '../accounting.mjs'
 import { measure, ledgerSnapshot } from '../guard.mjs'
 import { buildInductionModel, buildChainModel } from '../synth.mjs'
+import { attentionCacheBytesPerToken } from '../organs/attention.mjs'
 import {
+  LETTERS,
   automatonSequences,
   chainSequences,
   ambiguousSequences,
@@ -75,8 +77,8 @@ function verdictFor({ expectation, measured, reference }, cases) {
 }
 
 /**
- * Run the four tasks and return the rows, each with its verdict computed from its
- * own measurement and case count.
+ * Run the tasks and return the rows, each with its verdict computed from its own
+ * measurement and case count.
  *
  * The two organ sets are the ones the published studies use: `['conv','linear']`
  * with the delta rule is the memory the suite calls "the delta rule", and
@@ -262,6 +264,55 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
     })
   }
 
+  // 5 · The cache. Every row above runs its organ uncompressed, which is the gap
+  // D11 left open: the code that ships keeps the *first* r lanes of a head, so a
+  // rank below the head width drops whichever lanes come last. A constructed model
+  // knows which lanes its circuit uses, so the rank can be asked as a property of
+  // the register instead: the letters sit at lanes 1..26 of the 31-token block, so
+  // a code built on exactly those lanes is exact at 26 of the head's 32, while the
+  // same rank taken as the first 26 lanes loses `z` and needs 27. One row: the
+  // claim is the basis, and the prefix ranks in the detail are the control.
+  const alphabet = 26
+  const letters = LETTERS.slice(0, alphabet)
+  const latentCases = automatonSequences({ n: cases, length: 32, alphabet, seed: 1 })
+  // A window that holds the whole sequence, so induction is bounded by the code and
+  // not by the span; at the preset's own window this row would measure the window.
+  const windowed = (latentRank = 0, latentLanes = null) =>
+    buildInductionModel({
+      presetName: preset,
+      organs: ['conv', 'window'],
+      overrides: { window: 32 },
+      latentRank,
+      latentLanes,
+    })
+  const plain = windowed()
+  const coded = windowed(letters.length, letters)
+  const prefix = windowed(letters.length)
+  const prefixOneMore = windowed(letters.length + 1)
+  const kvDim = coded.cfg.kvHeads * coded.cfg.headDim
+  const codedResult = measure('frontier:cache:latent', spent(coded, 32, latentCases.length), () =>
+    evaluateInduction(coded, latentCases, alphabet),
+  ).value
+  const prefixResult = measure('frontier:cache:latent-first-lanes', spent(prefix, 32, latentCases.length), () =>
+    evaluateInduction(prefix, latentCases, alphabet),
+  ).value
+  const prefixOneResult = measure('frontier:cache:latent-first-lanes-one-more', spent(prefixOneMore, 32, latentCases.length), () =>
+    evaluateInduction(prefixOneMore, latentCases, alphabet),
+  ).value
+  const windowOf = (model) => model.blocks.find((b) => b.organ === 'window').W
+  const cacheFraction =
+    attentionCacheBytesPerToken(windowOf(coded), coded.cfg) / attentionCacheBytesPerToken(windowOf(plain), plain.cfg)
+  add({
+    id: 'cache:latent',
+    label: `automaton over ${alphabet} letters, window cache at rank ${letters.length} of ${kvDim}`,
+    prediction: `the rank is the register's: the letters sit at lanes 1..${alphabet}, so a code built on those lanes is exact at ${letters.length} of ${kvDim}, while the same rank taken as the first ${letters.length} lanes drops \`z\` and needs ${letters.length + 1}`,
+    expectation: 'holds',
+    reference: 1,
+    referenceLabel: '100%',
+    measured: codedResult.overall.model,
+    detail: `first ${letters.length} lanes ${pct(prefixResult.overall.model)}, first ${letters.length + 1} ${pct(prefixOneResult.overall.model)}, ${pct(cacheFraction)} of the cache`,
+  })
+
   return {
     preset,
     chainPreset: CHAIN_PRESET,
@@ -288,7 +339,7 @@ export function renderFrontier(study = frontierStudy()) {
   parts.push('# The frontier: where the organs stop')
   parts.push(
     `Generated from \`src/bench/frontier.mjs\` by \`node src/frontier.mjs --write\`; \`test/frontier.test.mjs\` fails if this page and the study disagree. ` +
-      `Four tasks the current organs should not be enough for, each with its prediction stated before the run, and the pair of rows that supplies the one organ they turn out to be missing.`,
+      `The tasks the current organs should not be enough for, each with its prediction stated before the run, and the pair of rows that supplies the one organ they turn out to be missing.`,
   )
   parts.push('')
   parts.push(
@@ -349,6 +400,7 @@ export function renderFrontier(study = frontierStudy()) {
   parts.push(
     '- **Not about a trained model.** Every row is a constructed circuit of the organs this architecture ships; a failure names a missing organ, not a ceiling that training would lift.\n' +
       '- **Not the whole vocabulary question.** Row `alphabet:*` varies the *alphabet* over a fixed 31-token vocabulary. A second `V` changes the register map itself and is a model-construction change, so it is not measured here and is not claimed.\n' +
+      '- **Not a compression result for a trained model.** Row `cache:latent` gets its rank from the lanes a constructed circuit uses, which is knowable here and would have to be learned elsewhere; what it measures is that the code stops costing answers at the register\'s width, not that a model would find that width.\n' +
       '- **Not a ranking.** The rows fail or hold for different reasons and have different references; the table is a set of separate claims, not a score.',
   )
   return `${parts.join('\n')}\n`

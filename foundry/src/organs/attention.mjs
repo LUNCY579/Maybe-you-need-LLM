@@ -18,7 +18,10 @@
  *
  * Plus, optionally, **latent KV** (DeepSeek MLA): the cached key and value are
  * stored as a rank-`r` code and up-projected at read time. The cache shrinks by
- * `2 * headDim / r`; the read costs `r * headDim` more arithmetic per key.
+ * `2 * headDim / r`; the read costs `r * headDim` more arithmetic per key. Which
+ * `r` coordinates the code keeps is the caller's choice: the default is the first
+ * `r`, and a circuit that knows the lanes it uses can name them instead — which is
+ * the difference between a rank set by the head and a rank set by the register.
  *
  * Partial RoPE rotates the first `rotaryDim` entries of each head only, leaving
  * the rest as a position-free content channel.
@@ -124,15 +127,20 @@ export function circuitAttention(cfg, dModel, register, options = {}) {
 
   if (c.latentRank > 0) {
     const r = Math.min(c.latentRank, kvDim)
+    // The basis the code keeps. A prefix is what a shipped model has to guess at;
+    // a constructed circuit knows its own lanes and can name them, so the rank can
+    // be the width of what it addresses rather than the width of the head.
+    const lanes = options.latentLanes ?? Array.from({ length: r }, (_, i) => i)
     const uK = matrix(r, kvDim)
     const dK = matrix(kvDim, r)
     const uV = matrix(r, kvDim)
     const dV = matrix(kvDim, r)
     for (let i = 0; i < r; i++) {
-      uK.data[i * kvDim + i] = 1
-      dK.data[i * r + i] = 1
-      uV.data[i * kvDim + i] = 1
-      dV.data[i * r + i] = 1
+      const lane = lanes[i]
+      uK.data[i * kvDim + lane] = 1
+      dK.data[lane * r + i] = 1
+      uV.data[i * kvDim + lane] = 1
+      dV.data[lane * r + i] = 1
     }
     W.latent = { uK, dK, uV, dV, rank: r }
   }
