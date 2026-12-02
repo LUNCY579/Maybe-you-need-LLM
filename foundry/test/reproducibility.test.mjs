@@ -29,9 +29,10 @@ import {
   taskSignature,
   fingerprint,
   assertSameTask,
+  clearResultCache,
 } from '../src/surgery.mjs'
 import { automatonSequences, evaluateInduction } from '../src/bench/tasks.mjs'
-import { runAll } from '../src/bench/suite.mjs'
+import { assertPublishedSpend } from '../src/bench/published.mjs'
 import { ledgerSnapshot } from '../src/guard.mjs'
 
 const HOST_IDS = SURGERY_HOSTS.map((host) => host.id)
@@ -123,22 +124,50 @@ test('every result file is in the ledger: no orphan artifacts', async () => {
 })
 
 test('the published spend is the spend the code produces, and reuse is opt-in', async () => {
-  const artifact = JSON.parse(
-    await readFile(new URL('../results/2026-11-28-run19.json', import.meta.url), 'utf8'),
-  )
-  // Earlier tests in this file share the process ledger, so the run is measured
-  // as a delta: what `runAll` itself charges, not what the file has spent.
-  const before = ledgerSnapshot()
-  const fresh = runAll('nano')
-  const spent = fresh.budget.flops - before.flops
-  const counted = fresh.budget.measurements - before.measurements
-  // The docs quote run19's bill. If the suite's defaults change what it charges,
-  // every quoted cost becomes a claim about a program that no longer exists
-  // (correction 37). This is the one test that would have caught it.
-  assert.equal(spent, artifact.budget.flops, 'the nano suite no longer charges what the artifact the docs quote records')
-  assert.equal(counted, artifact.budget.measurements)
-  assert.equal(fresh.budget.avoided.flops - before.avoided.flops, 0, 'reuse must be off by default')
-  assert.deepEqual(fresh.budget.refusals, [])
+  // The docs quote one bill per class. If the suite's defaults change what it
+  // charges, every quoted cost becomes a claim about a program that no longer
+  // exists (correction 37). `micro` and `milli` are pinned the same way in
+  // `spend-micro.test.mjs` and `spend-milli.test.mjs`, which exist as separate
+  // files because the guard's ceiling is per process and all three suites
+  // together pass it.
+  await assertPublishedSpend('nano')
+})
+
+test('prefix reuse changes the bill, not the cells: on and off agree to the digit', () => {
+  const options = { widths: [384], sequences: 1, length: 12 }
+  const beforeWhole = ledgerSnapshot()
+  const whole = surgeryStudy(options)
+  const wholeSpent = ledgerSnapshot().flops - beforeWhole.flops
+
+  // `scoreGroup` records every score it makes, reused or not, so a study that ran
+  // with reuse off leaves hits behind. Clearing is what makes this a comparison
+  // of the two paths on equal terms rather than a reuse run fed by the first.
+  clearResultCache()
+  const beforeReuse = ledgerSnapshot()
+  const reused = surgeryStudy({ ...options, prefixReuse: true })
+  const after = ledgerSnapshot()
+  const spent = after.flops - beforeReuse.flops
+  const avoided = after.avoided.flops - beforeReuse.avoided.flops
+
+  assertSameTask(whole.task, reused.task)
+  const cells = (study) => new Map(study.rows.map((row) => [`${row.width}:${row.host}`, row.accuracy]))
+  const a = cells(whole)
+  const b = cells(reused)
+  assert.equal(a.size, SURGERY_HOSTS.length)
+  assert.equal(b.size, a.size)
+  for (const [key, accuracy] of a) {
+    assert.deepEqual(b.get(key), accuracy, `${key}: prefix reuse moved a cell`)
+  }
+
+  // The saving is real, and it is the prefix arithmetic the cells skipped — less
+  // the one prefix each group still ran and was charged for, which is why the
+  // credit (one prefix per cell) is larger than the saving (one per group).
+  const saving = wholeSpent - spent
+  const reuses = after.avoided.reuses - beforeReuse.avoided.reuses
+  assert.equal(reuses, whole.rows.length * 4, 'every cell must take the reuse path')
+  assert.ok(avoided > 0, 'reuse should credit the prefix it skipped')
+  assert.ok(saving > 0, 'reuse must lower the bill')
+  assert.ok(saving < avoided, 'the prefix each group ran once is still charged, so the credit exceeds the saving')
 })
 
 test('an order is a permutation, not a list', () => {

@@ -687,12 +687,21 @@ docs quote into a description of a program that no longer exists.
 defaults to `reuse = false`. The saving is still implemented, still
 equivalence-tested at the primitive, study and full-artifact level, and still
 available at a call site — it is not the suite's default and it never changes an
-answer, only the bill. `test/reproducibility.test.mjs` re-runs the `nano` suite as
-a ledger delta and holds both its FLOPs and its measurement count to `run19`, so a
-default that moves the published cost fails the suite.
+answer, only the bill. `src/bench/published.mjs` re-runs each class as a ledger
+delta and holds its FLOPs and its measurement count to the artifact the docs quote
+— `run19`, `run20`, `run21` — so a default that moves *any* published cost fails
+the suite. The three classes are pinned in three files because the guard's ceiling
+is per process: `micro` and `milli` alone sum to 7.96 × 10¹⁰ against a 6 × 10¹⁰
+ceiling, so the second suite in a shared process would be refused rather than
+measured, and `node --test` gives each file its own process. Beside them,
+`test/reproducibility.test.mjs` runs the same 32-cell surgery matrix with
+`prefixReuse` off and on and asserts the cells are identical to the digit, that
+every cell took the reuse path, and that the bill fell — by the prefix arithmetic
+the cells skipped, less the one prefix per group that still ran. The saving is a
+bill, and the test can show it is not an answer.
 
 ### Correction
 
 | # | What was wrong | How it showed | Fix | Evidence |
 | --- | --- | --- | --- | --- |
-| 37 | reuse was on by default, so the committed code no longer charged what the docs quote | `runAll('nano')` at HEAD charged 2.228 × 10¹⁰ where `run19` records 3.131 × 10¹⁰, at 269 measurements instead of 251 | make reuse opt-in (`prefixReuse = false`, `scoreGroup` `reuse = false`) and pin the published spend with a test | `test/reproducibility.test.mjs`: fresh `nano` = 31,308,056,944 FLOP, 251 measurements, `avoided` 0 |
+| 37 | reuse was on by default, so the committed code no longer charged what the docs quote | `runAll('nano')` at HEAD charged 2.228 × 10¹⁰ where `run19` records 3.131 × 10¹⁰, at 269 measurements instead of 251 | make reuse opt-in (`prefixReuse = false`, `scoreGroup` `reuse = false`) and pin every published spend with a test | `src/bench/published.mjs` behind `test/reproducibility.test.mjs`, `test/spend-micro.test.mjs`, `test/spend-milli.test.mjs`: fresh `nano` 31,308,056,944 FLOP / 251 measures, `micro` 33,928,242,288 / 251, `milli` 45,708,960,752 / 251, all with `avoided` 0; the 32 surgery cells at 384 are identical with `prefixReuse` on and off |
