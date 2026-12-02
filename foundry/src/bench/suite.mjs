@@ -96,7 +96,7 @@ export const PRESET_GRID = Object.freeze({
 
 /** The headline study: which organ buys which part of the induction task. */
 export function inductionStudy(presetName = 'nano', options = {}) {
-  const sequences = T.automatonSequences({ n: options.sequences ?? 24, length: options.length ?? 96, alphabet: 26, seed: 1 })
+  const sequences = T.automatonSequences({ n: options.sequences ?? 24, length: options.length ?? 96, alphabet: 26, seed: options.seed ?? 1 })
   const variants = [
     { label: 'neutral · no circuit', organs: [], delta: false },
     { label: 'shift only', organs: ['conv'], delta: false },
@@ -162,7 +162,7 @@ export function retrievalStudy(presetName = 'nano', options = {}) {
     const model = S.buildInductionModel({ presetName, organs: variant.organs, overrides: variant.overrides })
     const byPairs = []
     for (const pairs of pairCounts) {
-      const cases = T.retrievalSequences({ n: options.cases ?? 20, pairs, seed: 2 })
+      const cases = T.retrievalSequences({ n: options.cases ?? 20, pairs, seed: options.seed ?? 2 })
       const flops = prefillFlops(model, cases[0].tokens.length) * cases.length
       const { value } = measure(`retrieval:${variant.label}:${pairs}`, flops, () => T.evaluateRetrieval(model, cases))
       byPairs.push({ pairs, accuracy: value.accuracy, mrr: value.mrr, tokens: cases[0].tokens.length })
@@ -174,7 +174,7 @@ export function retrievalStudy(presetName = 'nano', options = {}) {
 
 /** Depth study: exact counting, with and without a memory, against the window bound. */
 export function depthStudy(presetName = 'nano', options = {}) {
-  const sequences = T.parenSequences({ n: options.sequences ?? 8, length: 128, openBias: 0.55, seed: 3 })
+  const sequences = T.parenSequences({ n: options.sequences ?? 8, length: 128, openBias: 0.55, seed: options.seed ?? 3 })
   const variants = [
     { label: 'accumulator (γ = 1 − 2e−9)', organs: ['linear'], gateBias: 20 },
     { label: 'forgetting (γ = 0.98)', organs: ['linear'], gateBias: logit(0.98) },
@@ -453,7 +453,7 @@ export function arbitrationStudy(presetName = 'nano', options = {}) {
   ]
   const rows = []
   for (const spec of layouts) {
-    const cases = T.collisionSequences({ n: casesPer, copies: spec.copies, layout: spec.layout, seed: 13 })
+    const cases = T.collisionSequences({ n: casesPer, copies: spec.copies, layout: spec.layout, seed: options.seed ?? 13 })
     for (const mode of ['sum', 'policy']) {
       const model = S.buildInductionModel({ presetName, organs: ['conv', 'hybrid'], mode })
       const flops = prefillFlops(model, cases[0].tokens.length) * cases.length
@@ -462,7 +462,7 @@ export function arbitrationStudy(presetName = 'nano', options = {}) {
     }
   }
 
-  const cases = T.collisionSequences({ n: casesPer, copies: 6, layout: 'in-window', seed: 13 })
+  const cases = T.collisionSequences({ n: casesPer, copies: 6, layout: 'in-window', seed: options.seed ?? 13 })
   const sweep = []
   for (const windowGain of [0.25, 0.5, 1, 2, 4]) {
     const row = { windowGain }

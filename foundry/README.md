@@ -12,6 +12,7 @@ node --test                 # 55 tests: invariants, circuit floors, kernel, tran
 node src/bench/run.mjs      # the whole suite, ~35 s, writes a dated report
 node src/bench/verify.mjs   # the four-width matrix twice, host order reversed, one digest
 node src/families.mjs --check   # the family ledger and its page agree
+node src/resolution.mjs --check # the resolution page and the study agree
 node src/bench/run.mjs --preset=micro   # the same suite at width 160
 node src/bench/run.mjs --preset=milli
 node src/bench/run.mjs --sizes          # the billion-class ladder, accounting only
@@ -134,6 +135,7 @@ foundry/
     SURGERY.md           the transplant protocol, its six invariants, and eight hosts at four widths
     KERNELS.md           the three GPU kernels: what is checked, what is not
     DISCOVERIES.md       every finding, dated, with the number that supports it
+    RESOLUTION.md        what the matched grid can distinguish, per study, over 8 draws
     BENCHMARKS.md        the suite: tasks, oracles, what each task can and cannot show
   src/
     guard.mjs            the compute budget, enforced

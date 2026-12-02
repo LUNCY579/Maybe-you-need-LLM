@@ -10,6 +10,8 @@
     "check:families": "node src/families.mjs --check",
     "bench": "node src/bench/run.mjs",
     "sizes": "node src/bench/run.mjs --sizes",
+    "resolution": "node src/resolution.mjs --write",
+    "check:resolution": "node src/resolution.mjs --check",
     "ablate": "node src/bench/run.mjs --ablations"
   },
   "license": "MIT"

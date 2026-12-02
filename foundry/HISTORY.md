@@ -705,3 +705,35 @@ bill, and the test can show it is not an answer.
 | # | What was wrong | How it showed | Fix | Evidence |
 | --- | --- | --- | --- | --- |
 | 37 | reuse was on by default, so the committed code no longer charged what the docs quote | `runAll('nano')` at HEAD charged 2.228 × 10¹⁰ where `run19` records 3.131 × 10¹⁰, at 269 measurements instead of 251 | make reuse opt-in (`prefixReuse = false`, `scoreGroup` `reuse = false`) and pin every published spend with a test | `src/bench/published.mjs` behind `test/reproducibility.test.mjs`, `test/spend-micro.test.mjs`, `test/spend-milli.test.mjs`: fresh `nano` 31,308,056,944 FLOP / 251 measures, `micro` 33,928,242,288 / 251, `milli` 45,708,960,752 / 251, all with `avoided` 0; the 32 surgery cells at 384 are identical with `prefixReuse` on and off |
+
+---
+
+## 2026-12-02 · v0.11 — Phase A: what the matched grid can distinguish
+
+**What changed.** The matched grid's null results were an equality at 2 sequences, and
+`docs/BENCHMARKS.md` conceded that the grid's noise was ruled out rather than
+measured. It is measured now. `src/bench/resolution.mjs` re-runs the four accuracy
+studies — induction, retrieval, depth, arbitration — over **8 task draws** at `nano`
+and reports every row's spread across them. `docs/RESOLUTION.md` is generated from
+that study by `node src/resolution.mjs --write`, and `test/resolution.test.mjs`
+fails if the page and the study disagree, so no number on it can be typed.
+
+**Measured (7.62 × 10⁹ FLOP, 352 measures, 0 GPU seconds, 0 refusals).** Draw 1 uses
+each study's published seed and reproduces `run19`'s four tables to the digit — the
+test asserts it — so the bound is measured on the grid the published rows were.
+Induction and arbitration move **0.0 points** across all eight draws; depth moves
+**7.0** (forgetting 7.8–14.8%); retrieval moves **66.7**, and the row that sets it is
+`window only (W=8) @ 6 pairs`, 16.7% → 83.3%.
+
+**What it changes.** A cross-class row compared *at one draw* is unaffected — that
+is the same instance on both sides. What it bounds is any *between-condition*
+claim made at the matched grid, and the sharpest of those is retrieval: at 6 pairs
+the window-versus-accumulator gap is 66.7 points, exactly the resolution, so the
+matched grid supports the direction and not the size. `run15`'s 20-case grid
+remains the artifact to quote for a magnitude.
+
+### Correction
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 38 | the matched grid's retrieval rows were quoted as point estimates (`window of 8: 33.3% at 6 pairs`) without the case count's own spread | eight draws move that row from **16.7% to 83.3%** — a single case is 16.7 points at 6 cases, so the printed value is one draw's draw | quote the resolution beside the row, take magnitudes from `run15`'s 20-case grid, and pin the page with `test/resolution.test.mjs` | `docs/RESOLUTION.md`: retrieval 66.7 pts, depth 7.0, induction and arbitration 0.0; draw 1 = `run19` |
