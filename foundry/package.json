@@ -12,6 +12,8 @@
     "sizes": "node src/bench/run.mjs --sizes",
     "resolution": "node src/resolution.mjs --write",
     "check:resolution": "node src/resolution.mjs --check",
+    "frontier": "node src/frontier.mjs --write",
+    "check:frontier": "node src/frontier.mjs --check",
     "ablate": "node src/bench/run.mjs --ablations"
   },
   "license": "MIT"

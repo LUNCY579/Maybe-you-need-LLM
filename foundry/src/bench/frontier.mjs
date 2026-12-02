@@ -1,0 +1,228 @@
+/**
+ * The frontier: the tasks the current organs are predicted to fail.
+ *
+ * Every study in `suite.mjs` passes. That is a fact about task choice, not about
+ * the model: each task was written to be answered by an organ that exists. This
+ * file writes the other kind — four tasks chosen so that the organs this
+ * architecture has should *not* be enough, each with a prediction stated before
+ * the run and a verdict computed after it.
+ *
+ * The predictions are the point. A task that fails after you predicted it would
+ * fail names a missing organ; a task that fails while you expected it to pass is
+ * a bug in the circuit or in the story, and the two are not the same finding. So
+ * each row carries `expectation` (`holds` or `fails`), a `reference` value, and a
+ * verdict derived from the measurement and the grid's own one-case step — never
+ * typed after the fact.
+ *
+ * **Sized by the resolution.** Phase A measured what the matched grid can
+ * distinguish: at 6 retrieval cases one case is 16.7 points, which is why that
+ * row is a direction. These tasks are sized *from* that: `casesFor(target)`
+ * returns the case count at which one case is `target` points (10 by default), so
+ * a predicted effect of 20 points is two cases clear of the grid and a single
+ * flip cannot manufacture the verdict.
+ */
+
+import * as A from '../accounting.mjs'
+import { measure, ledgerSnapshot } from '../guard.mjs'
+import { buildInductionModel } from '../synth.mjs'
+import {
+  automatonSequences,
+  chainSequences,
+  ambiguousSequences,
+  evaluateChain,
+  evaluateAmbiguous,
+  evaluateInduction,
+} from './tasks.mjs'
+
+/** The class the frontier runs at: the cheapest, and the one every pass runs. */
+export const FRONTIER_PRESET = 'nano'
+
+/** The resolution each row is sized to, in points: one case is this many. */
+export const FRONTIER_TARGET_POINTS = 10
+
+/**
+ * Cases for a target resolution: `ceil(100 / points)`, floored at 6 so a row is
+ * never decided by two flips, and capped at 24 so the page stays affordable.
+ */
+export function casesFor(points = FRONTIER_TARGET_POINTS) {
+  return Math.min(24, Math.max(6, Math.ceil(100 / points)))
+}
+
+const pct = (x) => `${(x * 100).toFixed(1)}%`
+
+/** The tolerance a verdict gets: one case, which is the grid's own step. */
+function verdictFor({ expectation, measured, reference }, cases) {
+  const tolerance = 1 / cases
+  if (expectation === 'holds') return measured >= reference - tolerance ? 'confirmed' : 'refuted'
+  return measured <= reference + tolerance ? 'confirmed' : 'refuted'
+}
+
+/**
+ * Run the four tasks and return the rows, each with its verdict computed from its
+ * own measurement and case count.
+ *
+ * The two organ sets are the ones the published studies use: `['conv','linear']`
+ * with the delta rule is the memory the suite calls "the delta rule", and
+ * `['conv','window']` with W = 8 is the window organ the retrieval rows measure.
+ */
+export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIER_TARGET_POINTS } = {}) {
+  const cases = casesFor(targetPoints)
+  const delta = buildInductionModel({ presetName: preset, organs: ['conv', 'linear'], delta: true })
+  const window = buildInductionModel({ presetName: preset, organs: ['conv', 'window'], overrides: { window: 8 } })
+
+  const spent = (model, length, count) => A.flopsPerToken(model, length).total * length * count
+  const rows = []
+  const add = (row) => rows.push({ ...row, cases, oneCase: 1 / cases, verdict: verdictFor(row, cases) })
+
+  // 1 · Two hops. Predicted to answer the first hop, because one memory read is
+  // what a delta rule affords and the second hop needs the first read's output as
+  // a key.
+  const chains = chainSequences({ n: cases })
+  const chain = measure('frontier:multihop', spent(delta, chains[0].tokens.length, chains.length), () =>
+    evaluateChain(delta, chains),
+  ).value
+  add({
+    id: 'multihop',
+    label: 'two-hop chain (k₀→k₁→k₂→v), delta memory',
+    prediction: 'answers the first hop, not the chain end',
+    expectation: 'fails',
+    reference: chain.chance,
+    referenceLabel: 'chance (1/13)',
+    measured: chain.accuracy,
+    detail: `first hop ${pct(chain.firstHopAccuracy)}`,
+  })
+
+  // 2 · One key, two writes, each once. The delta rule has a last write; a window
+  // that sees both has a tie and no rule for breaking it.
+  const ambiguous = ambiguousSequences({ n: cases })
+  const deltaAnswer = measure('frontier:ambiguous:delta', spent(delta, ambiguous[0].tokens.length, ambiguous.length), () =>
+    evaluateAmbiguous(delta, ambiguous),
+  ).value
+  add({
+    id: 'ambiguous:delta',
+    label: 'one key, two writes (Δ memory)',
+    prediction: 'the last write, every time',
+    expectation: 'holds',
+    reference: 1,
+    referenceLabel: '100%',
+    measured: deltaAnswer.accuracy,
+    detail: `earlier write ${pct(deltaAnswer.choseEarlier)}`,
+  })
+  const windowAnswer = measure('frontier:ambiguous:window', spent(window, ambiguous[0].tokens.length, ambiguous.length), () =>
+    evaluateAmbiguous(window, ambiguous),
+  ).value
+  add({
+    id: 'ambiguous:window',
+    label: 'one key, two writes (window only, W=8)',
+    prediction: 'both writes score identically: no rule for a tie',
+    expectation: 'holds',
+    reference: 1,
+    referenceLabel: 'every case tied',
+    measured: windowAnswer.tieRate,
+    detail: `strict top-1 ${pct(windowAnswer.accuracy)}, chose earlier ${pct(windowAnswer.choseEarlier)}`,
+  })
+
+  // 3 · Length extrapolation. The shift block reads no position at all, so the
+  // circuit should hold as the automaton gets longer; the register is the part
+  // the prediction leaves open. One row, at the furthest length from the plant:
+  // 32 and 64 measured the same 100% and would restate the claim rather than
+  // extend it.
+  for (const length of [128]) {
+    const sequences = automatonSequences({ n: cases, length, alphabet: 26, seed: 1 })
+    const result = measure(`frontier:length:${length}`, spent(delta, length, sequences.length), () =>
+      evaluateInduction(delta, sequences, 26),
+    ).value
+    add({
+      id: `length:${length}`,
+      label: `automaton at ${length} tokens (planted at 32)`,
+      prediction: 'the shift block is position-free, so the circuit holds',
+      expectation: 'holds',
+      reference: 0.9,
+      referenceLabel: '90%',
+      measured: result.overall.model,
+      detail: `rule oracle ${pct(result.overall.rule)}`,
+    })
+  }
+
+  // 4 · Alphabet. The register map is sized by the vocabulary, not by the
+  // alphabet, so the circuit should not care how many letters the task uses —
+  // which is the part of "is 31 special?" that can be asked without a second
+  // VOCAB constant. One row, at the published alphabet: 10 and 18 also read 100%
+  // and add a third restatement of the same claim.
+  for (const alphabet of [26]) {
+    const sequences = automatonSequences({ n: cases, length: 32, alphabet, seed: 1 })
+    const result = measure(`frontier:alphabet:${alphabet}`, spent(delta, 32, sequences.length), () =>
+      evaluateInduction(delta, sequences, alphabet),
+    ).value
+    add({
+      id: `alphabet:${alphabet}`,
+      label: `automaton over ${alphabet} letters`,
+      prediction: 'induction does not depend on the alphabet above the register width',
+      expectation: 'holds',
+      reference: 0.9,
+      referenceLabel: '90%',
+      measured: result.overall.model,
+      detail: `rule oracle ${pct(result.overall.rule)}, chance ${pct(result.overall.chance)}`,
+    })
+  }
+
+  return {
+    preset,
+    targetPoints,
+    cases,
+    resolution: 1 / cases,
+    rows,
+    confirmed: rows.filter((r) => r.verdict === 'confirmed').length,
+    refuted: rows.filter((r) => r.verdict === 'refuted').length,
+    budget: ledgerSnapshot(),
+  }
+}
+
+function table(headers, rows) {
+  const head = `| ${headers.join(' | ')} |\n| ${headers.map(() => '---').join(' | ')} |`
+  return `${head}\n${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}`
+}
+
+/** The page. Every figure comes from the study above; the verdicts are computed. */
+export function renderFrontier(study = frontierStudy()) {
+  const parts = []
+  parts.push('# The frontier: where the organs stop')
+  parts.push(
+    `Generated from \`src/bench/frontier.mjs\` by \`node src/frontier.mjs --write\`; \`test/frontier.test.mjs\` fails if this page and the study disagree. ` +
+      `Four tasks the current organs are predicted to fail, each with its prediction stated before the run.`,
+  )
+  parts.push('')
+  parts.push(
+    `**Sized by the resolution.** Each task runs **${study.cases} cases**, chosen by \`casesFor(${study.targetPoints})\` so that one case is **${(study.resolution * 100).toFixed(1)} points**: a predicted effect of twice that is two cases clear of the grid, and no verdict below can be produced by a single flip. Phase A's lesson is that a task run at 6 cases resolves 16.7 points; this is the same sizing rule, applied before the run instead of after it.`,
+  )
+  parts.push('')
+  parts.push(
+    table(
+      ['Task', 'Pre-registered prediction', 'Reference', 'Measured', 'Verdict'],
+      study.rows.map((r) => [
+        `\`${r.id}\` · ${r.label}`,
+        r.prediction,
+        r.referenceLabel,
+        `${pct(r.measured)}${r.detail ? ` (${r.detail})` : ''}`,
+        r.verdict === 'confirmed' ? '**confirmed**' : '**refuted**',
+      ]),
+    ),
+  )
+  const refuted = study.rows.filter((r) => r.verdict === 'refuted')
+  parts.push('')
+  parts.push(
+    `${study.confirmed} of ${study.rows.length} predictions hold at ${study.cases} cases and ${(study.resolution * 100).toFixed(1)} points per case. ` +
+      (refuted.length === 0
+        ? 'Every prediction held, which means the tasks were sized to be answered after all — a frontier that predicts its own passing is not a frontier.'
+        : `Refuted: ${refuted.map((r) => `\`${r.id}\` (predicted ${r.prediction.toLowerCase()}, measured ${pct(r.measured)})`).join('; ')}. A refutation here is the finding, not a failure of the run: it says the organ set does more than the story claims, and the table says where.`),
+  )
+  parts.push('')
+  parts.push('## What this does not say')
+  parts.push('')
+  parts.push(
+    '- **Not about a trained model.** Every row is a constructed circuit of the organs this architecture ships; a failure names a missing organ, not a ceiling that training would lift.\n' +
+      '- **Not the whole vocabulary question.** Row `alphabet:*` varies the *alphabet* over a fixed 31-token vocabulary. A second `V` changes the register map itself and is a model-construction change, so it is not measured here and is not claimed.\n' +
+      '- **Not a ranking.** The rows fail or hold for different reasons and have different references; the table is a set of separate claims, not a score.',
+  )
+  return `${parts.join('\n')}\n`
+}

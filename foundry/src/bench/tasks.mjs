@@ -898,3 +898,130 @@ export function evaluateCollision(model, cases) {
     tokens: cases[0]?.tokens.length ?? 0,
   }
 }
+
+/**
+ * A chain written one edge at a time, then queried at its head.
+ *
+ * The pairs install k₀ → k₁, k₁ → k₂ and k₂ → v, and the query is k₀. The
+ * single-hop rule — "what followed the last k₀" — answers k₁. The true answer is
+ * v, which requires using k₁ as a *key* in a second read. That is the composition
+ * no organ here implements, so this task is written to fail and says so in
+ * advance; `firstHop` is scored separately because answering it is exactly the
+ * failure being predicted.
+ */
+export function chainSequences({ n = 10, hops = 2, filler = 2, seed = 29 } = {}) {
+  const rng = streamFor(seed, 47)
+  const keys = LETTERS.slice(0, 13)
+  const values = LETTERS.slice(13)
+  // Filler must not be a letter: every letter is a key or a value here, and a
+  // filler that repeated a chain key would make that key's *last* write a noise
+  // token, so the oracle — and the single-hop answer the task predicts — would
+  // both be reading a different occurrence than the one it meant.
+  const noise = [TOKEN['('], TOKEN[')']]
+  const cases = []
+  for (let i = 0; i < n; i++) {
+    const chain = shuffled(keys, rng).slice(0, hops + 1)
+    const answer = values[Math.floor(rng() * values.length)]
+    const tokens = []
+    const pad = () => {
+      for (let f = 0; f < filler; f++) tokens.push(noise[Math.floor(rng() * noise.length)])
+    }
+    for (let h = 0; h < hops; h++) {
+      tokens.push(chain[h], chain[h + 1])
+      pad()
+    }
+    tokens.push(chain[hops], answer)
+    pad()
+    tokens.push(chain[0])
+    cases.push({ tokens, answer, firstHop: chain[1], chain })
+  }
+  return cases
+}
+
+/** Score the chain's end and, separately, its first hop — the predicted failure. */
+export function evaluateChain(model, cases) {
+  let correct = 0
+  let firstHop = 0
+  for (const { tokens, answer, firstHop: first } of cases) {
+    const { logits } = run(model, tokens)
+    const last = tokens.length - 1
+    correct += scorePositions(logits, [last], [answer]).accuracy
+    firstHop += scorePositions(logits, [last], [first]).accuracy
+  }
+  return {
+    n: cases.length,
+    accuracy: cases.length ? correct / cases.length : 0,
+    firstHopAccuracy: cases.length ? firstHop / cases.length : 0,
+    // The values are drawn from half the alphabet, so a random answer is 1/13.
+    chance: 1 / 13,
+  }
+}
+
+/**
+ * One key, written twice with different values, each exactly once, then queried.
+ *
+ * This is the collision task's complement. There the first value has a majority
+ * (six copies against one), so a plurality vote is *confident* and wrong; here
+ * each value has one write, so a plurality has a tie and the window organ is
+ * asked to break it by position while the delta memory has a rule. A tie is the
+ * honest reading of a window that sees both writes and cannot weight them.
+ */
+export function ambiguousSequences({ n = 10, filler = 2, seed = 31 } = {}) {
+  const rng = streamFor(seed, 53)
+  const X = TOKEN['a']
+  const Y = TOKEN['b']
+  const Z = TOKEN['c']
+  const noise = 'defghijklm'.split('').map((c) => TOKEN[c])
+  const cases = []
+  for (let i = 0; i < n; i++) {
+    const tokens = []
+    const pad = () => {
+      for (let f = 0; f < filler; f++) tokens.push(noise[Math.floor(rng() * noise.length)])
+    }
+    tokens.push(X, Y)
+    pad()
+    tokens.push(X, Z)
+    pad()
+    tokens.push(X)
+    cases.push({ tokens, answer: Z, earlier: Y })
+  }
+  return cases
+}
+
+/**
+ * Score the last write, the earlier one, and whether the model distinguished
+ * them at all.
+ *
+ * `scorePositions` ranks every member of an exact tie as rank 1, so a model that
+ * gives the two writes identical logits counts as right on both — which is how a
+ * tie gets read as two wins. This measure therefore reports `tieRate` explicitly:
+ * the fraction of cases where the two candidate logits are equal to the last bit.
+ * A window organ that sees both writes and cannot weigh them should tie on every
+ * case, and that is a stronger statement than an accuracy of one.
+ */
+export function evaluateAmbiguous(model, cases) {
+  let correct = 0
+  let earlier = 0
+  let tied = 0
+  for (const { tokens, answer, earlier: first } of cases) {
+    const { logits } = run(model, tokens)
+    const last = tokens.length - 1
+    const off = last * V
+    if (logits[off + answer] === logits[off + first]) tied++
+    // A genuine argmax, not `scorePositions`: a rank-1 tie would count as right
+    // for both writes, which is the confusion this measure exists to avoid.
+    let best = 0
+    for (let v = 1; v < V; v++) if (logits[off + v] > logits[off + best]) best = v
+    if (best === answer) correct++
+    if (best === first) earlier++
+  }
+  return {
+    n: cases.length,
+    accuracy: cases.length ? correct / cases.length : 0,
+    choseEarlier: cases.length ? earlier / cases.length : 0,
+    tieRate: cases.length ? tied / cases.length : 0,
+    // Two writes are equally frequent, so a window that cannot weigh them is a
+    // coin between the two, not a guess among the alphabet.
+    tieChance: 0.5,
+  }
+}

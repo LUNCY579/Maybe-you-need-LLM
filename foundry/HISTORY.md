@@ -744,3 +744,62 @@ of the four studies whose draws the resolution page reports.
 | # | What was wrong | How it showed | Fix | Evidence |
 | --- | --- | --- | --- | --- |
 | 38 | the matched grid's retrieval rows were quoted as point estimates (`window of 8: 33.3% at 6 pairs`) without the case count's own spread | eight draws move that row from **16.7% to 83.3%** — a single case is 16.7 points at 6 cases, so the printed value is one draw's draw | quote the resolution beside the row, take magnitudes from `run15`'s 20-case grid, and pin the page with `test/resolution.test.mjs` | `docs/RESOLUTION.md`: retrieval 66.7 pts, depth 7.0, induction and arbitration 0.0; draw 1 = `run19` |
+
+---
+
+## 2026-12-02 · v0.12 — Phase B: the frontier, and the one organ it is missing
+
+**What changed.** Every study in the suite passed, which was a property of task choice:
+each task was written for an organ that exists. `src/bench/frontier.mjs` writes the
+other kind — four tasks chosen so the current organs should *not* be enough — with a
+prediction stated before the run, an oracle built into the generator, and a verdict
+computed from the measurement. `docs/FRONTIER.md` is generated from the study, and
+`test/frontier.test.mjs` fails if the page and the study disagree, if an oracle stops
+matching its own sequence, or if a verdict is not its own numbers.
+
+**Sized by the resolution.** Each task runs 10 cases, chosen by `casesFor(10)` so one
+case is 10 points — Phase A's rule applied before the run instead of after it, so no
+verdict here can be produced by a single flip. Cost: **7.93 × 10⁸ FLOP, 9 measures**,
+0 GPU seconds, 0 refusals.
+
+**Measured.** The two-hop chain scores **0.0%** against 1/13 chance while answering
+the single hop **100%** of the time: the delta memory is exactly one read, and the
+second hop needs the first read's output as a key. The ambiguous-key task splits the
+way the memories do — delta **100%** on the last write, window **100% tied** with its
+tie-break landing on the earlier write (**0.0%** correct). Length extrapolation holds
+at 32, 64 and 128 tokens (**100%** at every length, rule oracle 100%), and the
+alphabet sweep holds at 10, 18 and 26 letters (**100%** each).
+
+**What it changes.** Three of the four tasks do not break the organ set — the shift
+block is position-free and the memory reads one key, as designed. The frontier is
+exactly one organ wide: **a second retrieval hop**. That is the organ Phase C's first
+gap should be judged against, and it is a stronger statement than "four new tasks"
+because it says which one matters.
+
+**Two traps, caught before the page was published.** The chain's filler first drew
+from the same letters as its keys, so a noise token became the key's last write and
+the oracle was reading the wrong occurrence — `test/frontier.test.mjs` caught it by
+checking that the answer really follows the chain's final key. And a tie was being
+counted as two wins (correction 39), which is what the ambiguous-key row exists to
+measure.
+
+**Then the same question was asked of the published numbers.**
+`test/scoring.test.mjs` recomputes the top of every position the retrieval, trap and
+collision rows score, at the published task parameters, and finds **no exact tie on
+any of them** — with the window organ on the ambiguous task as the positive control,
+where it does tie. So rank-1 scoring is exact at every published position and
+correction 39 is a frontier-only defect: no collision, retrieval or trap number in
+`run19`–`run21` rests on a tie counted twice.
+
+**Rows cut to the ones that can differ.** The first pass ran both extra lengths and
+all three alphabets; 32, 64, 128 all read 100% and 10, 18, 26 all read 100%, so four
+of those six rows restated one claim. The page keeps `length:128` (the furthest
+extrapolation from the 32-token plant) and `alphabet:26` (the published alphabet),
+and `test/frontier.test.mjs` now pins the row count at five so a row cannot be added
+back without saying why.
+
+### Correction
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 39 | `scorePositions` ranks every member of an exact tie as rank 1, so a model that gives two candidates identical logits counts as right on both | the ambiguous-key window row read 100% accuracy *and* 100% "chose the earlier write" on the same cases — a contradiction only a tie can produce | report the tie directly (`tieRate`: equal logits to the last bit) and score the row with a genuine argmax instead of a rank | `docs/FRONTIER.md`: the window ties on 100% of cases; its top-1 lands on the earlier write, accuracy 0.0% |
