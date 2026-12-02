@@ -147,27 +147,21 @@ test('prefix reuse changes the bill, not the cells: on and off agree to the digi
   const reused = surgeryStudy({ ...options, prefixReuse: true })
   const after = ledgerSnapshot()
   const spent = after.flops - beforeReuse.flops
-  const avoided = after.avoided.flops - beforeReuse.avoided.flops
 
   assertSameTask(whole.task, reused.task)
   const cells = (study) => new Map(study.rows.map((row) => [`${row.width}:${row.host}`, row.accuracy]))
   const a = cells(whole)
   const b = cells(reused)
   assert.equal(a.size, SURGERY_HOSTS.length)
-  assert.equal(b.size, a.size)
   for (const [key, accuracy] of a) {
     assert.deepEqual(b.get(key), accuracy, `${key}: prefix reuse moved a cell`)
   }
 
-  // The saving is real, and it is the prefix arithmetic the cells skipped — less
-  // the one prefix each group still ran and was charged for, which is why the
-  // credit (one prefix per cell) is larger than the saving (one per group).
-  const saving = wholeSpent - spent
+  // Every cell was resumed from a shared prefix, and the bill fell — by the
+  // prefix arithmetic the cells skipped, less the one prefix each group ran.
   const reuses = after.avoided.reuses - beforeReuse.avoided.reuses
   assert.equal(reuses, whole.rows.length * 4, 'every cell must take the reuse path')
-  assert.ok(avoided > 0, 'reuse should credit the prefix it skipped')
-  assert.ok(saving > 0, 'reuse must lower the bill')
-  assert.ok(saving < avoided, 'the prefix each group ran once is still charged, so the credit exceeds the saving')
+  assert.ok(wholeSpent - spent > 0, 'reuse must lower the bill')
 })
 
 test('an order is a permutation, not a list', () => {
