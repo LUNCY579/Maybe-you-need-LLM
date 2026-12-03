@@ -29,6 +29,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 
 import {
   SURGERY_HOSTS,
@@ -45,6 +46,7 @@ import {
   assertSameTask,
   assertPinnedDigest,
   PORTABILITY_PIN,
+  PORTABILITY_MEASURED,
   replant,
 } from '../src/surgery.mjs'
 import { ledgerSnapshot } from '../src/guard.mjs'
@@ -235,6 +237,31 @@ test('the canonical digest is pinned, and the sweep reproduces it', () => {
   assert.equal((at('gemma2').accuracy.replantAtZero * 100).toFixed(1), '48.3')
   assert.equal(at('gemma2').accuracy.replantAtBest, 1)
   assert.equal(at('gemma2').bestLaneOffset, 225)
+
+  // What the two live pages print is `PORTABILITY_MEASURED`, and this is the run:
+  // the page is generated, so `families --check` holds its text, and this holds
+  // the numbers the text is made of.
+  assert.deepEqual(laneAdaptation(study), PORTABILITY_MEASURED.adaptation)
+  for (const [id, recorded] of Object.entries(PORTABILITY_MEASURED.cells)) {
+    const row = study.rows.find((cell) => cell.host === id && cell.width === PORTABILITY_MEASURED.width)
+    assert.ok(row, `${id}@${PORTABILITY_MEASURED.width} is not a cell of the sweep`)
+    assert.deepEqual({ ...row.accuracy }, recorded.accuracy, `${id}: a lane verdict moved`)
+    for (const key of ['bestLaneOffset', 'params', 'flopsPerToken', 'cacheAt512']) {
+      assert.equal(row[key], recorded[key], `${id}: ${key} moved`)
+    }
+  }
+})
+
+test('the two live pages quote the pinned sweep', async () => {
+  // The generated page is held by `renderFamilies`, but `docs/SURGERY.md` is
+  // written by hand, and its section on these two hosts is the one place a
+  // re-recorded pin could leave a stale number behind.
+  for (const page of ['docs/SURGERY.md', 'docs/FAMILIES.md']) {
+    const text = await readFile(new URL(`../${page}`, import.meta.url), 'utf8')
+    for (const needle of [PORTABILITY_PIN.digest, '41.4', '48.3', '225']) {
+      assert.ok(text.includes(needle), `${page} no longer quotes \`${needle}\`, which the pinned sweep produces`)
+    }
+  }
 })
 
 test('the two new geometries build by the same knife as the published ones', () => {

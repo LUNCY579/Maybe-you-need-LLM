@@ -28,7 +28,17 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 
-import { SURGERY_HOSTS, registerLanes, canHostRegister, hostAt, PRIMARY_WIDTH, SURGERY_WIDTHS } from './surgery.mjs'
+import {
+  SURGERY_HOSTS,
+  PORTABILITY_HOSTS,
+  PORTABILITY_MEASURED,
+  PORTABILITY_PIN,
+  registerLanes,
+  canHostRegister,
+  hostAt,
+  PRIMARY_WIDTH,
+  SURGERY_WIDTHS,
+} from './surgery.mjs'
 import { V } from './model.mjs'
 
 /** The four grades, in the order the ledger reads them. */
@@ -539,6 +549,10 @@ export function hostsByFamily() {
 const oneLine = (mechanism) =>
   `${mechanism.name} — reads ${mechanism.reads}; writes ${mechanism.writes}; costs ${mechanism.cost}.`
 
+const pct = (x) => (x === null ? 'n/a' : `${(x * 100).toFixed(1)}%`)
+const thousands = (n) => n.toLocaleString('en-US')
+const millions = (n) => `${(n / 1e6).toFixed(2)} × 10⁶`
+
 export function renderFamilies() {
   const counts = verdictCounts()
   const hosts = hostsByFamily()
@@ -575,7 +589,7 @@ export function renderFamilies() {
     for (const mechanism of family.mechanisms) parts.push(`- ${oneLine(mechanism)}`)
     parts.push('')
   }
-  parts.push('## The eight hosts the surgery tests, at four residual widths')
+  parts.push('## The ten hosts the surgery tests, at four residual widths')
   parts.push('')
   parts.push(
     `Every host is built at ${SURGERY_WIDTHS.join(', ')} dimensions, because the residual width is the transplant's ABI: two models of different widths cannot share a register map at all. ` +
@@ -583,15 +597,61 @@ export function renderFamilies() {
       `The register is ${V} lanes, so a head can hold it outside a rotation of R lanes only when \`headDim − R ≥ ${V}\`; the sweep measures that at every width, and \`docs/DISCOVERIES.md\` D22 revises it to two branches.`,
   )
   parts.push('')
-  parts.push('| Host | Head width | q/kv heads at 384 | Rotation | Lanes outside the rotation | Can host the register |')
-  parts.push('| --- | --- | --- | --- | --- | --- |')
-  for (const host of SURGERY_HOSTS) {
+  parts.push(
+    `The first ${SURGERY_HOSTS.length} are the **published matrix**: every figure in these docs, the three pinned class spends and every count quoted from them are stated on \`SURGERY_HOSTS\`. ` +
+      `The last ${PORTABILITY_HOSTS.length - SURGERY_HOSTS.length} are Phase D's geometries, measured in a sweep of their own over the same machinery and the same canonical task, because folding them into the published matrix would move every one of those numbers.`,
+  )
+  parts.push('')
+  parts.push('| Host | Set | Head width | q/kv heads at 384 | Rotation | Lanes outside the rotation | Can host the register |')
+  parts.push('| --- | --- | --- | --- | --- | --- | --- |')
+  for (const host of PORTABILITY_HOSTS) {
     const resolved = hostAt(host, PRIMARY_WIDTH)
     const lanes = registerLanes(host)
+    const set = SURGERY_HOSTS.includes(host) ? 'published' : 'Phase D'
     parts.push(
-      `| **${host.family}** | ${host.headDim} | ${resolved.heads}/${resolved.kvHeads} | ${host.rotaryDim === 0 ? 'none' : `${host.rotaryDim} of ${host.headDim}`} | ${lanes} | ${canHostRegister(host) ? 'yes' : 'no'} |`,
+      `| **${host.family}** | ${set} | ${host.headDim} | ${resolved.heads}/${resolved.kvHeads} | ${host.rotaryDim === 0 ? 'none' : `${host.rotaryDim} of ${host.headDim}`} | ${lanes} | ${canHostRegister(host) ? 'yes' : 'no'} |`,
     )
   }
+  parts.push('')
+  const measured = PORTABILITY_MEASURED
+  const adaptation = measured.adaptation
+  parts.push('### What Phase D measured in the two new geometries')
+  parts.push('')
+  parts.push(
+    `The eight published hosts are a geometry sample, not a geometry space: every one caches a full-width key and value per KV head and attends over the whole canvas. ` +
+      `MLA leaves ${registerLanes(PORTABILITY_HOSTS.find((host) => host.id === 'mla'))} of a 192-lane head unrotated and caches one shared latent KV head; ` +
+      `Gemma 2's 4,096-token window is four times wider than this canvas. Neither is in the published matrix, so the sweep is its own pass: ` +
+      `**${PORTABILITY_PIN.cells} cells, ${PORTABILITY_PIN.hosts} hosts × ${PORTABILITY_PIN.widths} widths, digest \`${PORTABILITY_PIN.digest}\`** on the canonical task \`${PORTABILITY_PIN.task}\`, ` +
+      `pinned in code and recomputed by \`test/portability.test.mjs\` rather than read back from a file.`,
+  )
+  parts.push('')
+  parts.push(`At ${measured.width}, the width every column above is quoted at:`)
+  parts.push('')
+  parts.push('| Host | copy | @0 | @R | @best | ceiling | params | FLOPs / token | cache @512 |')
+  parts.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- |')
+  for (const host of PORTABILITY_HOSTS.slice(SURGERY_HOSTS.length)) {
+    const cell = measured.cells[host.id]
+    parts.push(
+      `| **${host.family}** | ${pct(cell.accuracy.copy)} | ${pct(cell.accuracy.replantAtZero)} | ${pct(cell.accuracy.replantAtRotation)} | ${pct(cell.accuracy.replantAtBest)} | ${pct(cell.accuracy.ceiling)} | ${thousands(cell.params)} | ${millions(cell.flopsPerToken)} | ${thousands(cell.cacheAt512)} |`,
+    )
+  }
+  parts.push('')
+  parts.push(
+    `- **Lane adaptation is a rate, not a footnote:** ${adaptation.exactAtRotation} of the ${adaptation.cells} host-width cells are exact at \`R\`, ` +
+      `${adaptation.closed} are closed there and carry the circuit at the last legal lane, and **${adaptation.exactAtBest} of ${adaptation.cells}** are exact at some lane, with **${adaptation.ceilingsBelowOne}** ceilings below 100%.`,
+  )
+  parts.push(
+    '- **MLA is the widest lane window here**, 128 lanes outside a 64-lane rotation — four times the register — and its KV count is one at every width, whatever the query count: a single shared latent head, not one per group. ' +
+      `Lane 64 is ${pct(measured.cells.mla.accuracy.replantAtRotation)} at all four widths; its copy stays at ${pct(measured.cells.mla.accuracy.copy)}, because a copy keeps the donor's output column and the answer register is written *by* a column.`,
+  )
+  parts.push(
+    `- **Gemma 2 is closed for the same reason Gemma 3 is, at a different lane.** A fully rotated 256-lane head has nothing left outside the rotation, so \`@R\` is \`n/a\` and the last legal window, lane ${measured.cells.gemma2.bestLaneOffset}, carries the circuit: ${pct(measured.cells.gemma2.accuracy.replantAtZero)} at lane 0 against ${pct(measured.cells.gemma2.accuracy.replantAtBest)} there. ` +
+      `Its copy reads ${pct(measured.cells.gemma2.accuracy.copy)} at 384, 200 and 512 and ${pct(measured.cells.gemma2.accuracy.replantAtZero)} at 128, which is the copy's fault and nothing else's.`,
+  )
+  parts.push(
+    `- **A window wider than the canvas is full attention, and it is billed as such.** The same head with Gemma 3's 128-token window answers every accuracy column identically — a 32-token task never reaches 4,096 — and the only column that moves is the cache: ${thousands(measured.cells.gemma2.cacheAt512)} B against 265,216 B for the whole model, an organ ratio of exactly 4 and a whole-model ratio of **3.9653×**, because the shift block's 3,072 B is in both. ` +
+      `The cache span the published matrix quotes is untouched: the ten-host sweep is a different pass, not a new column of that table.`,
+  )
   parts.push('')
   parts.push('## What no family supplies')
   parts.push('')
@@ -604,7 +664,8 @@ export function renderFamilies() {
   parts.push('')
   parts.push(
     `Counts on this page are computed from \`src/families.mjs\`: ${FAMILIES.length} families, ` +
-      `${FAMILIES.reduce((n, f) => n + f.mechanisms.length, 0)} mechanisms, ${SURGERY_HOSTS.length} hosts.`,
+      `${FAMILIES.reduce((n, f) => n + f.mechanisms.length, 0)} mechanisms, ${SURGERY_HOSTS.length} published hosts and ` +
+      `${PORTABILITY_HOSTS.length - SURGERY_HOSTS.length} Phase D geometries.`,
   )
   return `${parts.join('\n')}\n`
 }

@@ -89,20 +89,40 @@ A verdict of `adopt` or `adapt` is a claim that the mechanism is in the stack. E
 
 - A 1.1B Llama-shaped model given roughly three trillion tokens — reads —; writes a tokens-per-parameter budget three orders of magnitude past Chinchilla's 20; costs a training run, priced by the arithmetic.
 
-## The eight hosts the surgery tests, at four residual widths
+## The ten hosts the surgery tests, at four residual widths
 
 Every host is built at 128, 200, 384, 512 dimensions, because the residual width is the transplant's ABI: two models of different widths cannot share a register map at all. The head count is derived from the width (`heads = round(width / headDim)`), so the geometry below is quoted at 384. The register is 31 lanes, so a head can hold it outside a rotation of R lanes only when `headDim − R ≥ 31`; the sweep measures that at every width, and `docs/DISCOVERIES.md` D22 revises it to two branches.
 
-| Host | Head width | q/kv heads at 384 | Rotation | Lanes outside the rotation | Can host the register |
-| --- | --- | --- | --- | --- | --- |
-| **MOSAIC** | 32 | 12/3 | none | 32 | yes |
-| **Qwen3** | 128 | 3/1 | 128 of 128 | 0 | no |
-| **Llama 3** | 64 | 6/2 | 64 of 64 | 0 | no |
-| **Phi-4** | 96 | 4/4 | 48 of 96 | 48 | yes |
-| **Gemma 3** | 256 | 2/1 | 256 of 256 | 0 | no |
-| **gpt-oss** | 64 | 6/2 | 64 of 64 | 0 | no |
-| **StableLM** | 64 | 6/3 | 32 of 64 | 32 | yes |
-| **InternLM** | 64 | 6/6 | 34 of 64 | 30 | no |
+The first 8 are the **published matrix**: every figure in these docs, the three pinned class spends and every count quoted from them are stated on `SURGERY_HOSTS`. The last 2 are Phase D's geometries, measured in a sweep of their own over the same machinery and the same canonical task, because folding them into the published matrix would move every one of those numbers.
+
+| Host | Set | Head width | q/kv heads at 384 | Rotation | Lanes outside the rotation | Can host the register |
+| --- | --- | --- | --- | --- | --- | --- |
+| **MOSAIC** | published | 32 | 12/3 | none | 32 | yes |
+| **Qwen3** | published | 128 | 3/1 | 128 of 128 | 0 | no |
+| **Llama 3** | published | 64 | 6/2 | 64 of 64 | 0 | no |
+| **Phi-4** | published | 96 | 4/4 | 48 of 96 | 48 | yes |
+| **Gemma 3** | published | 256 | 2/1 | 256 of 256 | 0 | no |
+| **gpt-oss** | published | 64 | 6/2 | 64 of 64 | 0 | no |
+| **StableLM** | published | 64 | 6/3 | 32 of 64 | 32 | yes |
+| **InternLM** | published | 64 | 6/6 | 34 of 64 | 30 | no |
+| **DeepSeek V3 (MLA)** | Phase D | 192 | 2/1 | 64 of 192 | 128 | yes |
+| **Gemma 2 (sliding window)** | Phase D | 256 | 2/1 | 256 of 256 | 0 | no |
+
+### What Phase D measured in the two new geometries
+
+The eight published hosts are a geometry sample, not a geometry space: every one caches a full-width key and value per KV head and attends over the whole canvas. MLA leaves 128 of a 192-lane head unrotated and caches one shared latent KV head; Gemma 2's 4,096-token window is four times wider than this canvas. Neither is in the published matrix, so the sweep is its own pass: **40 cells, 10 hosts × 4 widths, digest `446d2ae3`** on the canonical task `f830c40c`, pinned in code and recomputed by `test/portability.test.mjs` rather than read back from a file.
+
+At 384, the width every column above is quoted at:
+
+| Host | copy | @0 | @R | @best | ceiling | params | FLOPs / token | cache @512 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **DeepSeek V3 (MLA)** | 41.4% | 41.4% | 100.0% | 100.0% | 100.0% | 899,906 | 2.19 × 10⁶ | 789,504 |
+| **Gemma 2 (sliding window)** | 46.6% | 48.3% | n/a | 100.0% | 100.0% | 1,047,554 | 2.61 × 10⁶ | 1,051,648 |
+
+- **Lane adaptation is a rate, not a footnote:** 16 of the 40 host-width cells are exact at `R`, 24 are closed there and carry the circuit at the last legal lane, and **40 of 40** are exact at some lane, with **0** ceilings below 100%.
+- **MLA is the widest lane window here**, 128 lanes outside a 64-lane rotation — four times the register — and its KV count is one at every width, whatever the query count: a single shared latent head, not one per group. Lane 64 is 100.0% at all four widths; its copy stays at 41.4%, because a copy keeps the donor's output column and the answer register is written *by* a column.
+- **Gemma 2 is closed for the same reason Gemma 3 is, at a different lane.** A fully rotated 256-lane head has nothing left outside the rotation, so `@R` is `n/a` and the last legal window, lane 225, carries the circuit: 48.3% at lane 0 against 100.0% there. Its copy reads 46.6% at 384, 200 and 512 and 48.3% at 128, which is the copy's fault and nothing else's.
+- **A window wider than the canvas is full attention, and it is billed as such.** The same head with Gemma 3's 128-token window answers every accuracy column identically — a 32-token task never reaches 4,096 — and the only column that moves is the cache: 1,051,648 B against 265,216 B for the whole model, an organ ratio of exactly 4 and a whole-model ratio of **3.9653×**, because the shift block's 3,072 B is in both. The cache span the published matrix quotes is untouched: the ten-host sweep is a different pass, not a new column of that table.
 
 ## What no family supplies
 
@@ -113,4 +133,4 @@ Every host is built at 128, 200, 384, 512 dimensions, because the residual width
 
 ---
 
-Counts on this page are computed from `src/families.mjs`: 26 families, 32 mechanisms, 8 hosts.
+Counts on this page are computed from `src/families.mjs`: 26 families, 32 mechanisms, 8 published hosts and 2 Phase D geometries.

@@ -289,6 +289,70 @@ At one width the parameters move 1.27×, the FLOPs 1.49× and the cache 73× (D2
 The geometry a family chooses is nearly free in compute and nearly everything in
 decode memory. Across widths the cache grows 4× — geometry again, not the rule.
 
+### 4.1 The two geometries Phase D added
+
+The eight above are a geometry sample, not the geometry space: every one caches a
+full-width key and value per KV head and attends over the whole canvas. Phase D
+adds the two families whose geometry differs on exactly those axes — DeepSeek's
+MLA, which caches one shared latent KV head and leaves 128 of its 192 qk lanes
+unrotated, and Gemma 2's 4,096-token window, four times wider than this canvas —
+as a **separate** host set, `PORTABILITY_HOSTS`. The eight stay the published
+matrix: every figure in this document, the three pinned class spends and every
+count quoted from them are stated on `SURGERY_HOSTS`, so folding two hosts in
+would move all of them. The portability sweep is its own pass over the same
+machinery, the same canonical task `f830c40c` and the same four widths: **40
+cells, ten hosts × four widths, digest `446d2ae3`** — pinned in code
+(`PORTABILITY_PIN`) and recomputed by the suite, not read back from a file. It is
+run by `node src/bench/verify.mjs --hosts=portability`, which runs the matrix
+twice with the host order reversed and prints the pin on both passes.
+
+| Host | head | q/kv @384 | rotation | lanes | copy | @0 | @R | @best | ceiling |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| DeepSeek V3 (MLA) | 192 | 2/1 | 64/192 | 128 | 41.4% | 41.4% | 100.0% | 100.0% | 100.0% |
+| Gemma 2 | 256 | 2/1 | 256/256 | 0 | 46.6% | 48.3% | n/a | 100.0% | 100.0% |
+
+The columns are §4's columns, at the same width and on the same task, so each
+row can be read against the eight above it.
+
+**Lane adaptation, as a rate.** 16 of the 40 host-width cells are exact at `R`;
+24 are refused there and carry the circuit at the last legal lane; **40 of 40**
+are exact at some lane, with **0** ceilings below 100%. That is the eight hosts'
+verdict — the rule is sufficient, and the second branch covers what it excludes —
+at two geometries whose cache shape and window scope it had never seen.
+
+- **MLA** is the widest lane window here: 128 lanes outside a 64-lane rotation,
+  four times the register, and its KV count is one at every width, whatever the
+  query count — a single shared latent head, not one per group. The re-plant at
+  lane 64 is 100.0% at all four widths; the copy stays at 41.4%, because a copy
+  keeps the donor's output column and the answer register is written *by* a
+  column.
+- **Gemma 2** is closed exactly as Gemma 3 is: a 256-lane head rotated end to end
+  leaves nothing, so `@R` is `n/a` and the last legal window, lane 225, carries
+  the circuit at every width — 48.3% at lane 0 against 100.0% there. The copy is
+  the one column that differs from the re-plant at some widths (46.6% against
+  48.3% at 384, 200 and 512; the two agree at 128), and that difference is the
+  copy's.
+- **A window wider than the canvas is full attention, and it is billed as such.**
+  The same head with Gemma 3's 128-token window answers identically on every
+  accuracy column — a 32-token task never reaches 4,096 — and the only column
+  that moves is the cache: 1,051,648 B against 265,216 B for the whole model, an
+  organ ratio of exactly 4 and a whole-model ratio of **3.9653×**, because the
+  shift block's 3,072 B is in both models. §4's 73× span is untouched: the
+  ten-host sweep is a different pass, not a new column of that table.
+
+**The bill, at 384** (accounting over the ceiling model, context 512):
+
+| Host | params | FLOPs / token | cache @512 |
+| --- | --- | --- | --- |
+| DeepSeek V3 (MLA) | 899,906 | 2.19 × 10⁶ | 789,504 B |
+| Gemma 2 | 1,047,554 | 2.61 × 10⁶ | 1,051,648 B |
+
+At the published width, MLA's 192-lane head over one KV head costs 899,906
+parameters and 2.19 × 10⁶ FLOPs per token against MOSAIC's 826,092 and 1.67 ×
+10⁶, and 789,504 B of cache against 21 KB. That is the same sentence §4 ends on,
+reached from a third kind of geometry: the geometry is cheap in arithmetic and
+nearly everything in decode memory.
+
 ---
 
 ## 5. A checklist for the next organ

@@ -876,6 +876,48 @@ export const PORTABILITY_PIN = Object.freeze({
 })
 
 /**
+ * The two Phase D geometries, as measured at the width the pages quote.
+ *
+ * The pin above is the sweep's fingerprint; this is the part of it a live page
+ * prints, and a page is not a measurement. The record lives here, next to the pin,
+ * and `test/portability.test.mjs` holds every field to the canonical run: the page
+ * can only go stale if the sweep moved, and then the test fails before
+ * `families --check` would.
+ */
+export const PORTABILITY_MEASURED = Object.freeze({
+  width: PRIMARY_WIDTH,
+  adaptation: Object.freeze({ cells: 40, exactAtRotation: 16, exactAtBest: 40, closed: 24, rate: 1, ceilingsBelowOne: 0 }),
+  cells: Object.freeze({
+    mla: Object.freeze({
+      accuracy: Object.freeze({
+        copy: 0.41379310344827586,
+        replantAtZero: 0.41379310344827586,
+        replantAtRotation: 1,
+        replantAtBest: 1,
+        ceiling: 1,
+      }),
+      bestLaneOffset: 64,
+      params: 899906,
+      flopsPerToken: 2188800,
+      cacheAt512: 789504,
+    }),
+    gemma2: Object.freeze({
+      accuracy: Object.freeze({
+        copy: 0.46551724137931033,
+        replantAtZero: 0.4827586206896552,
+        replantAtRotation: null,
+        replantAtBest: 1,
+        ceiling: 1,
+      }),
+      bestLaneOffset: 225,
+      params: 1047554,
+      flopsPerToken: 2614784,
+      cacheAt512: 1051648,
+    }),
+  }),
+})
+
+/**
  * Assert that a study reproduces the pinned digest, or say exactly what moved.
  *
  * Every field is checked, not only the digest, because a digest can stay put while
