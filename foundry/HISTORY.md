@@ -937,3 +937,61 @@ so rather than generalising from 18.7%.
 
 None. The three numbers the prediction named were the three numbers measured; the
 only unpredicted quantity is the size of the control's loss, which is stated above.
+
+---
+
+## 2026-12-02 · v0.16 — The second signal that names the same token
+
+**The question.** Queue #7: the policy compares peak *shares*, which cannot see an
+organ that is confidently wrong. The queue's guess at the fix was the age of each
+organ's evidence, and its guess at the price was a state change — the linear organ
+would have to carry a write time. Both halves are testable, and the frontier had
+no arbitration row at all.
+
+**Pre-registered.** Build the case the queue describes: one key, many stale copies
+of it inside the window with one follower, then a fresh write with another, so the
+window's plurality is the stale value and it is confident about it. Predict that
+the age rule and the share rule name the **same** token on every such case, and
+that the reason is structural rather than lucky: a full-overwrite memory reads back
+its newest write alone, at full share, so the freshest nominee and the purest
+nominee are the same nominee. If that holds, a second signal buys no answer here,
+and the state change the queue predicted is not needed — the age of the evidence is
+in the input's token register, which every block already sees, so the rule costs no
+cache at all. Falsifier: one case where the two rules name different tokens.
+
+**Measured.** 30 of 30 cases agree, over three layouts (20 stale copies inside the
+window; 12 copies behind 12 filler; 6 behind 20, all at W = 32): the share policy
+**100%**, the age rule **100%**, the window alone **0%** — it is wrong on every
+case, so the confidently wrong organ the queue worried about is present and loses.
+The signals are not the same number, and not even always the same direction: the
+window's mean weight is **22.4%** under share and **12.4%** under age across the
+grid, but at the closest layout — 20 copies, where the stale write is two tokens
+old — freshness leaves the window *more* weight than share does (36% against 32%)
+and the memory still wins.
+
+**What that means.** Queue #7 closes in the direction that retires it. The falsifier
+fires, and it fires for a reason that is a property of the organ rather than of the
+task: the delta rule's last write is simultaneously the purest read and the newest
+evidence, so there is no case on which "prefer the purer" and "prefer the fresher"
+can part company. A second signal would decide differently only where the answer is
+*not* the freshest evidence — a plurality of old evidence, which is precisely what
+no organ in this set produces on the collision. The shipped policy therefore stays
+peak-share; the age rule exists as a measured mode, enabled by nothing by default.
+
+The cost half of the queue's guess was wrong in the model's favour: freshness needed
+no write time in the state, and the rule that reads it costs one comparison per token
+against a register the input already carries. `hybrid.mjs` says so where the rule is.
+
+**Cost.** 1.60 × 10¹⁰ FLOP, 26 measures, 0 GPU seconds, 0 refusals — 6 measures and
+about 5 × 10⁸ more than the page spent before this row.
+
+### Correction
+
+Two, both about my own first version rather than the claim. The three layouts were
+chosen by a construction probe whose only job was to find the closest call (20
+copies, two tokens of separation), so the *numbers* in the detail are the ones the
+prediction names rather than the ones the probe found; the prediction itself is the
+structural argument above and would have been refuted by a single disagreement. And
+the first age rule returned `NaN` whenever one organ's vote was silent, because a
+nominee of `-1` indexed the age table past its end: a missing nominee is now read as
+0 freshness, which is asserted.

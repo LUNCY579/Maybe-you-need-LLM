@@ -792,7 +792,10 @@ export function evaluateMoe(model, sequences, classes, plant = null, options = {
  * Push the copies behind a filler longer than the window and the window sees
  * only the last write, so the organs agree and there is nothing to arbitrate —
  * which is why the task as originally queued (copies outside, last write
- * inside) measures agreement, not conflict. Both layouts are reported.
+ * inside) measures agreement, not conflict. Both layouts are reported, and so is
+ * `gap-in-window`: filler between the copies and the fresh write, with the window
+ * wide enough to hold both, so the stale plurality and the fresh write are seen by
+ * different organs without either being hidden.
  */
 export function collisionSequences({ n = 12, copies = 6, layout = 'in-window', gap = 40, tail = 0, seed = 13 } = {}) {
   const rng = streamFor(seed, 43)
@@ -807,7 +810,7 @@ export function collisionSequences({ n = 12, copies = 6, layout = 'in-window', g
       for (let f = 0; f < k; f++) tokens.push(noise[Math.floor(rng() * noise.length)])
     }
     for (let r = 0; r < copies; r++) tokens.push(X, Y)
-    if (layout === 'out-of-window') filler(gap)
+    if (layout !== 'in-window') filler(gap)
     tokens.push(X, Z)
     filler(tail)
     tokens.push(X)
@@ -848,6 +851,9 @@ export function evaluateCollision(model, cases) {
   let purityWhenDisagreed = 0
   let alphaSum = 0
   let mode = null
+  // The top-1 token per case, so two rules over the same votes can be compared
+  // case by case. A token id, not a vote — the raw votes stay in the trace.
+  const answers = []
   for (const { tokens, answer } of cases) {
     const { logits, routing } = run(model, tokens)
     const pair = routing.find((r) => r.organ === 'hybrid')
@@ -868,6 +874,7 @@ export function evaluateCollision(model, cases) {
     const w = pair.winNom[last]
     const l = pair.linNom[last]
     mode = pair.mode
+    answers.push(best)
     n++
     if (best === answer) modelRight++
     if (w === answer) winRight++
@@ -894,7 +901,8 @@ export function evaluateCollision(model, cases) {
     purityWhenDisagreed: disagree ? purityWhenDisagreed / disagree : 0,
     // How much weight the arbitration gave the window, averaged. The sum has no
     // such weight to report, so it reports nothing rather than a fiction.
-    meanWindowWeight: mode === 'policy' && n > 0 ? alphaSum / n : null,
+    meanWindowWeight: (mode === 'policy' || mode === 'age') && n > 0 ? alphaSum / n : null,
+    answers,
     tokens: cases[0]?.tokens.length ?? 0,
   }
 }

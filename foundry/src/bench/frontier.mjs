@@ -31,8 +31,10 @@ import {
   automatonSequences,
   chainSequences,
   ambiguousSequences,
+  collisionSequences,
   evaluateChain,
   evaluateAmbiguous,
+  evaluateCollision,
   evaluateInduction,
 } from './tasks.mjs'
 
@@ -313,6 +315,74 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
     detail: `first ${letters.length} lanes ${pct(prefixResult.overall.model)}, first ${letters.length + 1} ${pct(prefixOneResult.overall.model)}, ${pct(cacheFraction)} of the cache`,
   })
 
+  // 6 · The second arbitration signal. Queue #7 predicts that the peak-share
+  // policy cannot see a confidently wrong organ and that the fix is the age of
+  // each organ's evidence — which the queue expected to cost a write time in the
+  // linear state. The window is the confidently wrong organ on this task: its span
+  // holds many copies of one key with the plural follower plus one fresh write, so
+  // its plurality is the stale value. The age rule reads freshness from the
+  // input's token register, so it buys that signal with no state at all. The claim
+  // is that the two rules never separate here: a full-overwrite memory reads back
+  // its newest write *alone*, at full share, so the purer nominee and the newer one
+  // are the same nominee. One case where the rules name different tokens refutes it.
+  const COLLISION_WINDOW = 32
+  const collisions = [
+    { copies: 20, gap: 0 },
+    { copies: 12, gap: 12 },
+    { copies: 6, gap: 20 },
+  ]
+  const rule = (mode) =>
+    buildInductionModel({
+      presetName: preset,
+      organs: ['conv', 'hybrid'],
+      mode,
+      overrides: { window: COLLISION_WINDOW },
+    })
+  const shareModel = rule('policy')
+  const ageModel = rule('age')
+  const share = { answers: [], right: 0, window: 0, weight: 0, n: 0 }
+  const age = { answers: [], right: 0, weight: 0 }
+  for (const spec of collisions) {
+    const collisionCases = collisionSequences({
+      n: cases,
+      copies: spec.copies,
+      layout: spec.gap > 0 ? 'gap-in-window' : 'in-window',
+      gap: spec.gap,
+      seed: 13,
+    })
+    const length = collisionCases[0].tokens.length
+    const byShare = measure(
+      `frontier:arbitrate:share:${spec.copies}`,
+      spent(shareModel, length, collisionCases.length),
+      () => evaluateCollision(shareModel, collisionCases),
+    ).value
+    const byAge = measure(
+      `frontier:arbitrate:age:${spec.copies}`,
+      spent(ageModel, length, collisionCases.length),
+      () => evaluateCollision(ageModel, collisionCases),
+    ).value
+    share.answers.push(...byShare.answers)
+    age.answers.push(...byAge.answers)
+    share.right += byShare.accuracy * byShare.n
+    share.window += byShare.windowAccuracy * byShare.n
+    share.weight += byShare.meanWindowWeight * byShare.n
+    age.right += byAge.accuracy * byAge.n
+    age.weight += byAge.meanWindowWeight * byAge.n
+    share.n += byShare.n
+  }
+  const agreed = share.answers.filter((token, i) => token === age.answers[i]).length
+  add({
+    id: 'arbitrate:freshness',
+    label: `one key, ${collisions[0].copies} to ${collisions[collisions.length - 1].copies} stale copies and a fresh write inside a ${COLLISION_WINDOW}-token window`,
+    prediction:
+      'the two rules name the same token on every case: a full-overwrite memory reads back its newest write alone, at full share, so the freshest nominee is also the purest and age buys no answer',
+    expectation: 'holds',
+    reference: 1,
+    referenceLabel: '100% agreement',
+    measured: share.n ? agreed / share.n : 0,
+    detail: `${agreed} of ${share.n} cases, share ${pct(share.right / share.n)} and age ${pct(age.right / share.n)} both right, window alone ${pct(share.window / share.n)}, window weight ${pct(share.weight / share.n)} (share) vs ${pct(age.weight / share.n)} (age)`,
+  })
+
   return {
     preset,
     chainPreset: CHAIN_PRESET,
@@ -400,6 +470,7 @@ export function renderFrontier(study = frontierStudy()) {
   parts.push(
     '- **Not about a trained model.** Every row is a constructed circuit of the organs this architecture ships; a failure names a missing organ, not a ceiling that training would lift.\n' +
       '- **Not the whole vocabulary question.** Row `alphabet:*` varies the *alphabet* over a fixed 31-token vocabulary. A second `V` changes the register map itself and is a model-construction change, so it is not measured here and is not claimed.\n' +
+      '- **Not a general second signal.** Row `arbitrate:freshness` shows a freshness rule and the share rule agreeing on the cases built to separate them, because a full-overwrite memory reads back its newest write alone. Age would decide differently wherever the freshest token is not the answer — a plurality of old evidence, say — and that is not measured here.\n' +
       '- **Not a compression result for a trained model.** Row `cache:latent` gets its rank from the lanes a constructed circuit uses, which is knowable here and would have to be learned elsewhere; what it measures is that the code stops costing answers at the register\'s width, not that a model would find that width.\n' +
       '- **Not a ranking.** The rows fail or hold for different reasons and have different references; the table is a set of separate claims, not a score.',
   )

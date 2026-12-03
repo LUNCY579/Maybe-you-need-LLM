@@ -25,7 +25,9 @@ import {
   automatonSequences,
   chainSequences,
   ambiguousSequences,
+  collisionSequences,
   evaluateChain,
+  evaluateCollision,
   evaluateInduction,
 } from '../src/bench/tasks.mjs'
 import { buildChainModel, buildInductionModel } from '../src/synth.mjs'
@@ -163,6 +165,51 @@ test('the latent cache is exact at the rank the register needs, and a prefix of 
   assert.ok(prefixDiff > 1e-9, 'the prefix code at the same rank changed nothing')
 })
 
+test('a fresher-evidence rule names what the share rule names, because the last write is also the purest', () => {
+  const cases = collisionSequences({ n: 6, copies: 20, seed: 13 })
+  // The oracle: the key is written many times with one follower and once, last, with
+  // another — so the plurality and the last write are different tokens, and only the
+  // second is the answer.
+  for (const c of cases) {
+    const key = c.tokens[0]
+    const writes = []
+    for (let i = 0; i + 1 < c.tokens.length; i++) if (c.tokens[i] === key) writes.push(c.tokens[i + 1])
+    assert.equal(writes[writes.length - 1], c.answer, 'the answer is not the last write')
+    assert.notEqual(c.answer, c.frequent, 'the stale plurality is the answer, so nothing is being arbitrated')
+    assert.equal(writes.filter((w) => w === c.frequent).length, writes.length - 1, 'the stale value is not the plurality')
+    assert.equal(c.tokens[c.tokens.length - 1], key, 'the query is not the key')
+  }
+  const build = (mode) => buildInductionModel({ organs: ['conv', 'hybrid'], mode, overrides: { window: 32 } })
+  const share = evaluateCollision(build('policy'), cases)
+  const age = evaluateCollision(build('age'), cases)
+  // The window is confidently wrong: its own nominee is the stale plurality, and it
+  // is the only organ that is wrong.
+  assert.equal(share.disagreement, 1, 'the organs nominate the same token, so no rule is being exercised')
+  assert.equal(share.windowAccuracy, 0, 'the window is right, so the case does not make it wrong')
+  // The share rule is not degenerate: the window keeps a real vote and loses on it.
+  assert.ok(
+    share.meanWindowWeight > 0.1 && share.meanWindowWeight < 0.5,
+    `the window's share weight is ${share.meanWindowWeight}, so the contest is not being decided`,
+  )
+  // The organ: both rules answer the last write, and they answer the same token.
+  assert.equal(share.accuracy, 1, 'the peak-share policy lost a case')
+  assert.equal(age.accuracy, 1, 'the age rule lost a case')
+  assert.deepEqual(age.answers, share.answers, 'the two rules named different tokens')
+  // The second signal is a different number, not the same one — and not even always
+  // a smaller one: at 20 copies the stale write is two tokens old, so freshness
+  // leaves the window slightly *more* weight than share does (36% against 32%) and
+  // the memory still wins; over the longer gaps it leaves it almost none. That is
+  // the whole of what the second signal does here: a different number, the same
+  // nominee.
+  assert.notEqual(
+    Math.round(age.meanWindowWeight * 1000),
+    Math.round(share.meanWindowWeight * 1000),
+    'the two rules computed the same weight, so the second signal is not being read',
+  )
+  assert.ok(age.meanWindowWeight < 0.5, `the age rule gave the window the majority: ${age.meanWindowWeight}`)
+  assert.ok(!Number.isNaN(age.meanWindowWeight), 'a silent nominee made the age weight NaN')
+})
+
 test('the ambiguous oracle is the last write, and the earlier value is the first', () => {
   const cases = ambiguousSequences({ n: 6 })
   assert.equal(cases.length, 6)
@@ -180,12 +227,14 @@ test('the ambiguous oracle is the last write, and the earlier value is the first
 test('every verdict is computed from its own measurement and the grid step', () => {
   assert.equal(study.cases, casesFor(FRONTIER_TARGET_POINTS))
   assert.equal(study.resolution, 1 / study.cases)
-  // Nine rows: the chain at one, two and three reads, the depth ladder at milli, the
-  // compressed cache, the two memory rows, one length and one alphabet. Each chain
-  // row differs from the others — the second read moves the answer, the third shows
-  // a link buys one hop, the fourth asks how far the map lets it go — and the cache
-  // row asks what a rank costs the answers, so none restates a claim.
-  assert.equal(study.rows.length, 9, 'the frontier gained or lost a row without a reason')
+  // Ten rows: the chain at one, two and three reads, the depth ladder at milli, the
+  // compressed cache, the two memory rows, the arbitration of two rules, one length
+  // and one alphabet. Each chain row differs from the others — the second read moves
+  // the answer, the third shows a link buys one hop, the fourth asks how far the map
+  // lets it go — the cache row asks what a rank costs the answers, and the
+  // arbitration row asks whether a second signal separates the two rules, so none
+  // restates a claim.
+  assert.equal(study.rows.length, 10, 'the frontier gained or lost a row without a reason')
   for (const row of study.rows) {
     const tolerance = 1 / study.cases
     const expected =

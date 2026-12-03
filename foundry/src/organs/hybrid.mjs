@@ -18,6 +18,20 @@
  *     out     = a * vote_window / max(vote_window)
  *             + (1 - a) * vote_linear / max(vote_linear)
  *
+ * A second rule, `mode: 'age'`, replaces the share difference with the difference
+ * of the two nominees' freshness:
+ *
+ *     fresh_o = 1 - (t - last_o) / t                   for the nominee's token
+ *     a       = sigmoid(beta * (fresh_window - fresh_linear))
+ *
+ * where `last_o` is the last position before `t` at which that token appeared. It
+ * is read from the input's token register, which every block in this architecture
+ * already sees, so the rule costs no cache and no state — the age of the evidence
+ * is a fact about the sequence, not about an organ's memory. Whether it can ever
+ * disagree with the share rule is a measurement, not a design claim: `arbitrate:*`
+ * in `docs/FRONTIER.md` built the case that was supposed to separate them and
+ * found that a full-overwrite memory makes the freshest write the purest one too.
+ *
  * A share is a probability-like quantity in [0, 1] and is invariant to the
  * organ's gain, so the arbitration is a comparison of *shape*, not of loudness:
  * a head that has one clean match reports 1, a head that is averaging seven
@@ -106,7 +120,14 @@ export function hybridForward(x, T, d, W, cfg, cache, register) {
 
   const start = register.answer
   const end = start + register.tokenWidth
-  const arbiter = W.mode === 'policy'
+  const byAge = W.mode === 'age'
+  const arbiter = W.mode === 'policy' || byAge
+  // The age rule's table: when each token last appeared before the position being
+  // decided. `-1` means it has not appeared yet, which is 0 freshness; so does a
+  // nominee of `-1`, which is what a silent organ reports.
+  const lastSeen = new Int32Array(register.tokenWidth).fill(-1)
+  const fresh = (nom, t) =>
+    nom < 0 || lastSeen[nom] < 0 ? 0 : 1 - (t - lastSeen[nom]) / Math.max(1, t)
   const alpha = new Float64Array(T)
   const winNom = new Int32Array(T).fill(-1)
   const linNom = new Int32Array(T).fill(-1)
@@ -124,7 +145,7 @@ export function hybridForward(x, T, d, W, cfg, cache, register) {
       continue
     }
 
-    const a = sigmoid(W.beta * (pw.share - pl.share))
+    const a = byAge ? sigmoid(W.beta * (fresh(pw.nom, t) - fresh(pl.nom, t))) : sigmoid(W.beta * (pw.share - pl.share))
     alpha[t] = a
     for (let j = 0; j < d; j++) out[base + j] = a * oWin[base + j] + (1 - a) * oLin[base + j]
     // Inside the answer register each vote is normalised to top-1 mass 1, so the
@@ -133,6 +154,21 @@ export function hybridForward(x, T, d, W, cfg, cache, register) {
     const kw = pw.max > 0 ? a / pw.max : 0
     const kl = pl.max > 0 ? (1 - a) / pl.max : 0
     for (let j = start; j < end; j++) out[base + j] = kw * oWin[base + j] + kl * oLin[base + j]
+    if (byAge) {
+      // This position's own token becomes evidence for the next one, so update the
+      // table after the decision, never before it. The token register is one-hot at
+      // `register.token`; a threshold of 0.5 reads it without touching the rest.
+      let best = -1
+      let bestVal = 0.5
+      for (let i = 0; i < register.tokenWidth; i++) {
+        const v = x[base + register.token + i]
+        if (v > bestVal) {
+          bestVal = v
+          best = i
+        }
+      }
+      if (best >= 0) lastSeen[best] = t
+    }
   }
 
   // The two raw votes are returned beside the trace, not instead of it: the
