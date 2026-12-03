@@ -258,20 +258,31 @@ Ordered by what would change a decision, not by what is easy.
    sharper rather than weaker: at a capacity factor of 1.00 the `nano` dispatch
    drops 11.2% of its tokens, 17.2% and 19.0% of the two large classes, and the
    smallest lossless factor is 2.00. `docs/BENCHMARKS.md` task 5.
-3. **Latent KV at a rank chosen for the register, not for the width.** The
-   current code disables compression for constructed models; a rank-31 code that
-   preserves a 31-way one-hot is possible and would make the memory claim real.
-4. **A micro-benchmark of the linear organ's state update** against the window at
-   equal accuracy, to put a number on "O(1) state" beyond the cache column.
+3. ~~**Latent KV at a rank chosen for the register, not for the width.**~~ Done in
+   v0.15, and the rank was the register's rather than the 31 the queue guessed: a
+   code built on the lanes the circuit uses is exact at 26 of a 32-lane head, while
+   the same rank taken as a prefix needs 27 (`docs/FRONTIER.md`, `cache:latent`).
+   The queue's premise was the part that was wrong — `latentRank = 0` was not
+   "compression is incompatible with a constructed circuit", it was that a prefix
+   is a guess about where the circuit put its one-hot.
+4. ~~**A micro-benchmark of the linear organ's state update** against the window at
+   equal accuracy, to put a number on "O(1) state" beyond the cache column.~~ Done
+   in v0.17 (`cost:state`): 110.6 kFLOP per token and 36.0 KiB against the window's
+   55.3 and 8.0, flat at 1k / 8k / 32k — so at a 32-token span the memory is the
+   *expensive* organ, and what it buys is independence of the span. The wall clock
+   is recorded in that entry and deliberately not on the page.
 5. **A second vocabulary size**, to check that the register map's overlap with the
    head width is not doing hidden work at V = 31.
 6. **The CUDA kernel, compiled** — deliberately out of scope until a machine with
    an accelerator is in the budget. The reference and its tests are the parts that
    can be done honestly here.
-7. **A second arbitration signal.** The policy compares peak *shares*, which
-   cannot see a confidently wrong organ. A signal that could — the age of each
-   organ's evidence, say — would need the linear organ to carry a write time, and
-   that is a state change, not a rule change.
+7. ~~**A second arbitration signal.**~~ Done in v0.16 (`arbitrate:freshness`), and
+   it retired the queue's premise: the age rule and the share rule name the same
+   token on all 30 cases built to separate them, because a full-overwrite memory
+   reads back its newest write alone and the freshest nominee is therefore also the
+   purest. The predicted price was wrong in the model's favour — age is read from
+   the input's token register, so the rule needs no write time in the state and no
+   cache at all.
 
 ---
 
@@ -1053,3 +1064,77 @@ and a chunked pass is asserted equal to the whole one (difference 0, not 1e-12 �
 the chunk boundary moves nothing because a carried cache *is* the decode path). And
 the plan asked for the clock in the row; it is not in the row, for the reason stated
 above, which is a deliberate departure from the plan and not an omission.
+
+---
+
+## 2026-12-03 · v0.18 — Phase D: the rule at ten geometries, and the window that cannot bite
+
+**The question.** §8's rule had been checked at four widths and three size classes,
+and every one of those checks was inside one kind of geometry: full-width dense KV,
+full attention over the whole context. A rule about a head could still have a
+*geometry* term hiding in the axes those eight hosts do not vary. Two families publish
+the axes that are missing: DeepSeek's MLA caches a latent and rotates 64 of a 192-lane
+qk head, and Gemma 2 runs attention on a 4,096-token window.
+
+**Pre-registered.** Five claims. (1) MLA does not refuse the register: 128 of its 192
+lanes are outside the rotation, so `replant@R` at lane 64 is exact at all four widths,
+and the copy stays wrong at all four because a copy cannot move a register. (2)
+Gemma 2 is closed like Gemma 3 — a fully rotated 256-lane head leaves no lane — and
+recovers at the last legal lane (225) at every width. (3) The window cannot bite at
+this canvas: 4,096 tokens against a 32-token task, so every accuracy column equals the
+same host under a 128-token window and the only column that moves is the cache, four
+times larger at a 512-token context. (4) Neither ceiling is below 100%, so neither is
+a capacity failure. (5) The eight published hosts' cells do not move, and the digest is
+one number under any host order and any process.
+
+**Measured.** All five. `446d2ae3`, 40 cells, task `f830c40c` (3 × 32), from two
+separate processes and again with the host order reversed: **40 cells identical, every
+column, full precision**. The published eight-host digest is unchanged at `c69dc2a6`,
+which is the evidence that the refactor into a host set moved no published cell. The
+digest is now a **pin** and not a line in a transcript: `PORTABILITY_PIN` in
+`src/surgery.mjs` records `446d2ae3` over 40 cells, ten hosts, four widths, task
+`f830c40c` and a bill of 22,697,041,920 FLOP in 160 measures, and
+`test/portability.test.mjs` re-measures the canonical sweep and refuses when any of
+those five moves. `node src/bench/verify.mjs --hosts=portability` checks the same pin
+on both passes.
+Lane adaptation over the ten: **16 of 40 cells exact at their rotation, 24 closed, 40
+of 40 carrying the register somewhere** — a rate of 1.00, with no ceiling below 100%.
+
+MLA at 384: 2 query heads over **1 shared latent KV head**, 128 unrotated lanes,
+exact at lane 64 — **41.4% at lane 0 and 100.0% at 64**, at every one of the four
+widths, with 899,906 parameters and **789,504 B** of cache at a 512-token context.
+Gemma 2 at 384: 0 unrotated lanes, so `replant@R` is null and the last legal lane
+carries the circuit — **48.3% at lane 0, 100.0% at 225**, again at every width, with
+1,047,554 parameters and **1,051,648 B**. Its twin under Gemma 3's 128-token window
+answers every column identically and caches **265,216 B**: the whole-model ratio is
+**3.965×**, because the shift block's 3,072 B is shared by both.
+
+**What that means.** The lane rule has no geometry term at ten geometries, not eight:
+the numbers it predicts are the numbers measured on a latent-cache host and on a
+local-attention host, and 24 closed cells all recover. And a sliding window is a
+*scheme*, not a saving: at 4,096 tokens on a 512-token canvas the window is full
+attention with four times the cache and 17.7% more arithmetic per token (2,614,784
+against 2,221,568 FLOP) for the same answers. "The window saves cache" is conditional
+on the window being shorter than the context, which is the condition none of the other
+hosts could state.
+
+**Cost.** 2.27 × 10¹⁰ FLOP and 160 measures per pass; 4.539 × 10¹⁰ and 320 measures
+for the two-pass order check, 0 GPU seconds, 0 refusals. The cheap tests' matrix is
+built once and shared by the three tests that read it, so pinning the canonical pass
+adds about twenty seconds to a suite that already takes over a minute.
+
+**What it does not say.** MLA's latent compression is not modelled here: at these
+widths a 512-lane latent is wider than the whole KV width (192 at 384), so its rank
+would be full and lossless, and its saving is a fact about a 128-head model rather than
+about a 384-wide host. Measuring that needs v0.15's register-basis rank transplanted
+into a latent donor, which is not this pass. Nor could the window bite: a window
+shorter than the task is a different experiment. And the eight published hosts, their
+spends and every count quoted from them are untouched — the new geometries are a
+separate host set (`PORTABILITY_HOSTS`), so "12 of 32" remains the published matrix's
+figure and `446d2ae3` is Phase D's.
+
+### Correction
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 43 | the prediction said the wide window costs "4× the cache" without saying which cache | the test asserted the whole-model ratio and got **3.9653**: the shift block's 3,072 B is in both twins and dilutes the fourth | assert the **organ's** ratio exactly (4×) and derive the whole-model ratio from the accounted rows instead of asserting a round number | `cacheBytes(…).rows`: window 1,048,576 → 262,144 B, conv 3,072 B in both; 1,051,648 / 265,216 = 3.9653 |

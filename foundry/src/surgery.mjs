@@ -121,6 +121,20 @@ export function assertSameTask(a, b, { aName = 'study A', bName = 'study B' } = 
 }
 
 /**
+ * True when a study measured the canonical instance — the only instance a digest
+ * is pinned on. A different task is a different measurement: it has its own
+ * digest and nothing to compare it against.
+ */
+export function isCanonicalTask(study) {
+  return (
+    study.sequences === CANONICAL_TASK.sequences &&
+    study.length === CANONICAL_TASK.length &&
+    study.alphabet === CANONICAL_TASK.alphabet &&
+    study.task.seed === CANONICAL_TASK.seed
+  )
+}
+
+/**
  * Eight hosts. Six are the families whose mechanism is in the stack; two are a
  * bracket around the 31-lane threshold — one head that leaves exactly 32 lanes
  * outside its rotation and one that leaves 30 — so the rule is tested at its
@@ -222,24 +236,69 @@ export const SURGERY_HOSTS = [
 ]
 
 /**
+ * Phase D's two geometries, appended rather than folded into the eight above.
+ *
+ * The eight are the **published matrix**: every artifact, every spend and every
+ * headline figure in the docs is measured on exactly those, and
+ * `src/bench/published.mjs` holds a fresh run to `run19`–`run21` to the FLOP.
+ * Adding a host to that set would move all three spends and every count quoted
+ * from them, which is a different pass and a bigger one. So the portability sweep
+ * is its own host set over the same machinery, the same canonical task and the
+ * same four widths: ten geometries, one digest.
+ *
+ * What each one changes is an axis the eight cannot. MLA publishes a 192-lane qk
+ * head of which only 64 are rotated — a lane ratio no host has (Phi and StableLM
+ * are both half-rotated) — and one shared latent KV head instead of one per
+ * group. Gemma 2 publishes a 4,096-token window, which is *wider* than the
+ * 512-token canvas, so at this size its attention is not local at all: the window
+ * is a scheme whose effect here is a bigger cache, and its bill has to say so.
+ */
+export const PORTABILITY_HOSTS = [
+  ...SURGERY_HOSTS,
+  {
+    id: 'mla',
+    family: 'DeepSeek V3 (MLA)',
+    headDim: 192,
+    // Every query head shares the latent: `kvHeads` comes out 1 at every width.
+    group: 128,
+    rotaryDim: 64,
+    window: 512,
+    softcap: 0,
+    sink: false,
+    note: '192-lane qk heads, 128 of them position-free, over a single shared latent KV head',
+  },
+  {
+    id: 'gemma2',
+    family: 'Gemma 2 (sliding window)',
+    headDim: 256,
+    group: 2,
+    rotaryDim: 256,
+    window: 4096,
+    softcap: 50,
+    sink: false,
+    note: 'a 4,096-token window on a 512-token canvas: full attention here, and 4× the cache of the same head under Gemma 3\'s 128-token window',
+  },
+]
+
+/**
  * The hosts in the order the study will visit them, validated.
  *
  * Duplicates are refused rather than silently measured twice: a cell that is
  * visited twice in one pass would make a "reversed order gives the same answer"
  * check pass while measuring half the matrix.
  */
-export function resolveHostOrder(hostOrder = null) {
-  if (hostOrder === null) return SURGERY_HOSTS
+export function resolveHostOrder(hostOrder = null, hostSet = SURGERY_HOSTS) {
+  if (hostOrder === null) return hostSet
   const seen = new Set()
   const hosts = hostOrder.map((id) => {
-    const host = SURGERY_HOSTS.find((spec) => spec.id === id)
-    if (!host) throw new Error(`unknown host ${id}: the surgery knows ${SURGERY_HOSTS.map((h) => h.id).join(', ')}`)
+    const host = hostSet.find((spec) => spec.id === id)
+    if (!host) throw new Error(`unknown host ${id}: this matrix knows ${hostSet.map((h) => h.id).join(', ')}`)
     if (seen.has(id)) throw new Error(`host ${id} appears twice in the host order`)
     seen.add(id)
     return host
   })
-  if (hosts.length !== SURGERY_HOSTS.length) {
-    throw new Error(`the host order has ${hosts.length} of ${SURGERY_HOSTS.length} hosts: an order is a permutation of the matrix`)
+  if (hosts.length !== hostSet.length) {
+    throw new Error(`the host order has ${hosts.length} of ${hostSet.length} hosts: an order is a permutation of the matrix`)
   }
   return hosts
 }
@@ -631,6 +690,8 @@ export function surgeryStudy({
   alphabet = CANONICAL_TASK.alphabet,
   seed = CANONICAL_TASK.seed,
   hostOrder = null,
+  hostSet = SURGERY_HOSTS,
+  label = 'surgery',
   prefixReuse = false,
 } = {}) {
   const cases = automatonSequences({ n: sequences, length, alphabet, seed })
@@ -638,11 +699,11 @@ export function surgeryStudy({
   // Host order is an argument so that order-independence can be *tested* rather
   // than assumed: the same cells in a different sequence must produce the same
   // numbers, because nothing in a cell reads anything another cell wrote.
-  const hosts = resolveHostOrder(hostOrder)
+  const specs = resolveHostOrder(hostOrder, hostSet)
   const rows = []
   for (const width of widths) {
     const donor = donorOrgan(width)
-    for (const spec of hosts) {
+    for (const spec of specs) {
       const host = hostAt(spec, width)
       const lanes = registerLanes(spec)
       const canHost = canHostRegister(spec)
@@ -734,15 +795,16 @@ export function surgeryStudy({
     }
   }
   return {
+    label,
     widths,
     registerWidth: V,
     sequences: cases.length,
     length,
     alphabet,
     task,
-    hostOrder: hosts.map((host) => host.id),
+    hostOrder: specs.map((host) => host.id),
     donor: { headDim: SURGERY_HOSTS[0].headDim, group: SURGERY_HOSTS[0].group, rotaryDim: 0 },
-    hosts: SURGERY_HOSTS.map((spec) => ({
+    hosts: hostSet.map((spec) => ({
       ...spec,
       registerLanes: registerLanes(spec),
       canHost: canHostRegister(spec),
@@ -750,6 +812,134 @@ export function surgeryStudy({
     })),
     rows,
   }
+}
+
+/**
+ * One digest over a whole matrix, at full precision.
+ *
+ * Cells are put in a canonical order first, so the digest cannot depend on the
+ * order they were visited in; then every column the study reports is hashed. A
+ * digest that matches means the matrix matches — not that its accuracies are
+ * close. `src/bench/verify.mjs` prints this and `test/portability.test.mjs` pins
+ * it, so the function the check runs is the function the test holds.
+ */
+export function matrixDigest(study) {
+  const rows = study.rows
+    .slice()
+    .sort((a, b) => a.width - b.width || (a.host < b.host ? -1 : a.host > b.host ? 1 : 0))
+  const line = (row) =>
+    [
+      row.width,
+      row.host,
+      row.accuracy.copy,
+      row.accuracy.replantAtZero,
+      row.accuracy.replantAtRotation,
+      row.accuracy.replantAtBest,
+      row.accuracy.ceiling,
+      row.params,
+      row.flopsPerToken,
+      row.cacheAt512,
+    ].join('|')
+  const text = rows.map(line).join('\n')
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return (h >>> 0).toString(16).padStart(8, '0')
+}
+
+/**
+ * Phase D's digest, pinned.
+ *
+ * A digest nobody compares against anything is a log line. The eight-host matrix
+ * avoids that in a different way: it is re-run by the suite, so its figures are
+ * checked through the newest artifact (`test/figures.test.mjs`). The ten-host sweep
+ * is not on the suite's default path — 2.27 × 10¹⁰ FLOP and 160 measures — so the
+ * number `HISTORY.md` quotes for it could drift with nothing to notice.
+ *
+ * This constant is the pin. The canonical pass (`portabilityStudy()` with no
+ * arguments) must produce exactly these facts — the digest, the cell count, the
+ * shape, the task and the bill — and `assertPinnedDigest` refuses the study when it
+ * does not. Re-recording a pin is a deliberate act rather than a test edit: the
+ * error names the command that prints the new number, and moving it has to be said
+ * in HISTORY.
+ */
+export const PORTABILITY_PIN = Object.freeze({
+  digest: '446d2ae3',
+  cells: 40,
+  hosts: 10,
+  widths: 4,
+  task: 'f830c40c',
+  flops: 22697041920,
+  measurements: 160,
+})
+
+/**
+ * Assert that a study reproduces the pinned digest, or say exactly what moved.
+ *
+ * Every field is checked, not only the digest, because a digest can stay put while
+ * a count moves: a study that silently visited nine hosts would still hash to the
+ * number it hashed to if the missing cells never entered the text. The bill is not
+ * checked here because it lives in the guard's ledger rather than in the study; the
+ * callers that measure hold it to `PORTABILITY_PIN.flops` and
+ * `PORTABILITY_PIN.measurements` beside this call.
+ */
+export function assertPinnedDigest(study, pin = PORTABILITY_PIN) {
+  const actual = {
+    digest: matrixDigest(study),
+    cells: study.rows.length,
+    hosts: study.hosts.length,
+    widths: study.widths.length,
+    task: study.task.digest,
+  }
+  const moved = Object.keys(actual).filter((key) => actual[key] !== pin[key])
+  if (moved.length > 0) {
+    const detail = moved.map((key) => `${key} ${actual[key]} against ${pin[key]}`).join(', ')
+    throw new Error(
+      `the ten-host sweep no longer reproduces its pinned digest (${detail}). If the move is intended, re-record PORTABILITY_PIN from \`node src/bench/verify.mjs --one --hosts=portability\` and say in HISTORY what changed.`,
+    )
+  }
+  return actual
+}
+
+/**
+ * Lane adaptation, as a rate rather than a footnote.
+ *
+ * `exactAtRotation` counts the cells where the rule's first branch applies (the
+ * head leaves a lane at or above its rotation); `exactAtBest` counts the cells
+ * that carry the register at *some* lane, which is every cell of every host so
+ * far. The pair is what says "the rule is sufficient, and the second branch
+ * covers the cases it excludes" in one number each, instead of a sentence a
+ * reader has to reconstruct from the table.
+ */
+export function laneAdaptation(study) {
+  const cells = study.rows.length
+  const exactAtRotation = study.rows.filter((row) => row.accuracy.replantAtRotation === 1).length
+  const exactAtBest = study.rows.filter((row) => row.accuracy.replantAtBest === 1).length
+  const closed = study.rows.filter((row) => !row.canHost).length
+  return {
+    cells,
+    exactAtRotation,
+    exactAtBest,
+    closed,
+    /** The second branch is the rule, not a recovery statistic. */
+    rate: cells === 0 ? 0 : exactAtBest / cells,
+    ceilingsBelowOne: study.rows.filter((row) => row.accuracy.ceiling < 1).length,
+  }
+}
+
+/**
+ * Phase D: the same sweep over the ten geometries, four widths, one digest.
+ *
+ * A thin wrapper, deliberately: the cells are built by the same `surgeryStudy`
+ * that produces the published matrix, so a host cannot mean one thing in the
+ * eight-host table and another here. The eight published hosts' cells must come
+ * out identical to their published values — the same weights on the same task —
+ * and `test/portability.test.mjs` asserts that on the cheap instance.
+ */
+export function portabilityStudy(options = {}) {
+  return surgeryStudy({ ...options, hostSet: PORTABILITY_HOSTS, label: 'portability' })
 }
 
 /**
