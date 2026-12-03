@@ -83,7 +83,11 @@ export function evaluateInduction(model, sequences, alphabet = 10, options = {})
   const prefix = options.prefix ?? null
   for (let s = 0; s < sequences.length; s++) {
     const tokens = sequences[s]
-    const { logits } = run(model, tokens, undefined, prefix ? prefix[s] : null)
+    // `options.logits[i]` is the full sequence's logits, computed by the caller when
+    // the sequence is longer than one forward the guard will authorise. It is the
+    // same logits a plain pass would produce (the cache-carrying path is asserted
+    // equal to it in the tests); only the billing is split.
+    const logits = options.logits?.[s] ?? run(model, tokens, undefined, prefix ? prefix[s] : null).logits
     for (let i = 1; i < tokens.length - 1; i++) {
       let previous = -1
       for (let j = i - 1; j >= 0; j--) {

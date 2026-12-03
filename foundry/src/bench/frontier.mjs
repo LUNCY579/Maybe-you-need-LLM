@@ -23,7 +23,8 @@
  */
 
 import * as A from '../accounting.mjs'
-import { measure, ledgerSnapshot } from '../guard.mjs'
+import { BUDGET, measure, ledgerSnapshot } from '../guard.mjs'
+import { V, newCaches, run } from '../model.mjs'
 import { buildInductionModel, buildChainModel } from '../synth.mjs'
 import { attentionCacheBytesPerToken } from '../organs/attention.mjs'
 import {
@@ -383,6 +384,75 @@ export function frontierStudy({ preset = FRONTIER_PRESET, targetPoints = FRONTIE
     detail: `${agreed} of ${share.n} cases, share ${pct(share.right / share.n)} and age ${pct(age.right / share.n)} both right, window alone ${pct(share.window / share.n)}, window weight ${pct(share.weight / share.n)} (share) vs ${pct(age.weight / share.n)} (age)`,
   })
 
+  // 7 · The state update, at length. Queue #4 / Phase C #3: "O(1) state" is a
+  // notation until the cost per token is measured at 1k, 8k and 32k beside the
+  // window that scores the same. The task is an automaton over three letters, whose
+  // key sits inside the 32-token span at every scored position (checked in the
+  // test), so "equal accuracy" is a measurement and not a concession made to the
+  // window. The wall clock the plan also asks for cannot live on this page — it
+  // moves with the machine, and a page generated from it would fail its own
+  // reproducibility test — so it is measured once and written into HISTORY, and the
+  // page carries the part that reproduces.
+  const COST_LENGTHS = [1024, 8192, 32768]
+  const COST_ALPHABET = 3
+  const COST_WINDOW = 32
+  const costModel = {
+    memory: buildInductionModel({ presetName: preset, organs: ['conv', 'linear'] }),
+    window: buildInductionModel({ presetName: preset, organs: ['conv', 'window'], overrides: { window: COST_WINDOW } }),
+  }
+  // A 32k sequence is longer than one forward the guard authorises at nano
+  // (7.4 × 10⁹ FLOP against a 6 × 10⁹ ceiling), so each sequence is run in
+  // cache-carrying chunks and every chunk is charged. A carried cache is the decode
+  // path, and prefill + decode is the same pass (asserted in the tests), so the
+  // answers are the full pass's; only the bill is split. The chunk is derived from
+  // the ceiling the guard enforces, not typed.
+  const chunkFor = (model) => Math.max(1, Math.floor((0.9 * BUDGET.maxFlopsPerForward) / spent(model, 1, 1)))
+  const logitsOf = (label, model, tokens) => {
+    const chunk = chunkFor(model)
+    const logits = new Float64Array(tokens.length * V)
+    const caches = newCaches(model)
+    for (let from = 0; from < tokens.length; from += chunk) {
+      const n = Math.min(chunk, tokens.length - from)
+      const { value } = measure(`${label}:${from}`, spent(model, n, 1), () =>
+        run(model, tokens.slice(from, from + n), caches),
+      )
+      logits.set(value.logits, from * V)
+    }
+    return logits
+  }
+  const costOf = (model, organ, length) => ({
+    flops: A.flopsPerToken(model, length).rows.find((r) => r.organ === organ).flops,
+    bytes: A.cacheBytes(model, length).rows.find((r) => r.organ === organ).bytes,
+  })
+  const costs = {
+    memory: COST_LENGTHS.map((length) => costOf(costModel.memory, 'linear', length)),
+    window: COST_LENGTHS.map((length) => costOf(costModel.window, 'window', length)),
+  }
+  const costAccuracy = {}
+  for (const name of ['memory', 'window']) {
+    const accuracies = []
+    for (const length of COST_LENGTHS) {
+      const sequences = automatonSequences({ n: 1, length, alphabet: COST_ALPHABET, seed: 1 })
+      const logits = sequences.map((tokens) => logitsOf(`frontier:cost:${name}:${length}`, costModel[name], tokens))
+      accuracies.push(evaluateInduction(costModel[name], sequences, COST_ALPHABET, { logits }).overall.model)
+    }
+    costAccuracy[name] = accuracies
+  }
+  // One figure per length, not one figure with "flat" beside it: the reader sees
+  // whether it moved instead of being told that it did not.
+  const showCost = (key, list, scale, unit) => `${list.map((x) => (x[key] / scale).toFixed(1)).join('/')} ${unit}`
+  add({
+    id: 'cost:state',
+    label: `automaton over ${COST_ALPHABET} letters at 1k, 8k and 32k, beside the ${COST_WINDOW}-token window`,
+    prediction:
+      "the state update is flat in context and the two organs are equal at 32k: both answer every position, and the memory's cost per token at 32k is the one it had at 1k — twice the window's arithmetic and 4.5 times its cache at a 32-token span, so at this span the memory is the expensive organ, not the cheap one",
+    expectation: 'holds',
+    reference: 1,
+    referenceLabel: '100%',
+    measured: Math.min(...costAccuracy.memory),
+    detail: `memory ${showCost('flops', costs.memory, 1000, 'kFLOP')}/token and ${showCost('bytes', costs.memory, 1024, 'KiB')} at 1k/8k/32k, window ${showCost('flops', costs.window, 1000, 'kFLOP')} and ${showCost('bytes', costs.window, 1024, 'KiB')}, window alone ${pct(Math.min(...costAccuracy.window))}`,
+  })
+
   return {
     preset,
     chainPreset: CHAIN_PRESET,
@@ -470,6 +540,7 @@ export function renderFrontier(study = frontierStudy()) {
   parts.push(
     '- **Not about a trained model.** Every row is a constructed circuit of the organs this architecture ships; a failure names a missing organ, not a ceiling that training would lift.\n' +
       '- **Not the whole vocabulary question.** Row `alphabet:*` varies the *alphabet* over a fixed 31-token vocabulary. A second `V` changes the register map itself and is a model-construction change, so it is not measured here and is not claimed.\n' +
+      '- **Not a wall-clock claim.** Row `cost:state` reports FLOPs per token and cache bytes at 1k, 8k and 32k, which reproduce; the median-of-five clock the plan also asked for is measured once and written into `HISTORY.md`, because a page generated from a clock would fail its own reproducibility test.\n' +
       '- **Not a general second signal.** Row `arbitrate:freshness` shows a freshness rule and the share rule agreeing on the cases built to separate them, because a full-overwrite memory reads back its newest write alone. Age would decide differently wherever the freshest token is not the answer — a plurality of old evidence, say — and that is not measured here.\n' +
       '- **Not a compression result for a trained model.** Row `cache:latent` gets its rank from the lanes a constructed circuit uses, which is knowable here and would have to be learned elsewhere; what it measures is that the code stops costing answers at the register\'s width, not that a model would find that width.\n' +
       '- **Not a ranking.** The rows fail or hold for different reasons and have different references; the table is a set of separate claims, not a score.',

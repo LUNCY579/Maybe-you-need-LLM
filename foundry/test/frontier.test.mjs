@@ -31,7 +31,8 @@ import {
   evaluateInduction,
 } from '../src/bench/tasks.mjs'
 import { buildChainModel, buildInductionModel } from '../src/synth.mjs'
-import { run } from '../src/model.mjs'
+import { flopsPerToken, cacheBytes } from '../src/accounting.mjs'
+import { newCaches, run } from '../src/model.mjs'
 import { BUDGET } from '../src/guard.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -210,6 +211,53 @@ test('a fresher-evidence rule names what the share rule names, because the last 
   assert.ok(!Number.isNaN(age.meanWindowWeight), 'a silent nominee made the age weight NaN')
 })
 
+test('the state update is flat in context, and the memory is the expensive organ at a 32-token span', () => {
+  const lengths = [1024, 8192, 32768]
+  const memory = buildInductionModel({ organs: ['conv', 'linear'] })
+  const window = buildInductionModel({ organs: ['conv', 'window'], overrides: { window: 32 } })
+  const cost = (model, organ, length) => ({
+    flops: flopsPerToken(model, length).rows.find((r) => r.organ === organ).flops,
+    bytes: cacheBytes(model, length).rows.find((r) => r.organ === organ).bytes,
+  })
+  const m = lengths.map((length) => cost(memory, 'linear', length))
+  const w = lengths.map((length) => cost(window, 'window', length))
+  // Flat is the claim: the same per-token arithmetic and the same cache at 32k as
+  // at 1k, for both organs. A context term in either figure breaks this.
+  for (const [i, length] of lengths.entries()) {
+    assert.deepEqual(m[i], m[0], `the memory's per-token cost moved at ${length}`)
+    assert.deepEqual(w[i], w[0], `the window's per-token cost moved at ${length}`)
+  }
+  // The ratios the row states: twice the arithmetic, and 9/2 the cache.
+  assert.equal(m[0].flops, 2 * w[0].flops, 'the memory is not twice the window per token')
+  assert.equal(m[0].bytes * 2, w[0].bytes * 9, 'the memory state is not 4.5 times the window cache')
+  // Compared at equal accuracy, which needs the key to be inside the span at every
+  // scored position: it is, so the window's exactness at 32k is not a concession.
+  const [tokens] = automatonSequences({ n: 1, length: 32768, alphabet: 3, seed: 1 })
+  const lastSeen = new Map()
+  const missed = []
+  for (let t = 0; t < tokens.length; t++) {
+    const key = tokens[t]
+    if (lastSeen.has(key) && t - lastSeen.get(key) > 32) missed.push(t)
+    lastSeen.set(key, t)
+  }
+  assert.deepEqual(missed, [], 'a key fell out of the 32-token span, so the two organs are not at equal accuracy')
+  // And the memory is exact over the whole 32k sequence, which is the row's number.
+  const full = evaluateInduction(memory, [tokens], 3)
+  assert.equal(full.overall.model, 1, 'the state update lost an answer at 32k')
+  // The row runs that sequence in cache-carrying chunks, because one 32k forward is
+  // over the guard's per-forward ceiling. Chunked and whole must be the same logits,
+  // or the row would be measuring a different pass than it reports.
+  const short = automatonSequences({ n: 1, length: 2048, alphabet: 3, seed: 1 })[0]
+  const whole = run(memory, short).logits
+  const caches = newCaches(memory)
+  let split = 0
+  for (let from = 0; from < short.length; from += 1024) {
+    const piece = run(memory, short.slice(from, from + 1024), caches).logits
+    for (let i = 0; i < piece.length; i++) split = Math.max(split, Math.abs(piece[i] - whole[from * 31 + i]))
+  }
+  assert.ok(split < 1e-12, `a chunked pass differs from the whole by ${split}`)
+})
+
 test('the ambiguous oracle is the last write, and the earlier value is the first', () => {
   const cases = ambiguousSequences({ n: 6 })
   assert.equal(cases.length, 6)
@@ -227,14 +275,15 @@ test('the ambiguous oracle is the last write, and the earlier value is the first
 test('every verdict is computed from its own measurement and the grid step', () => {
   assert.equal(study.cases, casesFor(FRONTIER_TARGET_POINTS))
   assert.equal(study.resolution, 1 / study.cases)
-  // Ten rows: the chain at one, two and three reads, the depth ladder at milli, the
-  // compressed cache, the two memory rows, the arbitration of two rules, one length
-  // and one alphabet. Each chain row differs from the others — the second read moves
-  // the answer, the third shows a link buys one hop, the fourth asks how far the map
-  // lets it go — the cache row asks what a rank costs the answers, and the
-  // arbitration row asks whether a second signal separates the two rules, so none
-  // restates a claim.
-  assert.equal(study.rows.length, 10, 'the frontier gained or lost a row without a reason')
+  // Eleven rows: the chain at one, two and three reads, the depth ladder at milli,
+  // the compressed cache, the two memory rows, the arbitration of two rules, the
+  // state update's cost at length, one length and one alphabet. Each chain row
+  // differs from the others — the second read moves the answer, the third shows a
+  // link buys one hop, the fourth asks how far the map lets it go — the cache row
+  // asks what a rank costs the answers, the arbitration row asks whether a second
+  // signal separates the two rules, and the cost row asks what a token costs at 32k,
+  // so none restates a claim.
+  assert.equal(study.rows.length, 11, 'the frontier gained or lost a row without a reason')
   for (const row of study.rows) {
     const tolerance = 1 / study.cases
     const expected =

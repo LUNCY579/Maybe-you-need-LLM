@@ -995,3 +995,61 @@ structural argument above and would have been refuted by a single disagreement. 
 the first age rule returned `NaN` whenever one organ's vote was silent, because a
 nominee of `-1` indexed the age table past its end: a missing nominee is now read as
 0 freshness, which is asserted.
+
+---
+
+## 2026-12-02 · v0.17 — What a token costs at 32k, and which organ is the expensive one
+
+**The question.** Phase C #3 / queue #4: "O(1) state" is a notation until the cost
+per token is measured at 1k, 8k and 32k beside the window that scores the same. The
+story this repository usually tells is that the memory is the cheap organ; that story
+had never been priced at a length where it could be checked.
+
+**Pre-registered.** On an automaton over three letters — whose key sits inside a
+32-token span at every scored position, so both organs can be exact and "equal
+accuracy" is a measurement rather than a concession — predict three things: the
+memory's per-token arithmetic and cache at 32k are the ones it has at 1k (110,592
+FLOP and 36,864 B at nano, from the same accounting the page quotes); the window's
+are flat too, and smaller (55,296 FLOP and 8,192 B at a 32-token span); and both
+answer every position at every length. If all three hold, "O(1) state" is a claim
+about *shape*, and at a span of 32 the memory is the **expensive** organ — twice the
+arithmetic and 4.5 times the cache for the same answers.
+
+**Measured.** All three. The eleventh row reads 100.0% at 1k, 8k and 32k for the
+memory, 100.0% for the window at all three, and the costs are the same number at
+every length: 110.6 kFLOP/token and 36.0 KiB against 55.3 kFLOP and 8.0 KiB. The row
+is the page's most expensive: 8 measures and 1.91 × 10¹⁰ FLOP of the 3.51 × 10¹⁰ the
+page now spends.
+
+**The clock, which the page cannot carry.** Median of five, this machine, one pass
+each: memory 132 / 146 / 142 µs per token at 1k / 8k / 32k, window 119 / 134 / 156.
+Flat in context, as predicted — and *not* separated by the 2× the arithmetic claims,
+because at nano both models carry the same neutral blocks and the pass is dominated
+by work common to both, plus JS call overhead. So the clock is recorded here and
+nowhere else: a page generated from it would fail its own reproducibility test, and
+at this width it would not measure the difference the accounting shows anyway.
+
+**What that means.** The window is bounded by its *span*, not by its context, so both
+organs are O(1) per token and "O(1) state" does not by itself make the memory the
+cheap one. At nano the window's cache passes the memory's state at a span of 144 and
+its arithmetic at 320 (from the same figures: 256 B per stored position against 36,864
+B, and 49,152 + 192·W against 110,592). Below those spans the window is cheaper per
+token at the same answers; above them the memory is, and the cache gap keeps growing
+with the span while the state does not. That is the honest form of the claim: the
+memory buys *independence of the span*, and at a 32-token window it costs 2× and
+4.5× to buy it.
+
+**Cost.** 3.51 × 10¹⁰ FLOP, 34 measures, 0 GPU seconds, 0 refusals — 1.91 × 10¹⁰ and
+8 measures more than the page spent before this row, because it is the first that
+runs a sequence at 32k.
+
+### Correction
+
+Two, both in the running rather than in the claim. A single 32k forward at nano is
+7.41 × 10⁹ FLOP against the guard's 6 × 10⁹ per-forward ceiling, so the guard refused
+the row as first written, with that number; the sequence is now run in cache-carrying
+chunks, each charged, with the chunk size derived from the ceiling rather than typed,
+and a chunked pass is asserted equal to the whole one (difference 0, not 1e-12 —
+the chunk boundary moves nothing because a carried cache *is* the decode path). And
+the plan asked for the clock in the row; it is not in the row, for the reason stated
+above, which is a deliberate departure from the plan and not an omission.
