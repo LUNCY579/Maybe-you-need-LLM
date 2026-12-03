@@ -30,6 +30,7 @@ import path from 'node:path'
 
 import { BASE_GRID } from './bench/suite.mjs'
 import { resolutionStudy, retrievalBound } from './bench/resolution.mjs'
+import { widthResolutionStudy, renderWidthSection } from './bench/widthresolution.mjs'
 
 /** The three classes, smallest first, with the `dModel` each artifact must report. */
 export const SIZE_CLASSES = Object.freeze([
@@ -70,8 +71,21 @@ export function resolutionForPage() {
   return (resolutionOnce ??= resolutionStudy())
 }
 
-/** The draw spread a row's study resolves, or the dash the two unmeasured rows carry. */
-export function resolutionCell(studyId) {
+let widthOnce = null
+
+/**
+ * The cross-width draws, memoised.
+ *
+ * Eight draws of two studies at three widths cost about 18 s and 2.9 × 10¹⁰ FLOP,
+ * and the page asks for the study once per render — which is once per `--check`.
+ * It is deliberately not cached in a file: the page's numbers have to be the
+ * numbers the code computes now, or the resolution is a transcript again.
+ */
+export function widthResolutionForPage() {
+  return (widthOnce ??= widthResolutionStudy())
+}
+
+/** The draw spread a row's study resolves, or the dash the two unmeasured rows carry. */export function resolutionCell(studyId) {
   const id = RESOLUTION_ROW_STUDY[studyId]
   if (!id) return '—'
   const study = resolutionForPage().studies.find((s) => s.id === id)
@@ -318,7 +332,7 @@ export function renderSizes(dir = resultsDir) {
   )
   parts.push('')
   parts.push(
-    `**How to read the two columns together.** \`same at every width\` is a comparison of the *same* task instance at three widths, so the draw spread does not weaken it: the instance is held fixed on both sides of that comparison. What the spread bounds is the other kind of claim — a difference between two *conditions* measured at this grid. A gap smaller than the row's spread is not distinguishable at these case counts, however the means fall; at 6 retrieval cases one case is 16.7 points, which is why that row carries the widest spread on the page.`,
+    `**How to read the two columns together.** \`same at every width\` is a comparison of the *same* task instance at three widths, so the draw spread does not weaken it: the instance is held fixed on both sides of that comparison. What the spread bounds is the other kind of claim — a difference between two *conditions* measured at this grid. A gap smaller than the row's spread is not distinguishable at these case counts, however the means fall; at 6 retrieval cases one case is 16.7 points, which is why that row carries the widest spread on the page. The section below draws that comparison eight times at each width, which is what the held-fixed instance cannot do on its own.`,
   )
   parts.push('')
   parts.push(retrievalBound(resolution))
@@ -329,6 +343,8 @@ export function renderSizes(dir = resultsDir) {
       ? 'No study row moves with width once the grid is held constant. The only thing that moves with width is the bill above.'
       : `Rows that still move at a fixed grid: ${stillMoving.map((s) => `**${s.label}**`).join(', ')}. Those are the width effects this axis can support; everything else is either equal or unattributable.`,
   )
+  parts.push('')
+  parts.push(...renderWidthSection(widthResolutionForPage()))
   parts.push('')
 
   parts.push('## The matrix at each class’s own width')

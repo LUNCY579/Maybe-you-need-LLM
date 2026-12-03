@@ -1138,3 +1138,67 @@ figure and `446d2ae3` is Phase D's.
 | # | What was wrong | How it showed | Fix | Evidence |
 | --- | --- | --- | --- | --- |
 | 43 | the prediction said the wide window costs "4× the cache" without saying which cache | the test asserted the whole-model ratio and got **3.9653**: the shift block's 3,072 B is in both twins and dilutes the fourth | assert the **organ's** ratio exactly (4×) and derive the whole-model ratio from the accounted rows instead of asserting a round number | `cacheBytes(…).rows`: window 1,048,576 → 262,144 B, conv 3,072 B in both; 1,051,648 / 265,216 = 3.9653 |
+
+---
+
+## 2026-12-03 · v0.19 — The cross-width claim, drawn eight times at each width
+
+**The question.** The strongest claim in this repository is that no study row moves
+with width (`docs/SIZES.md`, D29). It is a comparison of *one* task instance at three
+widths, which makes the comparison exact and the sample thin: at the matched grid a
+task is two sequences, and three classes answering identically on two sequences says
+little about how often that holds. Phase A measured what moves when the *task*
+changes — 7.0 points for depth's forgetting row, 66.7 for retrieval's window-of-8 row
+at six pairs — but only at `nano`. So the cross-class null was the one claim in the
+plan with a resolution nobody had measured, and §13 ranked it second.
+
+**Predicted**, and recorded as an expectation that had already been seen once: a
+probe that sized the draws ran one draw per class and showed the widths agreeing, so
+this is not a clean pre-registration and says so. (1) The three widths agree on every
+row of every draw, because the width comparison holds the task fixed and the wiring
+is what decides an answer; a gap of 0.0 points on eight draws makes the null eight
+facts instead of one. (2) A row's draw spread is the same number at 96, 160 and 320,
+because the case counts bind, not the width. (3) Draw 1 at each class reproduces that
+class's published artifact — `run19`, `run20`, `run21` — because the seeds are Phase
+A's. Falsifier: one draw where a row's accuracy at 96 differs from its accuracy at
+320.
+
+**Measured.** All three. 13 rows × 8 draws = **104 row-draw comparisons**, each read
+at all three widths: **0 differ**, so the width gap is 0.0 points everywhere. The rows
+that move across draws move by the same amounts at every width — depth's forgetting
+row **7.0 points** (7.8–14.8%), its neutral row 4.3, `window only (W=8) @ 6 pairs`
+**66.7** (16.7–83.3%), `window only (W=24) + RoPE(4)` 33.3 at 3 pairs and 50.0 at 6 —
+and the other eight rows are identical across all eight draws (0.0 points). Draw 1
+reproduces `run19`'s, `run20`'s and `run21`'s depth and retrieval tables to the digit,
+which is three anchors rather than one. `docs/SIZES.md` gained the section, generated
+from the study, and `test/sizes.test.mjs` re-runs the draws and holds the page to
+them.
+
+**What that means.** The cross-class null now rests on **eight task instances at
+three widths** rather than one instance, and the comparison stays exact: the same task
+at three widths, never three similar tasks. What the draws add is the other half —
+the wobble a *condition* comparison at this grid has to clear. It is 66.7 points on
+the thinnest row and it is the *same* at 96, 160 and 320, because six retrieval cases
+are thin for a reason that has nothing to do with width. So the honest bound is two
+statements, not one: width contributes 0.0 points on every draw, and task identity
+alone can move a row by 7 to 67 points, which is where a study that varied the task
+and the width together could hide an effect. Holding the instance fixed is what rules
+that out here.
+
+**Cost.** 29,014,726,656 FLOP (2.9015 × 10¹⁰) and 312 measures — eight draws × three
+classes × 13 measures — 0 GPU seconds, 0 refusals, about 18 s. It is recomputed by
+`node src/sizes.mjs --check` and by `test/sizes.test.mjs`, so the page's numbers are
+the numbers the code produces now rather than a file read back.
+
+**What it does not say.** Induction and arbitration are not drawn at three widths:
+Phase A measured 0.0 points across eight draws for both at `nano`, and the section
+names them rather than implying the bound covers them. The traps and the motif stack
+were never among the four accuracy studies, so no draw count applies. A width effect
+confined to tasks unlike these eight draws is not ruled out, and the range over eight
+draws is a conservative bound rather than a variance estimate.
+
+### Correction
+
+| # | What was wrong | How it showed | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 44 | the follow-up's estimate, ~8 × 10⁹ FLOP, was written for draws at one width | eight draws at three classes charge **3.6×** that: one draw costs 2.52 × 10⁸ at 96, 6.82 × 10⁸ at 160 and 2.69 × 10⁹ at 320 | record the measured 2.9015 × 10¹⁰ and keep the estimate's assumption visible in the entry | `test/sizes.test.mjs` holds the study's spend under the run ceiling; probe per draw 252,381,312 / 681,632,640 / 2,692,826,880 FLOP |

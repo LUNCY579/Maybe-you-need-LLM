@@ -31,11 +31,33 @@ Every row below was measured at the same case counts and the same task in all th
 
 **What each row can resolve.** The last column is Phase A's draw spread for that study's case counts (`docs/RESOLUTION.md`): the range the row shows across 8 task draws at `nano`. `induction` and `arbitration` do not move at all across the draws. The binding study is `retrieval`, which resolves 66.7 points; its widest row is `window only (W=8) @ 6 pairs`.
 
-**How to read the two columns together.** `same at every width` is a comparison of the *same* task instance at three widths, so the draw spread does not weaken it: the instance is held fixed on both sides of that comparison. What the spread bounds is the other kind of claim — a difference between two *conditions* measured at this grid. A gap smaller than the row's spread is not distinguishable at these case counts, however the means fall; at 6 retrieval cases one case is 16.7 points, which is why that row carries the widest spread on the page.
+**How to read the two columns together.** `same at every width` is a comparison of the *same* task instance at three widths, so the draw spread does not weaken it: the instance is held fixed on both sides of that comparison. What the spread bounds is the other kind of claim — a difference between two *conditions* measured at this grid. A gap smaller than the row's spread is not distinguishable at these case counts, however the means fall; at 6 retrieval cases one case is 16.7 points, which is why that row carries the widest spread on the page. The section below draws that comparison eight times at each width, which is what the held-fixed instance cannot do on its own.
 
 **Resolution bound.** The matched grid measures 6 retrieval cases, so it resolves 66.7 points: `window only (W=8) @ 6 pairs` runs 16.7%–83.3% across 8 draws. Read the 6-case number as a direction, not a size; `run15`'s 20-case grid is the artifact to quote for a magnitude.
 
 No study row moves with width once the grid is held constant. The only thing that moves with width is the bill above.
+
+## What the cross-width claim resolves, at each width
+
+The claim above — no row moves with width — is one task instance measured at three widths, so the comparison is exact but thin: at the matched grid one task is 2 sequences. The two studies Phase A found widest are re-run here over **8 task draws at each of 96, 160, 320** — same studies, same case counts, same seeds — and the width comparison is checked on every draw instead of on one.
+
+**Width moves nothing, on any draw.** 104 row-draw comparisons (13 rows × 8 draws), each read at all three widths: every one agrees to the digit, a width gap of **0.0 points**, so the null now stands on eight task instances rather than one and the comparison stays exact — the same instance at three widths, never three similar instances.
+
+### The rows that move across draws, at every width
+
+| Study | Row | 96 | 160 | 320 | Draw spread | same at every width |
+| --- | --- | --- | --- | --- | --- | --- |
+| `retrieval` | window only (W=8) @ 6 pairs | 16.7%–83.3% | 16.7%–83.3% | 16.7%–83.3% | 66.7 points | yes |
+| `retrieval` | window only (W=24) + RoPE(4) @ 6 pairs | 50.0%–100.0% | 50.0%–100.0% | 50.0%–100.0% | 50.0 points | yes |
+| `retrieval` | window only (W=24) + RoPE(4) @ 3 pairs | 66.7%–100.0% | 66.7%–100.0% | 66.7%–100.0% | 33.3 points | yes |
+| `depth` | forgetting (γ = 0.98) | 7.8%–14.8% | 7.8%–14.8% | 7.8%–14.8% | 7.0 points | yes |
+| `depth` | neutral · no accumulator | 0.8%–5.1% | 0.8%–5.1% | 0.8%–5.1% | 4.3 points | yes |
+
+A row not listed is identical across all 8 draws at all three widths, so its draw spread is 0.0 points and it bounds nothing. **The class does not change the resolution**: every row above spans the same range at 96, 160 and 320, because the case counts bind, not the width. What changes with width is the bill.
+
+**What the two numbers mean together.** A width effect is measured on one instance, so holding the instance fixed is what makes a 0.0-point gap a fact rather than a tie, and the draws are what make it eight facts. The draw spread bounds the other question: task identity alone moves `window only (W=8) @ 6 pairs` across 66.7 points, so a study that varied the task and the width together could hide a width effect inside that spread. Here the task is fixed and the width is the only variable, eight times over.
+
+**What is not drawn.** Induction and arbitration are not re-run at three widths: Phase A measured 0.0 points across eight draws for both at `nano`, so their cross-width bound would be zeros at three widths instead of one, and this section does not claim them. The traps and the motif stack were never one of the four accuracy studies, so no draw count applies to them (`docs/RESOLUTION.md`). The draws are eight task instances and the range over eight is a conservative bound, not a variance estimate.
 
 ## The matrix at each class’s own width
 

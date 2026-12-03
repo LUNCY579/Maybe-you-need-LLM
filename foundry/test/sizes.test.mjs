@@ -22,8 +22,11 @@ import {
   RESOLUTION_ROW_STUDY,
   resolutionForPage,
   resolutionCell,
+  widthResolutionForPage,
 } from '../src/sizes.mjs'
+import { WIDTH_CLASSES, WIDTH_RESOLUTION_DRAWS } from '../src/bench/widthresolution.mjs'
 import { BASE_GRID, MATCHED_GRID } from '../src/bench/suite.mjs'
+import { BUDGET } from '../src/guard.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..')
@@ -147,4 +150,112 @@ test('docs/SIZES.md is generated from the artifacts, not typed', () => {
   assert.equal(page, renderSizes(), 'docs/SIZES.md is stale: run `node src/sizes.mjs --write`')
   assert.ok(!page.includes('undefined'), 'docs/SIZES.md has an undefined in it')
   assert.ok(page.includes(SIZE_CLASSES[0].preset) && page.includes('grid artefact'), 'the page must keep the retired-attribution record')
+})
+
+/** The artifact each class's draw 1 must reproduce, as `published.mjs` names them. */
+const PUBLISHED = { nano: '2026-11-28-run19', micro: '2026-11-28-run20', milli: '2026-11-28-run21' }
+
+test('the cross-width claim is drawn eight times at each of the three widths', () => {
+  const study = widthResolutionForPage()
+  assert.equal(study.draws, WIDTH_RESOLUTION_DRAWS)
+  assert.equal(study.draws, 8, 'Phase A uses eight draws and the two pages must sample the same tasks')
+  assert.deepEqual(
+    study.classes.map((c) => c.dModel),
+    WIDTH_CLASSES.map((c) => c.dModel),
+  )
+  assert.deepEqual(study.classes.map((c) => c.dModel), [96, 160, 320])
+  // The two rows Phase A found widest, and only those two.
+  assert.deepEqual(study.studies.map((s) => s.id), ['depth', 'retrieval'])
+  assert.equal(study.rows, study.studies.reduce((n, s) => n + s.rows.length, 0))
+  assert.equal(study.comparisons, study.rows * study.draws)
+  for (const s of study.studies) {
+    assert.equal(s.seeds.length, study.draws, `${s.id}: a seed per draw`)
+    for (const row of s.rows) {
+      assert.equal(row.cells.length, study.classes.length, `${s.id}/${row.key}: not one cell per width`)
+      for (const cell of row.cells) {
+        assert.equal(cell.values.length, study.draws, `${s.id}/${row.key}@${cell.dModel}: not one value per draw`)
+        assert.equal(cell.min, Math.min(...cell.values), `${s.id}/${row.key}@${cell.dModel}: min is not the minimum`)
+        assert.equal(cell.max, Math.max(...cell.values), `${s.id}/${row.key}@${cell.dModel}: max is not the maximum`)
+        assert.equal(cell.range, cell.max - cell.min, `${s.id}/${row.key}@${cell.dModel}: range is not max − min`)
+      }
+      const gap = Math.max(
+        ...row.cells.map((cell) => Math.max(...cell.values.map((value, i) => Math.abs(value - row.cells[0].values[i])))),
+      )
+      assert.equal(row.gap, gap, `${s.id}/${row.key}: the width gap is not the drawn difference`)
+      assert.equal(row.widthsAgree, row.gap === 0, `${s.id}/${row.key}: agreement is not an empty gap`)
+    }
+    const widest = Math.max(...s.rows.map((row) => Math.max(...row.cells.map((cell) => cell.range))))
+    assert.equal(s.resolution, widest, `${s.id}: the resolution is not its widest row`)
+    assert.ok(s.rows.some((row) => row.key === s.widestRow), `${s.id}: the widest row is not one of its own`)
+  }
+  const binding = Math.max(...study.studies.map((s) => s.resolution))
+  assert.equal(study.resolution, binding)
+  assert.equal(study.bindingStudy, study.studies.find((s) => s.resolution === binding).id)
+  // The study is inside the budget it declares, in a process that also renders the
+  // page (and therefore also runs Phase A's eight draws).
+  assert.deepEqual(study.budget.refusals, [], 'the cross-width study hit the guard')
+  assert.ok(study.budget.flops < BUDGET.maxFlopsPerRun, 'the page\u2019s studies spent past the per-run ceiling')
+})
+
+test('no row moves with width on any draw, which is what the page claims', () => {
+  // This is the claim on `docs/SIZES.md`, so the test is the claim: if a draw moves
+  // a row between widths, the page's sentence is false and both it and HISTORY have
+  // to change. A failure here is a finding, not a stale test.
+  const study = widthResolutionForPage()
+  assert.deepEqual(study.moving, [], 'a row moved with width across the draws')
+  for (const s of study.studies) {
+    for (const row of s.rows) assert.equal(row.gap, 0, `${s.id}/${row.key}: ${(row.gap * 100).toFixed(1)} points at some width`)
+  }
+  // And the task's own wobble is what the draws cost, so it cannot be zero too.
+  assert.ok(study.resolution > 0, 'eight draws of these studies moved nothing, which was not the Phase A measurement')
+})
+
+test('draw 1 at each class is that class\u2019s published artifact', () => {
+  // The seeds are Phase A's, so the first draw at 96 is `run19`, at 160 `run20` and
+  // at 320 `run21`. Three anchors instead of one: a study that reproduced the
+  // published grid at `nano` only could still be measuring something else above it.
+  const study = widthResolutionForPage()
+  const depth = study.studies.find((s) => s.id === 'depth')
+  const retrieval = study.studies.find((s) => s.id === 'retrieval')
+  for (const [i, { preset, dModel }] of WIDTH_CLASSES.entries()) {
+    const artifact = PUBLISHED[preset]
+    const report = JSON.parse(readFileSync(path.join(root, `results/${artifact}.json`), 'utf8'))
+    assert.equal(report.sizeClass.dModel, dModel, `${artifact} is not a ${dModel}-wide class`)
+    assert.deepEqual(
+      depth.rows.map((row) => row.key),
+      report.depth.rows.map((row) => row.label),
+      `${preset}: the depth rows are not ${artifact}\u2019s`,
+    )
+    assert.deepEqual(
+      depth.rows.map((row) => row.cells[i].values[0]),
+      report.depth.rows.map((row) => row.exactRate),
+      `${preset}: draw 1 is not ${artifact}\u2019s depth table`,
+    )
+    assert.deepEqual(
+      retrieval.rows.map((row) => row.cells[i].values[0]),
+      report.retrieval.rows.flatMap((row) => row.byPairs.map((p) => p.accuracy)),
+      `${preset}: draw 1 is not ${artifact}\u2019s retrieval table`,
+    )
+  }
+})
+
+test('the page carries the cross-width draws, not a typed summary', () => {
+  const study = widthResolutionForPage()
+  const page = readFileSync(path.join(root, 'docs/SIZES.md'), 'utf8')
+  const start = page.indexOf('## What the cross-width claim resolves')
+  assert.ok(start > 0, 'docs/SIZES.md has no cross-width section')
+  const rest = page.slice(start)
+  const end = rest.indexOf('\n## ')
+  const section = end === -1 ? rest : rest.slice(0, end)
+  assert.ok(section.includes(`${study.comparisons} row-draw comparisons`), 'the section does not carry the comparison count')
+  assert.ok(section.includes(`\`${study.bindingRow}\``), 'the section does not name the row that sets the resolution')
+  assert.ok(section.includes(`${(study.resolution * 100).toFixed(1)} points`), 'the section does not carry the binding resolution')
+  assert.ok(section.includes(`${study.draws} task draws at each of 96, 160, 320`), 'the section does not state the draws and widths it used')
+  for (const row of study.studies.flatMap((s) => s.rows.filter((r) => r.cells.some((c) => c.range > 0)))) {
+    const line = section.split('\n').find((l) => l.includes(row.key) && l.startsWith('| `'))
+    assert.ok(line, `${row.key}: no row on the page`)
+    assert.ok(line.endsWith(row.widthsAgree ? '| yes |' : '| **no** |'), `${row.key}: the page disagrees with the draws`)
+  }
+  // What it deliberately does not cover, said on the page rather than left implied.
+  assert.ok(section.includes('Induction and arbitration are not re-run'), 'the uncosted studies must be named')
 })
